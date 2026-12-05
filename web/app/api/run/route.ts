@@ -11,10 +11,10 @@ export async function POST(request: Request) {
     const ask = cleanAsk(rawAsk);
     if (!ask) return new Response(null, { status: 400 });
 
-    const created = await fetch(base + "/quests", {
+    const created = await fetch(base + "/quests/run", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ask, rewardCents: demoReward.total }),
+      body: JSON.stringify({ text: ask, place: "Toronto", time: "this week", reward: demoReward.total / 100, currency: demoReward.currency }),
       signal: request.signal,
     });
     if (!created.ok) return new Response(null, { status: 502 });

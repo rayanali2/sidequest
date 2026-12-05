@@ -1,13 +1,18 @@
 import Link from "next/link";
 import { Masthead } from "@/components/masthead";
-import { cleanAsk, demoReward, money, sampleAsk } from "@/lib/quest";
+import { cleanAsk, demoReward, money, queryCents, sampleAsk } from "@/lib/quest";
 
 export default async function ReceiptPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ask?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const ask = cleanAsk((await searchParams).ask) || sampleAsk;
+  const params = await searchParams;
+  const ask = cleanAsk(params.ask) || sampleAsk;
+  const helper = cleanAsk(params.helper) || "Ari";
+  const scout = cleanAsk(params.scout) || "Maya";
+  const helperPay = queryCents(params.helperPay, demoReward.helper);
+  const scoutPay = queryCents(params.scoutPay, demoReward.scout);
   return (
     <>
       <Masthead><span className="meta">Demo receipt</span></Masthead>
@@ -16,12 +21,12 @@ export default async function ReceiptPage({
         <article className="stub" aria-labelledby="receipt-title">
           <h1 className="display stub-title" id="receipt-title">Quest complete.</h1>
           <p className="receipt-ask">{ask}</p>
-          <p className="deck">You and Ari confirmed the demo favour with a sample PIN.</p>
+          <p className="deck">You and {helper} confirmed the demo favour with a sample PIN.</p>
           <div className="punch-line" aria-hidden="true" />
           <dl className="stub-detail">
-            <div><dt>Helper · Ari</dt><dd>{money(demoReward.helper)}</dd></div>
-            <div><dt>Scout · Maya</dt><dd>{money(demoReward.scout)}</dd></div>
-            <div className="receipt-total"><dt>Total reward</dt><dd>{money(demoReward.total)} CAD</dd></div>
+            <div><dt>Helper · {helper}</dt><dd>{money(helperPay)}</dd></div>
+            <div><dt>Scout · {scout}</dt><dd>{money(scoutPay)}</dd></div>
+            <div className="receipt-total"><dt>Total reward</dt><dd>{money(helperPay + scoutPay)} CAD</dd></div>
           </dl>
           <p className="stamp">TEST - simulated</p>
           <Link className="quiet-link" href="/"><span aria-hidden="true">←</span> Back to the demo</Link>

@@ -5,8 +5,16 @@ export function cleanAsk(value: string | string[] | undefined) {
   return typeof value === "string" ? value.trim().slice(0, maxAskLength) : "";
 }
 
-export function demoLink(page: "/helper" | "/receipt", ask: string) {
-  return page + "?" + new URLSearchParams({ ask });
+export function demoLink(page: "/helper" | "/receipt", ask: string, details: Record<string, string> = {}) {
+  return page + "?" + new URLSearchParams({ ask, ...details });
+}
+
+export function validInviteToken(value: unknown): value is string {
+  return typeof value === "string" && /^[\w-]{1,512}\.[\w-]{1,128}$/.test(value);
+}
+
+export function queryCents(value: string | string[] | undefined, fallback: number) {
+  return typeof value === "string" && /^\d{1,9}$/.test(value) ? Number(value) : fallback;
 }
 
 export interface Candidate {
@@ -39,7 +47,7 @@ export function money(cents: number) {
 export const steps = [
   { kind: "scouts_ranked", label: "Scout match", running: "Finding a Scout", duration: 2600 },
   { kind: "helpers_ranked", label: "Helper match", running: "Finding a Helper", duration: 2600 },
-  { kind: "ask_sent", label: "Ask sent", running: "Sending the ask", duration: 600 },
+  { kind: "ask_sent", label: "Helper invite", running: "Preparing the invite", duration: 600 },
   { kind: "helper_accepted", label: "Helper accepts", running: "Waiting for the Helper to accept", duration: 650 },
   { kind: "check_in_confirmed", label: "In-person check-in", running: "Simulating check-in", duration: 850 },
   { kind: "reward_split", label: "Reward split", running: "Calculating the split", duration: 650 },
@@ -48,7 +56,7 @@ export const steps = [
 export type QuestEvent =
   | { kind: "scouts_ranked"; candidates: Candidate[] }
   | { kind: "helpers_ranked"; candidates: Candidate[]; via: string }
-  | { kind: "ask_sent"; scout: string; helper: string }
+  | { kind: "ask_sent"; scout: string; helper: string; invite?: string }
   | { kind: "helper_accepted"; helper: string }
   | { kind: "check_in_confirmed"; method: "PIN" | "QR" }
   | { kind: "reward_split"; total: number; helper: number; scout: number; currency: "CAD" };
@@ -78,7 +86,7 @@ export function eventDetail(event: QuestEvent) {
     case "helpers_ranked":
       return `${event.candidates[0].name} ranked first through ${event.via}’s network.`;
     case "ask_sent":
-      return `${event.scout} vouched and forwarded the Helper link to ${event.helper}.`;
+      return event.invite ? `Invite ready for ${event.helper} through ${event.scout}.` : `${event.scout} vouched and forwarded the Helper link to ${event.helper}.`;
     case "helper_accepted":
       return `${event.helper} accepted the sample request.`;
     case "check_in_confirmed":

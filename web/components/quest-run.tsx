@@ -46,6 +46,8 @@ export function QuestRun() {
 
   const scoutEvent = events.find((event) => event.kind === "scouts_ranked");
   const helperEvent = events.find((event) => event.kind === "helpers_ranked");
+  const invite = events.find((event) => event.kind === "ask_sent")?.invite;
+  const reward = events.find((event) => event.kind === "reward_split");
   const scout = scoutEvent?.candidates[0]?.name;
   const helper = helperEvent?.candidates[0]?.name;
   const foundCandidates = [...(scoutEvent?.candidates ?? []), ...(helperEvent?.candidates ?? [])]
@@ -129,7 +131,9 @@ export function QuestRun() {
     <div className="experience" data-searching={searching} data-status={status}>
       <Masthead>
         {!searching && (
-          <Link className="quiet-link" href={demoLink("/helper", submittedAsk || sampleAsk)}>
+          invite ? <Link className="quiet-link" href={demoLink("/helper", submittedAsk, { token: invite, scout: scout ?? "Scout" })} target="_blank" rel="noreferrer" prefetch={false}>
+            Helper invite <span aria-hidden="true">↗</span>
+          </Link> : <Link className="quiet-link" href={demoLink("/helper", submittedAsk || sampleAsk)}>
             Helper preview <span aria-hidden="true">↗</span>
           </Link>
         )}
@@ -219,7 +223,10 @@ export function QuestRun() {
           {status === "complete" && (
             <div className="relay-footer">
               <span className="meta">Test payment</span>
-              <Link className="quiet-link" href={demoLink("/receipt", submittedAsk)}>
+              <Link className="quiet-link" href={demoLink("/receipt", submittedAsk, {
+                ...(helper && scout ? { helper, scout } : {}),
+                ...(reward ? { helperPay: String(reward.helper), scoutPay: String(reward.scout) } : {}),
+              })}>
                 View receipt <span aria-hidden="true">↗</span>
               </Link>
             </div>
@@ -230,7 +237,7 @@ export function QuestRun() {
           <section className="candidate-showcase" aria-labelledby="matches-title">
             <div className="relay-head">
               <h2 id="matches-title">Ranked matches</h2>
-              <span className="meta">Fictional contacts</span>
+              <span className="meta">Demo contacts</span>
             </div>
             <TeamShowcase members={foundCandidates.map((person) => ({
               id: person.id,
