@@ -1,5 +1,6 @@
 import { HelperAccept } from "@/components/helper-accept";
 import { Masthead } from "@/components/masthead";
+import { StillField } from "@/components/still-field";
 import { cleanAsk, demoReward, money, queryCents, sampleAsk, validInviteToken } from "@/lib/quest";
 
 export const metadata = { title: "OneAway · A favour, one hop away" };
@@ -20,6 +21,7 @@ export default async function HelperPage({
   const time = cleanAsk(params.time) || "this week";
   return (
     <>
+      <StillField />
       <Masthead><span className="mode">{token ? "Demo invite" : "Demo preview"}</span></Masthead>
       <main className="stub-shell" data-screen="helper">
         <HelperAccept token={token} ask={ask} requester={from} scout={scout} where={`${place} · ${time}`} share={`${money(share)} CAD`} />

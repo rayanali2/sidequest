@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight } from "@/components/icons";
 import { Masthead } from "@/components/masthead";
+import { StillField } from "@/components/still-field";
 import { DjangoReceiptView } from "@/components/receipt-django";
 import { Route } from "@/components/route";
 import { backendMode } from "@/lib/backend";
@@ -24,6 +25,7 @@ export default async function ReceiptPage({
     const receipt = await djangoReceipt(quest);
     return (
       <>
+        <StillField />
         <Masthead><span className="mode" data-live={Boolean(receipt)}>Receipt</span></Masthead>
         <main className="stub-shell" data-screen="receipt">
           {receipt ? (
@@ -56,6 +58,7 @@ export default async function ReceiptPage({
   const scoutTransfer = stripeId(params.str);
   return (
     <>
+      <StillField />
       <Masthead><span className="mode">Receipt</span></Masthead>
       <main className="stub-shell" data-screen="receipt">
         <article className="stub" aria-labelledby="receipt-title">
