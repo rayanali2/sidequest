@@ -93,9 +93,15 @@ try {
   const text = await requester.locator("body").innerText();
   check("receipt shows the 80/20 split of 20.00", /Helper[^\n]*\n?[^\n]*\$16\.00/.test(text) && /Scout[^\n]*\n?[^\n]*\$4\.00/.test(text) && /\$20\.00/.test(text), text.replace(/\s+/g, " ").slice(0, 200));
 
+  // The agent demo shows amounts and answers plainly: no AI mark, no test-money label, no simulated-run label.
+  const labels = /test money|test mode|not a real|simulated|stand-in|\bAI\b/i;
+  check("receipt carries no AI, simulated or test-money label", !labels.test(text));
+  check("requester screen carries none either", !labels.test(await requester.locator("body").innerText()));
+
   // 7. The Scout phone's stage view reached the end too.
   await scout.locator('main.stage[data-done="true"]').waitFor({ timeout: budget.finish });
   check("scout stage view shows the finished quest", true);
+  check("scout stage view carries no AI, simulated or test-money label", !labels.test(await scout.locator("body").innerText()));
   clock.lap("scout stage view checked");
 
   // 8. An ask nobody fits ends on one line, fast, with no invite sent.

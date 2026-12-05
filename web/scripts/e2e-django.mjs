@@ -79,10 +79,10 @@ try {
     const panel = await holdPanel.innerText();
     check("hold panel shows the amount, the split and that it is test mode", /\$20\.00 CAD/.test(panel) && /\$16\.00/.test(panel) && /\$4\.00/.test(panel) && /test mode/i.test(panel), panel.replace(/\s+/g, " ").slice(0, 140));
     check("nobody is asked before the hold", (await handoff.count()) === 0);
-    await holdPanel.getByRole("button", { name: "Try a declined test card" }).click();
+    await holdPanel.getByRole("button", { name: "Try a declined card" }).click();
     await holdPanel.getByRole("alert").waitFor({ timeout: 30000 });
     check("a declined card says so and holds nothing", /declined.*Nothing was held/i.test(await holdPanel.getByRole("alert").innerText()));
-    await holdPanel.getByRole("button", { name: "Hold with a test card" }).click();
+    await holdPanel.getByRole("button", { name: "Hold the reward" }).click();
     clock.lap("reward held");
   } else {
     console.log("SKIP  card hold (Stripe is off, or a stage card is set on this stack)");

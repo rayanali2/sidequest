@@ -274,7 +274,7 @@ function recordPayment(db: DatabaseSync, questId: string, paymentIntent: string)
     db,
     quest,
     "payment",
-    helperTransfer && scoutTransfer ? "Stripe test mode: charge and both Transfers made." : "Stripe test mode: charge confirmed, split kept in the ledger.",
+    helperTransfer && scoutTransfer ? "Charge and both transfers made." : "Charge confirmed, split kept in the ledger.",
     { mode: "test", payment_intent: paymentIntent, helper_transfer: helperTransfer, scout_transfer: scoutTransfer },
     Date.now(),
   );

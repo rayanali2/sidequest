@@ -281,12 +281,12 @@ export function HoldReward({ questId, split, onHeld, onDropped }: {
         Released if it’s cancelled or expires.
       </p>
       <button className="checkin-confirm" type="button" disabled={step === "busy"} onClick={() => void hold("pm_card_visa")}>
-        {step === "busy" ? "Holding" : "Hold with a test card"}
+        {step === "busy" ? "Holding" : "Hold the reward"}
       </button>
       {note && <p className="checkin-note" role="alert">{note}</p>}
-      <p className="checkin-note">Stripe test mode: a test card, not a real payment.</p>
+      <p className="checkin-note django-only">Stripe test mode: a test card, not a real payment.</p>
       <div className="hold-row">
-        <button type="button" disabled={step === "busy"} onClick={() => void hold("pm_card_chargeDeclined")}>Try a declined test card</button>
+        <button type="button" disabled={step === "busy"} onClick={() => void hold("pm_card_chargeDeclined")}>Try a declined card</button>
         <button type="button" disabled={step === "busy"} onClick={() => void drop()}>Not now</button>
       </div>
     </aside>

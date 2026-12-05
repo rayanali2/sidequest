@@ -24,7 +24,7 @@ export function invitePage(quest: QuestRow, token: string, helper: Person | null
         <button type="submit">Check in</button>
       </form>`;
   } else if (quest.status === "COMPLETED" || quest.status === "CHECKED_IN") {
-    action = `<p>Checked in. Simulated pay is ${esc(helperPay)} for the helper and ${esc(scoutPay)} for the scout.</p>`;
+    action = `<p>Checked in. Pay is ${esc(helperPay)} for the helper and ${esc(scoutPay)} for the scout.</p>`;
   } else if (quest.status === "EXPIRED") {
     action = "<p>This invite has expired.</p>";
   } else if (quest.status === "CANCELLED") {
@@ -43,7 +43,7 @@ export function invitePage(quest: QuestRow, token: string, helper: Person | null
   <p>You're closer than you think.</p>
   <h1>${esc(summary)}</h1>
   <p>${esc(quest.place)} · ${esc(quest.time_window)}</p>
-  <p>For ${who}. Simulated reward ${esc(helperPay)} helper / ${esc(scoutPay)} scout. No card is charged.</p>
+  <p>For ${who}. Reward ${esc(helperPay)} helper / ${esc(scoutPay)} scout.</p>
   ${action}
 </main>
 </body>

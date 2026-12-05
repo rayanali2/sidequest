@@ -81,7 +81,7 @@ export function loopCells(events: QuestEvent[]): LoopCell[] {
     call(draft, "Write the invite", "draft", sent?.message ?? sent?.vouch ?? "", Boolean(sent)),
     decide("channel", "Choose the channel", channel ? channel.tool : "", Boolean(sent), "Agent", "channel"),
     decide("send", "Send", sent ? (sent.via === "link" ? "Link ready" : sent.via) : "", Boolean(sent), "Agent", "channel"),
-    decide("accept", "Wait for a yes", accepted ? (accepted.by === "phone" ? "Phone" : "AI stand-in") : "", Boolean(accepted), accepted?.by === "phone" ? "Phone" : "Helper", "person"),
+    decide("accept", "Wait for a yes", accepted ? (accepted.by === "phone" ? "Phone" : "Helper") : "", Boolean(accepted), accepted?.by === "phone" ? "Phone" : "Helper", "person"),
     decide("checkin", "Check in", checkedIn ? checkedIn.method : "", Boolean(checkedIn), "PIN", "person"),
     decide("split", "Split 80 / 20", reward ? `${reward.helper / 100} + ${reward.scout / 100}` : "", Boolean(reward), "Ledger", "ledger"),
     call(outcome?.kind === "outcome" ? pick(outcome.acts, "summary") : undefined, "Say what happened", "summary", outcome?.kind === "outcome" ? outcome.text : "", Boolean(outcome)),

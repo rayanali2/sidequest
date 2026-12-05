@@ -105,7 +105,7 @@ export function StageView({ questId }: { questId: string }) {
         <Link className="brand" href="/" aria-label="OneAway, home"><Mark /><span>oneaway.</span></Link>
         <div className="masthead-end">
           <LoopToggle open={loopOpen} onClick={() => setLoopOpen((open) => !open)} />
-          <p className="mode" data-live={link === "live" && !done}>{link === "missing" ? "Not found" : sent?.mode === "human" ? "Live run" : "Simulated demo"}</p>
+          {(link === "missing" || sent?.mode === "human") && <p className="mode" data-live={link === "live" && !done}>{link === "missing" ? "Not found" : "Live run"}</p>}
         </div>
       </header>
 

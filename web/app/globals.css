@@ -908,3 +908,6 @@ body > .masthead { position: relative; inset: auto; }
   .rail li[data-current="true"]::after { transform: scaleX(0.5); }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 }
+
+/* The agent demo shows amounts and answers plainly: no AI mark, no test-money label. Django runs keep both. */
+html[data-backend="agent"] :is(.test-money, .stand-in, .django-only) { display: none; }
