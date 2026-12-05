@@ -37,22 +37,32 @@ def eligible_scouts(requester: User, quest: Quest | None = None) -> list[User]:
     return list(User.objects.filter(pk__in=ids, is_active=True).order_by("pk"))
 
 
-def _blocked_hashes(quest: Quest) -> set[str]:
-    blocked = set(identity.identifier_hashes(quest.requester.email, None))
-    for route in Route.objects.filter(quest=quest).select_related("helper_contact"):
-        if route.helper_contact:
-            blocked.update(route.helper_contact.identifier_hashes())
-    return blocked
+def invited_on_quest(quest: Quest, exclude_route: Route | None = None) -> tuple[set[int], set[str]]:
+    """Contact ids and identifier hashes of everyone already asked to help on this quest: the current
+    Helper of every route plus every Helper who passed. Matching by hash catches the same person in
+    two Scouts' contacts."""
+    routes = Route.objects.filter(quest=quest)
+    if exclude_route is not None:
+        routes = routes.exclude(pk=exclude_route.pk)
+    ids: set[int] = set()
+    for helper_id, declined in routes.values_list("helper_contact_id", "declined_helpers"):
+        if helper_id:
+            ids.add(helper_id)
+        ids.update(declined or [])
+    if exclude_route is not None:
+        ids.update(exclude_route.declined_helpers or [])
+    hashes: set[str] = set()
+    for contact in Contact.objects.filter(pk__in=ids):
+        hashes.update(contact.identifier_hashes())
+    return ids, hashes
 
 
 def candidate_pool(quest: Quest, scouts: list[User] | None = None) -> dict[int, list[Contact]]:
     """For each eligible Scout, the contacts the ranking may consider. Never includes the Requester,
     the Scout themselves, suppressed people or anyone already invited for this quest."""
     scouts = scouts if scouts is not None else eligible_scouts(quest.requester, quest)
-    blocked = _blocked_hashes(quest)
-    invited_ids = set(
-        Route.objects.filter(quest=quest).exclude(helper_contact=None).values_list("helper_contact_id", flat=True)
-    )
+    invited_ids, invited_hashes = invited_on_quest(quest)
+    blocked = set(identity.identifier_hashes(quest.requester.email, None)) | invited_hashes
     pool: dict[int, list[Contact]] = {}
     for scout in scouts:
         scout_hashes = set(identity.identifier_hashes(scout.email, None))

@@ -14,10 +14,11 @@ from __future__ import annotations
 from typing import Any
 
 from django.db import transaction
+from django.utils import timezone
 
 from core.errors import InvalidTransition
 from quests.events import record_event
-from quests.models import Quest, Route
+from quests.models import Invite, Quest, Route
 
 QS = Quest.Status
 RS = Route.Status
@@ -48,6 +49,9 @@ ROUTE_MOVES: dict[str, set[str]] = {
     RS.ESCALATED: set(),
     RS.EXPIRED: set(),
 }
+
+
+HELPER_LINKS_CLOSED = {RS.PENDING, RS.DECLINED, RS.ESCALATED, RS.EXPIRED}
 
 
 def can_transition(quest: Quest, to_status: str) -> bool:
@@ -109,6 +113,12 @@ def transition_route(
         from_status = route.status
         route.status = to_status
         route.save(update_fields=["status", "updated_at"])
+        if to_status in HELPER_LINKS_CLOSED:
+            # A Helper link only lives while its route is VOUCHED / FORWARDED / ACCEPTED, so a late
+            # accept on a declined, replaced or abandoned route sees a closed page (SID-84, SID-85).
+            Invite.objects.filter(route=route, role=Invite.Role.HELPER, revoked_at__isnull=True).update(
+                revoked_at=timezone.now()
+            )
         record_event(
             quest=route.quest,
             type=f"route_{to_status.lower()}",
