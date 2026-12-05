@@ -78,8 +78,10 @@ class ScoutFlowTests(TestCase):
                 self.url("/forward"), {"channel": "SEND_FOR_ME"}, content_type="application/json"
             ).json()
         self.assertEqual(forwarded["status"], "FORWARDED")
-        to, subject, body = send.call_args.args
+        to, subject, body, html = send.call_args.args
         self.assertEqual(to, "runbo@example.com")
+        self.assertTrue(send.call_args.kwargs["idempotency_key"].startswith("helper-invite:"))
+        self.assertIn("a friend of Rayan", html)
         self.assertIn("a friend of Rayan", body)  # mention_allowed is off → Scout not named
         self.assertNotIn("Rythm", body)
         self.route.refresh_from_db()

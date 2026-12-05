@@ -30,6 +30,7 @@ class EventType(models.TextChoices):
     SCOUT_PICKED = "scout_picked"
     DISPATCHED = "dispatched"
     INVITE_SENT = "invite_sent"
+    SEND_FAILED = "send_failed"
     SCOUT_OPENED = "scout_opened"
     HELPER_OPENED = "helper_opened"
     OPTED_OUT = "opted_out"

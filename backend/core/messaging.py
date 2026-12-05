@@ -25,16 +25,23 @@ class SendResult:
     reason: str = ""
 
 
-def send_email(to: str, subject: str, text: str, html: str | None = None) -> SendResult:
+def send_email(
+    to: str, subject: str, text: str, html: str | None = None, *, idempotency_key: str | None = None
+) -> SendResult:
+    """`idempotency_key`: Resend drops a repeat of the same send (e.g. a retried request), so one invite is
+    never emailed twice."""
     if not to:
         return SendResult(False, "EMAIL", reason="no_address")
     if not (settings.RESEND_API_KEY and settings.RESEND_FROM):
         logger.info("Email not sent (Resend not configured): %s", subject)
         return SendResult(False, "EMAIL", reason="not_configured")
     try:
+        headers = {"Authorization": f"Bearer {settings.RESEND_API_KEY}"}
+        if idempotency_key:
+            headers["Idempotency-Key"] = idempotency_key
         response = httpx.post(
             RESEND_URL,
-            headers={"Authorization": f"Bearer {settings.RESEND_API_KEY}"},
+            headers=headers,
             json={"from": settings.RESEND_FROM, "to": [to], "subject": subject, "text": text, "html": html or None},
             timeout=10,
         )

@@ -18,6 +18,7 @@ from core.errors import InvalidTransition
 from core.messaging import send_email, send_sms
 from questmaster.fallbacks import vouch_check_fallback, with_fallback
 from questmaster.llm import data_block
+from quests import emails
 from quests.event_types import EventType
 from quests.events import record_event, sanitize_text
 from quests.models import Invite, Quest, Route
@@ -339,20 +340,25 @@ def forward(route: Route, *, channel: str, stand_in: bool = False) -> dict:
             raise InvalidTransition("That person can't be invited for this quest.")
         invite, raw = mint_invite(route, Invite.Role.HELPER, Invite.Channel.EMAIL)
         link = invite_url(Invite.Role.HELPER, raw)
-        subject = f"{route.quest.requester.display_name or 'Someone'} would love a quick favor"
-        label = f"Sent by an AI stand-in for {stand_in_for(route)}.\n\n" if stand_in else ""
-        body = label + (
-            f"Hi {first_name(helper.display_name)}, {referrer_label(route)} thought you'd be a great fit.\n\n"
-            f"The ask: {route.quest.ask}\n\nSee details and accept or decline (no account needed):\n{link}\n\n"
-            "Don't want messages like this? You can opt out on that page."
+        email = emails.helper_invite(route, link, invite.expires_at, stand_in=stand_in)
+        result = send_email(
+            helper.email, email.subject, email.text, email.html, idempotency_key=f"helper-invite:{invite.pk}"
         )
-        result = send_email(helper.email, subject, body)
         if not result.sent and helper.phone:
-            result = send_sms(helper.phone, f"{subject}: {link}")
+            result = send_sms(helper.phone, f"{email.subject}: {link}")
         sent = result.sent
         if not sent:
             invite.revoked_at = timezone.now()  # never delivered; the copy link still works
             invite.save(update_fields=["revoked_at"])
+            record_event(
+                quest=route.quest,
+                type=EventType.SEND_FAILED,
+                actor="system",
+                actor_kind="SYSTEM",
+                reference=str(route.pk),
+                summary="Couldn't send the Helper invite; the Scout can copy the link instead.",
+                data={"channel": result.channel, "reason": result.reason or None, "stand_in": stand_in},
+            )
             return {"status": "NOT_SENT", "message": "We couldn't send it. Copy the link and send it yourself."}
     transition_route(
         route.pk,
@@ -371,7 +377,7 @@ def forward(route: Route, *, channel: str, stand_in: bool = False) -> dict:
         actor_kind="SYSTEM",
         reference=str(route.pk),
         summary="Helper invite sent." if sent else "Scout shared the Helper link.",
-        data={"channel": channel, "stand_in": stand_in},
+        data={"channel": channel, "stand_in": stand_in, "email_id": (result.provider_id or None) if sent else None},
     )
     return {"status": "FORWARDED"}
 
