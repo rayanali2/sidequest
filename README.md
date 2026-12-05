@@ -30,6 +30,10 @@ make down        # stop, keep data
 make seed        # labeled demo personas (or SEED_DEMO=true in .env for Docker); make reseed to start over
 ```
 
+`make compose-smoke` proves the clean start: it copies the repo as a fresh clone would see it, copies `.env.example` to `.env`, brings the stack up on its own ports, checks that every service is healthy, the test personas are seeded, a quest can be created and run with no API keys, and the web reaches the backend, then removes everything. CI runs it on every pull request.
+
+If a port is already in use, set `BACKEND_PORT`, `WEB_PORT` or `POSTGRES_PORT` in `.env`. In Docker the web talks to the Django backend (`ONEAWAY_BACKEND=django`); set it to `agent` with `ONEAWAY_AGENT_URL` to use the stage service instead.
+
 The backend waits for Postgres, runs migrations, then serves Django over ASGI (uvicorn).
 `GET http://localhost:8000/api/health` → `{"status":"ok","database":"ok"}`.
 For phones on the same Wi-Fi, set `PUBLIC_BASE_URL` and `NEXT_PUBLIC_BACKEND_URL` in `.env` to the laptop's LAN IP.
