@@ -8,12 +8,12 @@ export type InviteStatus = "ready" | "pending" | "accepted" | "closed" | "error"
 export type CheckInStatus = "idle" | "pending" | "wrong" | "locked" | "expired" | "done" | "error";
 
 /**
- * A yes that went through: the whole screen floods with the accent for under a second, the phone gives one short tap,
- * and then the PIN step is what is left. It is drawn straight onto the page so it cannot be missed or run twice by a re-render.
+ * A yes that went through: the whole screen floods with the accent for under a second, the phone gives one short tap
+ * (the stage in the room has no phone to tap), and then the PIN step is what is left. It is drawn straight onto the page so it cannot be missed or run twice by a re-render.
  * With reduced motion it is a still colour that lifts, not an animation.
  */
-export function celebrateYes() {
-  try { navigator.vibrate?.(30); } catch { /* no haptics here */ }
+export function celebrateYes({ haptic = true }: { haptic?: boolean } = {}) {
+  if (haptic) try { navigator.vibrate?.(30); } catch { /* no haptics here */ }
   if (typeof document === "undefined" || document.querySelector(".yes-flood")) return;
   const flood = document.createElement("div");
   flood.className = "yes-flood";
