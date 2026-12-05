@@ -590,7 +590,11 @@ body > .masthead { position: relative; inset: auto; }
 .orb[data-kind="go"]:hover { background: var(--accent-hover); color: var(--on-accent); }
 .orb[data-kind="go"] svg { transition: transform var(--dur-2) var(--ease); }
 .orb[data-kind="go"]:hover svg { transform: translateX(3px); }
-.orb[data-kind="go"][data-ready="false"] { transform: scale(0.4); opacity: 0; pointer-events: none; width: 0; border-width: 0; margin-left: -0.6rem; }
+/* Gone once it has shrunk away, so nothing (a finger, a reader, a tap-target audit) finds a 0px button. */
+.orb[data-kind="go"][data-ready="false"] {
+  transform: scale(0.4); opacity: 0; pointer-events: none; width: 0; border-width: 0; margin-left: -0.6rem; visibility: hidden;
+  transition: transform var(--dur-3) var(--ease), opacity var(--dur-2) var(--ease), width var(--dur-3) var(--ease), margin var(--dur-3) var(--ease), visibility 0s linear var(--dur-3);
+}
 .composer[data-listening="true"] .orb[data-kind="mic"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .composer[data-listening="true"] .orb[data-kind="mic"]::after {
   content: "";

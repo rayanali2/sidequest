@@ -335,14 +335,14 @@ export function QuestRun() {
       <Masthead>
         <div className="masthead-end">
           {running && questId && (
-            <Link className="icon-link" href={`/stage/${questId}`} target="_blank" rel="noreferrer" prefetch={false} aria-label="Open the stage view" title="Stage view">
+            <Link className="icon-link" href={`/stage/${questId}`} target="_blank" rel="noreferrer" prefetch={false} aria-label="Stage view" title="Stage view">
               <Screen />
             </Link>
           )}
           <LoopToggle open={loopOpen} onClick={() => setLoopOpen((open) => !open)} />
           <VoiceToggle muted={muted} onChange={(next) => { voice.current?.setMuted(next); setMuted(next); }} />
           {running && invite && (
-            <Link className="icon-link" href={helperHref} target="_blank" rel="noreferrer" prefetch={false} aria-label="Open the Helper link" title="Helper link">
+            <Link className="icon-link" href={helperHref} target="_blank" rel="noreferrer" prefetch={false} aria-label="Helper link" title="Helper link">
               <Phone />
             </Link>
           )}

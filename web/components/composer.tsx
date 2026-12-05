@@ -2,6 +2,7 @@
 
 import { type FormEvent, type KeyboardEvent, useEffect, useRef } from "react";
 import { Go, Mic } from "@/components/icons";
+import { useHydrated } from "@/lib/hydrated";
 import { maxAskLength, sampleAsk } from "@/lib/quest";
 import { useSpeech } from "@/lib/speech";
 
@@ -15,6 +16,8 @@ export function Composer({ value, onChange, onSubmit, hidden }: {
   const input = useRef<HTMLTextAreaElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const spoken = useRef("");
+  // Until the page knows whether it can listen, it shows neither control, so Start never flashes and shrinks away on load.
+  const known = useHydrated();
 
   const { supported, listening, start, stop } = useSpeech({
     onText(text) {
@@ -94,7 +97,7 @@ export function Composer({ value, onChange, onSubmit, hidden }: {
               <Mic />
             </button>
           )}
-          <button className="orb" type="submit" data-kind="go" data-ready={typed || !supported} aria-label="Start" tabIndex={hidden || (!typed && supported) ? -1 : 0}>
+          <button className="orb" type="submit" data-kind="go" data-ready={known && (typed || !supported)} aria-label="Start" tabIndex={hidden || !known || (!typed && supported) ? -1 : 0}>
             <Go />
           </button>
         </div>
