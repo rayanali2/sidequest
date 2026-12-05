@@ -244,6 +244,24 @@ class TakeoverTests(TestCase):
         self.assertIsNotNone(old.revoked_at)
         self.assertEqual(Event.objects.filter(type="takeover").count(), 1)
 
+    def test_scout_page_stays_open_while_their_own_pick_can_replace_the_stand_ins(self) -> None:
+        # Whether or not the stand-in's invite could be sent (FORWARDED) or is still waiting (VOUCHED).
+        for status in ("VOUCHED", "FORWARDED"):
+            Route.objects.filter(pk=self.route.pk).update(status=status)
+            route = Route.objects.get(pk=self.route.pk)
+            self.assertEqual(route.actor, "STAND_IN")
+            card = scout.scout_card(route)
+            self.assertEqual((card["status"], card["stand_in"]), ("OPEN", True), status)
+            self.assertTrue(card["suggested_helpers"])
+        # Their own pick sent: the page is closed again, like any forwarded route.
+        scout.vouch(self.route, contact_id=self.priya.pk, new_person=None, text="Priya fits, I know her")
+        scout.forward(Route.objects.get(pk=self.route.pk), channel="COPY")
+        self.assertEqual(scout.scout_card(Route.objects.get(pk=self.route.pk))["status"], "CLOSED")
+
+    def test_scout_page_is_closed_once_the_stand_ins_helper_said_yes(self) -> None:
+        standin.act_for_helper(self.route.pk)
+        self.assertEqual(scout.scout_card(Route.objects.get(pk=self.route.pk))["status"], "CLOSED")
+
     def test_real_scout_after_the_helper_accepted_only_changes_the_words(self) -> None:
         standin.act_for_helper(self.route.pk)
         scout.vouch(self.route, contact_id=self.priya.pk, new_person=None, text="Runbo is great, from me")

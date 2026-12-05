@@ -26,6 +26,13 @@ type Card = {
   reward?: { share_cents?: number; currency?: string };
   brief?: { brief?: string } | null;
   progress?: { checked_in?: boolean; helper_confirmed?: boolean; requester_confirmed?: boolean };
+  /** Once the quest is done: the Helper's share and whether it can be claimed (Stripe test mode). */
+  claim?: Claim | null;
+};
+type Claim = {
+  share: { label: string; status: string };
+  account: { status: "NONE" | "PENDING" | "READY"; onboarding_url?: string | null };
+  can_claim: boolean;
 };
 type Step = "idle" | "pending" | "declined" | "error";
 type PinState = Exclude<CheckInStatus, "done">;
@@ -37,6 +44,17 @@ function when(start?: string | null) {
   const date = start ? new Date(start) : null;
   if (!date || Number.isNaN(date.getTime())) return "";
   return date.toLocaleString("en-CA", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+/** Only ever leave for Stripe's hosted onboarding (or a local fake of it during development). */
+function onboardingHost(url: string) {
+  try {
+    const { protocol, hostname } = new URL(url);
+    if (protocol === "https:" && (hostname === "stripe.com" || hostname.endsWith(".stripe.com"))) return true;
+    return protocol === "http:" && (hostname === "127.0.0.1" || hostname === "localhost");
+  } catch {
+    return false;
+  }
 }
 
 async function post(token: string, action: string, body?: unknown) {
@@ -101,6 +119,53 @@ export function HelperLink({ token }: { token: string }) {
     return () => { document.removeEventListener("visibilitychange", again); window.removeEventListener("online", again); };
   }, [load]);
   useKeepAwake(live);
+
+  // The share is sent when Stripe says the Helper's account is ready. Reading the claim back does that,
+  // so check on arrival and whenever the phone returns from Stripe's onboarding.
+  const [claim, setClaim] = useState<Claim | null>(null);
+  const [claimStep, setClaimStep] = useState<"idle" | "pending" | "error">("idle");
+  // Worth reading: they can still claim, or their account is ready and the share is on its way or being retried.
+  const waiting = (view?: Claim | null) =>
+    Boolean(view) && (view!.can_claim || (view!.account.status === "READY" && ["ALLOCATED", "UNCLAIMED", "FAILED"].includes(view!.share.status)));
+  const claimable = card?.status === "COMPLETED" && waiting(claim ?? card.claim);
+  const settling = claimable && (claim ?? card?.claim)?.account.status === "READY";
+  useEffect(() => {
+    if (!claimable) return;
+    const read = () => {
+      if (document.visibilityState !== "visible") return;
+      fetch(`/api/helper/${encodeURIComponent(token)}/claim`, { cache: "no-store" })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((data: Claim | null) => { if (data) setClaim(data); })
+        .catch(() => undefined);
+    };
+    read();
+    document.addEventListener("visibilitychange", read);
+    const timer = settling ? setInterval(read, 5000) : undefined;
+    return () => { document.removeEventListener("visibilitychange", read); clearInterval(timer); };
+  }, [claimable, settling, token]);
+
+  async function startClaim() {
+    if (busy.current) return;
+    busy.current = true;
+    setClaimStep("pending");
+    try {
+      const response = await fetch(`/api/helper/${encodeURIComponent(token)}/claim`, { method: "POST", cache: "no-store" });
+      const data = response.ok ? ((await response.json()) as Claim) : null;
+      const url = data?.account.onboarding_url;
+      if (!data) return setClaimStep("error");
+      setClaim(data);
+      setClaimStep("idle");
+      // Stripe's own hosted page (test mode). It sends them back to /stripe/return, which offers this link again.
+      if (url && onboardingHost(url)) {
+        try { localStorage.setItem("oneaway:claim-return", window.location.pathname); } catch { /* the return page still explains */ }
+        window.location.assign(url);
+      }
+    } catch {
+      setClaimStep("error");
+    } finally {
+      busy.current = false;
+    }
+  }
   // A double tap lands before the button is disabled: only the first goes out.
   const busy = useRef(false);
 
@@ -188,7 +253,22 @@ export function HelperLink({ token }: { token: string }) {
       </Closed>
     );
   }
-  if (card.status === "COMPLETED") return <Thanks requester={requester} scout={scout} share={share} line={`${them} and you both confirmed it.`} />;
+  if (card.status === "COMPLETED") {
+    const mine = claim ?? card.claim ?? null;
+    return (
+      <Thanks requester={requester} scout={scout} share={share} line={`${them} and you both confirmed it.`}>
+        {mine && <p className="helper-text" role="status">{mine.share.label}</p>}
+        {mine?.can_claim && (
+          <>
+            <button className="button" type="button" onClick={startClaim} disabled={claimStep === "pending"}>
+              {claimStep === "pending" ? "Opening Stripe" : mine.account.status === "PENDING" ? "Finish claiming" : "Claim your reward"} <ArrowRight />
+            </button>
+            <p className="helper-text">{claimStep === "error" ? "Didn’t go through. Tap again." : "Stripe test mode: a practice account, no real bank details and no real money."}</p>
+          </>
+        )}
+      </Thanks>
+    );
+  }
 
   const time = when(card.window_start);
   const remote = card.mode === "REMOTE";

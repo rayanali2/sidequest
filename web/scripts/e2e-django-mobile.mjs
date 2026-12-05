@@ -91,6 +91,46 @@ try {
     expect((await a.scout.getByText(/Didn.t go through/).count()) === 0, "a second Copy tap showed an error");
   });
 
+  await test("Scout page: pick someone else from their own contacts", async () => {
+    const a = await actors();
+    await startDjangoQuest(a.requester, a.scout, origin, { scoutOnly: true });
+    const suggested = await a.scout.locator('ul[aria-label="Who could help"] .pick-name').allTextContents();
+    await a.scout.getByRole("button", { name: "Someone else I know" }).tap();
+    await a.scout.locator("#contact-search").fill("a");
+    const found = a.scout.locator('ul[aria-label="Your contacts"] .pick');
+    await found.first().waitFor({ timeout: 15000 });
+    const name = ((await found.first().locator(".pick-name").textContent()) ?? "").trim();
+    expect(name && !suggested.includes(name), `search offered ${name || "nothing"}, already a suggestion`);
+    const shown = await a.scout.locator(".stub").innerText();
+    expect(!/@|\+?\d{7,}/.test(shown), "the Scout page shows an email or a phone number");
+    await found.first().tap();
+    expect((await a.scout.locator('.pick[aria-pressed="true"] .pick-name').textContent())?.trim() === name, "the found contact is not the pick");
+    await a.scout.locator("#vouch").fill("Knows this cold.");
+    await a.scout.getByRole("button", { name: /^Vouch/ }).tap();
+    await a.scout.getByRole("button", { name: /Copy the link/ }).waitFor({ timeout: 15000 });
+    // The requester's screen names the person the Scout chose, not the first suggestion.
+    await a.requester.getByText(new RegExp(name.split(" ")[0])).first().waitFor({ timeout: 30000 });
+  });
+
+  await test("Scout page: someone not in their contacts", async () => {
+    const a = await actors();
+    await startDjangoQuest(a.requester, a.scout, origin, { scoutOnly: true });
+    await a.scout.getByRole("button", { name: "Not in my contacts" }).tap();
+    const vouch = a.scout.getByRole("button", { name: /^Vouch/ });
+    await a.scout.locator("#vouch").fill("My old co-founder, perfect for this.");
+    expect(await vouch.isDisabled(), "Vouch is enabled before a name and a way to reach them");
+    await a.scout.locator("#new-name").fill("Morgan Vale");
+    await a.scout.locator("#new-reach").fill("not-an-address");
+    await vouch.tap();
+    await a.scout.getByText("Give a name and a valid email or phone.").waitFor({ timeout: 15000 });
+    await a.scout.locator("#new-reach").fill("morgan.vale@example.com");
+    await vouch.tap();
+    await a.scout.getByRole("button", { name: /Copy the link/ }).waitFor({ timeout: 15000 });
+    await a.requester.getByText(/Morgan/).first().waitFor({ timeout: 30000 });
+    const seen = await a.requester.locator("body").innerText();
+    expect(!seen.includes("morgan.vale@example.com"), "the requester's screen shows the new person's email");
+  });
+
   await test("slow 3G: Scout page and Helper page open and work", async (clock) => {
     const a = await actors();
     await throttle(a.scout, "slow-3g");

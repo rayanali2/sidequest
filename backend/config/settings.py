@@ -97,6 +97,11 @@ DATABASES = {
         conn_max_age=60,
     )
 }
+if DATABASES["default"]["ENGINE"].endswith("sqlite3"):
+    # SQLite lets one writer in at a time. A transaction that reads first and writes later fails at once
+    # with "database is locked" when another writer got in between (the live stream, a phone polling and
+    # the payment worker all overlap). Taking the write lock at BEGIN makes writers wait their turn instead.
+    DATABASES["default"].setdefault("OPTIONS", {}).update(transaction_mode="IMMEDIATE", timeout=20)
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

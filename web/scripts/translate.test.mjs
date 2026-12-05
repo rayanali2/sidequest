@@ -75,6 +75,23 @@ test("with a card hold the run waits for Stripe and then shows the test ids", ()
   assert.deepEqual(stages(frames).slice(-2), ["reward", "summary"]);
 });
 
+test("with a card hold, shares waiting for Stripe to be connected don't keep the run open", () => {
+  const events = [ev("payment_authorized", { intent: "pi_test_123" }), ...untilAccepted(), ev("quest_completed"), allocated(), ev("outcome_summary", {}, { summary: "Done." })];
+  const { translator } = run(events);
+  const late = [ev("payment_captured", { intent: "pi_test_123" }), ev("reward_unclaimed", { role: "HELPER" })];
+  assert.deepEqual(stages(late.flatMap((event) => translator.push(event))), []); // the Scout's share is still open
+  const last = translator.push(ev("reward_transferred", { role: "SCOUT", transfer: "tr_test_2" }));
+  assert.deepEqual(stages(last), ["payment", "end:COMPLETED"]);
+  assert.deepEqual(last[0].data.evidence, { mode: "test", payment_intent: "pi_test_123", helper_transfer: "", scout_transfer: "tr_test_2" });
+});
+
+test("with a card hold that is released (no share earned), the run ends without a payment frame", () => {
+  const events = [ev("payment_authorized", { intent: "pi_test_123" }), ...untilAccepted(), ev("quest_completed"), allocated({ withheld: ["HELPER", "SCOUT"] }), ev("outcome_summary", {}, { summary: "Done." })];
+  const { translator } = run(events);
+  assert.equal(translator.finished, false);
+  assert.deepEqual(stages(translator.push(ev("payment_released"))), ["end:COMPLETED"]);
+});
+
 test("Django's end closes a completed run even if the split or the summary never came", () => {
   const { frames, translator } = run([...untilAccepted(), ev("quest_completed")]);
   assert.equal(stages(frames).includes("reward"), false);

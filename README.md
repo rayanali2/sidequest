@@ -141,7 +141,11 @@ With a test key (`sk_test_…`), a cash quest's bounty moves like this:
 
 The timeline shows each step (`payment_authorized`, `payment_failed`, `payment_captured`, `payment_released`, `reward_transferred`, `reward_unclaimed`, `reward_transfer_failed`), and `quest.payment.shares` labels every share for the receipt (e.g. "Helper share: $16.00 CAD · unclaimed · Stripe test mode"). Stripe's fees are absorbed by the platform in test mode, so the Helper and Scout get the full split; who pays fees is a post-hackathon decision. Stripe calls run after the commit; if Stripe is down, the `timeouts` service retries them every `STRIPE_RETRY_S` seconds with the same key.
 
-For the stage, where the screen has no card form, set `STRIPE_DEMO_CARD=pm_card_bypassPending` and the one button holds the bounty with that test card. `STRIPE_DEMO_PAYOUTS=true` pays a Scout or Helper who hasn't connected into a pre-verified test account made on the spot (Stripe's test identity data), so both Transfers show at once. Webhooks are optional, since the backend also reads the PaymentIntent back itself. To receive them locally:
+For the stage, where the screen has no card form, set `STRIPE_DEMO_CARD=pm_card_bypassPending` and the one button holds the bounty with that test card. `STRIPE_DEMO_PAYOUTS=true` pays a Scout or Helper who hasn't connected into a pre-verified test account made on the spot (Stripe's test identity data), so both Transfers show at once. Webhooks are optional, since the backend also reads the PaymentIntent back itself.
+
+With no Stripe account at all, `make fake-stripe` runs a small local stand-in for Stripe's API (development only; nothing reaches Stripe). Start the backend with `STRIPE_SECRET_KEY=sk_test_fake STRIPE_API_BASE=http://127.0.0.1:12111 STRIPE_DEMO_CARD=pm_card_visa` and the hold, the charge, the Helper's claim (its onboarding page is one redirect) and the Transfers all run; `npm run e2e:django` in `web/` then also checks the claim in a browser.
+
+To receive webhooks locally:
 
 ```sh
 stripe listen --forward-to localhost:8000/webhooks/stripe   # prints whsec_… → STRIPE_WEBHOOK_SECRET

@@ -75,7 +75,10 @@ def _suggestions(route: Route) -> list[dict]:
 
 def scout_card(route: Route) -> dict:
     quest = route.quest
-    is_open = route.status in OPEN_FOR_SCOUT and not quest.is_final
+    # Open while the Scout can still act: before they vouch, or while an AI stand-in's vouch is waiting
+    # on the Helper and their own pick can replace it (SID-97). Once a Helper has said yes it is closed.
+    replaceable = route.actor == Route.Actor.STAND_IN and route.status in (Route.Status.VOUCHED, Route.Status.FORWARDED)
+    is_open = (route.status in OPEN_FOR_SCOUT or replaceable) and not quest.is_final
     return {
         "status": "OPEN" if is_open else "CLOSED",
         "message": None if is_open else "Thanks, this quest has moved on.",
