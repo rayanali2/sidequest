@@ -35,7 +35,7 @@ After about 15 seconds (a minute if it has to build the web), it prints:
 
 ```
 web      http://192.168.x.x:PORT          ← open this for Rythm and Runbo
-outbox   http://127.0.0.1:PORT/outbox     ← every text and email the stack "sent"
+outbox   http://127.0.0.1:PORT/outbox     ← every text and email the stack "sent", as an inbox page
 backend  http://127.0.0.1:PORT
 iOS app  make ios-run API=http://127.0.0.1:PORT
 ```
@@ -65,7 +65,7 @@ The simulator opens with OneAway signed in as **Rayan** ("Hi, Rayan"). This buil
 | 11 | **Runbo** | **Claim your reward**, then **Back to your reward** | His share reads "sent" |
 | 12 | **Rayan** | Open **Receipt** | Rayan → Rythm → Runbo, Rythm's vouch, the check-in, both confirmations, $16.00 and $4.00, each marked test money |
 
-The outbox is plain JSON. Each message has `channel` (SMS or EMAIL), `to` and `text`, and the link is in `text`. Rythm's link arrives by email because the seeded Rythm has no phone number; save one on her setup page and it comes by text instead.
+The outbox page shows each text and email, newest first, and updates by itself. Each link has **Open** and **Copy link** buttons (copy Runbo's into Safari). Rythm's link arrives by email because the seeded Rythm has no phone number; save one on her setup page and it comes by text instead.
 
 ## Also try
 
