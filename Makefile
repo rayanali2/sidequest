@@ -47,6 +47,12 @@ web: ## Run the Next.js dev server on :3000
 timeouts: ## Fire Scout/Helper/check-in timeouts every second (run next to `make backend`)
 	cd backend && uv run python manage.py run_timeouts
 
+stripe-check: ## One cash quest against the Stripe sandbox: one charge, two Transfers that add up (WEBHOOKS=30 also checks webhooks)
+	cd backend && uv run python manage.py stripe_check --webhooks $(or $(WEBHOOKS),0)
+
+stripe-listen: ## Forward the Stripe sandbox's webhooks to localhost:8000 (Stripe CLI; uses STRIPE_SECRET_KEY from .env, no login)
+	@set -a; . ./.env; set +a; stripe listen --api-key "$$STRIPE_SECRET_KEY" --forward-to localhost:8000/webhooks/stripe
+
 fake-stripe: ## A local stand-in for Stripe's API on :12111, to run the hold, claim and Transfers with no Stripe account
 	python3 scripts/fake-stripe.py 12111
 

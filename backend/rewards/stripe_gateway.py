@@ -240,3 +240,17 @@ def create_transfer(
     if source_transaction:
         params["source_transaction"] = source_transaction  # funds needn't be available yet
     return _call(client().v1.transfers.create, params, _opts(idempotency_key))
+
+
+# --- Read-only, for `manage.py stripe_check` ------------------------------------------------------------
+
+
+def list_transfers(transfer_group: str) -> list[dict]:
+    page = client().v1.transfers.list({"transfer_group": transfer_group, "limit": 20})
+    return [_plain(item) for item in page.data]
+
+
+def list_events(since: int) -> list[dict]:
+    """Events created at or after `since` (unix seconds), newest first, up to 100."""
+    page = client().v1.events.list({"created": {"gte": since}, "limit": 100})
+    return [_plain(item) for item in page.data]

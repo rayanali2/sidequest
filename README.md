@@ -150,7 +150,7 @@ With no Stripe account at all, `make fake-stripe` runs a small local stand-in fo
 To receive webhooks locally:
 
 ```sh
-stripe listen --forward-to localhost:8000/webhooks/stripe   # prints whsec_… → STRIPE_WEBHOOK_SECRET
+make stripe-listen   # Stripe CLI with the key from .env, no `stripe login`; prints whsec_… → STRIPE_WEBHOOK_SECRET
 ```
 
 Test cards (any future expiry, any CVC):
@@ -162,6 +162,8 @@ Test cards (any future expiry, any CVC):
 | 4000 0000 0000 0002 | `pm_card_chargeDeclined` | Declined; the quest stays unsent |
 | 4000 0000 0000 9995 | `pm_card_chargeDeclinedInsufficientFunds` | Declined for insufficient funds |
 | 4000 0025 0000 3155 | | Asks for 3D Secure on the device, then succeeds |
+
+To check the whole money path against the sandbox before a demo: `make stripe-check` runs one $20 cash quest to completion with three test people (no email, SMS or model call) and reads Stripe back: one charge for the bounty, two Transfers that add up to it, and the ledger pointing at both. With `make stripe-listen` running next to the backend, `make stripe-check WEBHOOKS=45` also waits until every Stripe event about that quest was handled by `/webhooks/stripe`. Both shares go to pre-verified test accounts made on the spot (`STRIPE_DEMO_PAYOUTS`), so the check needs Connect enabled on the Stripe account.
 
 ## Team rules
 
