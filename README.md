@@ -96,6 +96,10 @@ Rules the code enforces:
 - **Visibility.** The Scout sees the profile and its sources for their own contacts. A Requester only sees the agent's short reason.
 - **Cleanup.** Turning the setting off deletes the profiles.
 
+## Ranking history
+
+Past results nudge ranking a little (`backend/quests/history.py`): a Scout whose picks usually end in a completed favor, or a contact who usually says yes and shows up, moves ahead of an equally good fit. They are plain counters (invited, accepted, completed) read from the record, with three rules. Only what real people did counts, so an AI stand-in's vouch or yes builds nobody's history. Test and seeded quests are left out. The nudge is always smaller than one keyword match, so it breaks ties but never outweighs fit and never turns a non-match into a match. When history is used, the reason says so with the real numbers ("Completed 2 of 3 past quests").
+
 ## Ranking eval
 
 `make eval` scores QuestMaster's ranking against 12 labeled asks (`backend/questmaster/evals/`) over three fake Scouts with about 50 contacts each. The asks include near-miss traps:
