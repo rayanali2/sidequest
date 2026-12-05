@@ -42,6 +42,8 @@ cd web && ONEAWAY_BACKEND=django npm run dev  # http://localhost:3000
 - **Auth.** The web server holds the credentials; nothing reaches the browser. Set `ONEAWAY_DJANGO_BEARER` to a Supabase access token, or leave it empty to use Django's DEBUG-only `X-Dev-User: demo_rayan` from `make seed`. A per-user Supabase sign-in page is the rest of SID-110 and is not built.
 - **What Django does not send yet** is listed in [`submission/backend-gaps.md`](../submission/backend-gaps.md): the Helper accept, check-in and completion endpoints, the Scout link on the one-button run, and structured names on events. Until those land, a Django run stops at "Waiting for the Helper" on both screens. The adapter already maps the accept, check-in and completed events, so the run reaches the receipt as soon as Django writes them.
 
+**Token links.** `/s/<token>` is the Scout page: the ask, when and where, the Scout's share, the suggested Helpers (name and title), then Vouch, the three forward options (send for me, share, copy) or decline. It reads `GET /api/scout/<token>` and posts to `/vouch`, `/forward` and `/decline` through `app/api/scout/`, so the browser stays on this origin. `/h/<token>` is the Helper page. Django has no Helper endpoints yet, so it calls the expected `GET /api/helper/<token>`, `POST .../accept` and `POST .../checkin` through `app/api/helper/` and shows "Accepting opens soon" on a 404; the shapes are in [`submission/backend-gaps.md`](../submission/backend-gaps.md) item 1. `/helper` (agent mode) is unchanged. Screenshots: `screenshots/django-scout-390.png`, `screenshots/django-helper-390.png`.
+
 ## Parts to lift
 
 - `app/globals.css` defines the palette, system typography, spacing, controls, relay and motion tokens.
