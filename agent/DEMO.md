@@ -8,8 +8,8 @@ You're closer than you think.
 
 Rayan asks for an intro to a CEO.
 The agent picks Rayan's friend Rythm Panchal as the Scout.
-The Helper is Runbo Li, a CEO, named in that file and in Rythm's seeded contacts.
-Rayan knows both. Rythm's role, company and notes are placeholders to edit in `demo/scenario.json`. Runbo's company is blank on purpose.
+The Helper is Runbo Li, CEO of Magic Hour, named in that file and in Rythm's seeded contacts.
+Rayan knows both, and Rythm works at Magic Hour. Rythm's role is blank and editable in `demo/scenario.json`.
 
 ## What is live
 

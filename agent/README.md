@@ -23,7 +23,7 @@ npm run demo
 ```
 
 `npm run demo` checks `demo/scenario.json`, listens on `0.0.0.0`, runs that scenario, and prints the LAN URL plus a terminal QR code for the helper invite.
-The preset cast is Rayan asking for an intro to a CEO, friend Rythm Panchal as the Scout, and Runbo Li (CEO) as the Helper.
+The preset cast is Rayan asking for an intro to a CEO, friend Rythm Panchal as the Scout, and Runbo Li (CEO, Magic Hour) as the Helper. Rythm works at Magic Hour too.
 Edit those names in the scenario before you show it.
 After the invite is up, the models wait `SIM_DELAY_MS` (default 3 seconds), then accept, wait `SIM_CHECKIN_MS` (default 4 seconds) and check in. A phone that accepts ends the wait at once and the model checks in about 2.5 seconds later.
 `npm start` serves the same API and does not auto-run the scenario.
@@ -171,7 +171,7 @@ Tags in a CSV cell are separated with `|`.
 
 The demo seeds Rayan and Rythm Panchal as onboarded users.
 Rayan's contacts include Rythm.
-Rythm's contacts include Runbo Li, a CEO with a placeholder email.
+Rythm's contacts include Runbo Li, the CEO of Magic Hour, with a placeholder email.
 An older database with the previous cast is migrated on boot: the seeded rows are replaced and quests are kept.
 Hop one ranks Rayan's onboarded contacts and picks the Scout.
 Hop two ranks that Scout's own contacts and picks the Helper.

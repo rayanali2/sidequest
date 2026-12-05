@@ -116,7 +116,7 @@ export function openDatabase(filePath: string): DatabaseSync {
 }
 
 function seedDemoGraph(db: DatabaseSync): void {
-  // The preset cast: Rayan, his friend Rythm Panchal (a onboarded Scout), and Runbo Li in Rythm's contacts.
+  // The preset cast: Rayan, his friend Rythm Panchal (an onboarded Scout), and Runbo Li, CEO of Magic Hour, in Rythm's contacts.
   // Older databases carried a different cast. Those seeded rows are replaced; anything else is left alone.
   db.exec(
     `DELETE FROM contacts WHERE id IN ('c_rayan_nitya', 'c_nitya_alicia');
@@ -124,13 +124,13 @@ function seedDemoGraph(db: DatabaseSync): void {
   );
   const now = Date.now();
   const insertUser = db.prepare(
-    `INSERT OR IGNORE INTO users (id, name, email, phone, linkedin_url, x_handle, onboarded, created_at)
+    `INSERT OR REPLACE INTO users (id, name, email, phone, linkedin_url, x_handle, onboarded, created_at)
      VALUES (?, ?, ?, ?, ?, ?, 1, ?)`,
   );
   insertUser.run("user_rayan", "Rayan", "rayan@example.test", "", "", "", now);
   insertUser.run("user_rythm", "Rythm Panchal", "rythm@example.test", "", "", "rythmpanchal", now);
   const insertContact = db.prepare(
-    `INSERT OR IGNORE INTO contacts (
+    `INSERT OR REPLACE INTO contacts (
       id, owner_id, name, role, company, notes, email, phone, linkedin_url, tags, profile_url, x_handle, linked_user_id, created_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
@@ -139,8 +139,8 @@ function seedDemoGraph(db: DatabaseSync): void {
     "user_rayan",
     "Rythm Panchal",
     "",
-    "",
-    "Rayan knows Rythm personally. Onboarded. Rythm knows Runbo Li.",
+    "Magic Hour",
+    "Rayan knows Rythm personally. Onboarded. Rythm works at Magic Hour with Runbo Li.",
     "rythm@example.test",
     "",
     "",
@@ -171,8 +171,8 @@ function seedDemoGraph(db: DatabaseSync): void {
     "user_rythm",
     "Runbo Li",
     "CEO",
-    "",
-    "Rayan knows Runbo personally. In Rythm's network.",
+    "Magic Hour",
+    "Rayan knows Runbo personally. Runbo Li is the CEO of Magic Hour, where Rythm works.",
     "runbo@example.test",
     "",
     "",

@@ -1,5 +1,5 @@
 {
-  "note": "Edit requester, contacts, scout_x_handle, and helper. Rythm Panchal's role, company and notes, and the Samir Adeyemi and Helen Ward rows, are placeholders. Runbo Li's company is left blank on purpose.",
+  "note": "Edit requester, contacts, scout_x_handle, and helper. Rythm Panchal's role is left blank to edit. The Samir Adeyemi and Helen Ward rows are placeholders.",
   "requester": {
     "name": "Rayan"
   },
@@ -15,8 +15,8 @@
     {
       "name": "Rythm Panchal",
       "role": "",
-      "company": "",
-      "notes": "Rayan knows Rythm personally. Rythm knows Runbo Li.",
+      "company": "Magic Hour",
+      "notes": "Rayan knows Rythm personally. Rythm works at Magic Hour with Runbo Li.",
       "profile_url": "",
       "channel": "sms",
       "x_handle": "rythmpanchal"
@@ -43,8 +43,8 @@
   "helper": {
     "name": "Runbo Li",
     "role": "CEO",
-    "company": "",
-    "notes": "Rayan knows Runbo personally. In Rythm's network.",
+    "company": "Magic Hour",
+    "notes": "Rayan knows Runbo personally. Runbo Li is the CEO of Magic Hour, where Rythm works.",
     "profile_url": "",
     "channel": "email",
     "x_handle": "runboli"

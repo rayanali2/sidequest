@@ -30,12 +30,12 @@ export interface Candidate {
 }
 
 const scouts: Candidate[] = [
-  { id: "rythm", name: "Rythm Panchal", role: "Scout", rank: 1, evidence: "Rayan's friend, and knows Runbo Li.", detail: "", colour: "#cced95" },
+  { id: "rythm", name: "Rythm Panchal", role: "Scout", rank: 1, evidence: "Rayan's friend, and works with Runbo Li.", detail: "Magic Hour", colour: "#cced95" },
   { id: "samir", name: "Samir Adeyemi", role: "Scout", rank: 2, evidence: "Builds hardware and keeps no investor network.", detail: "Engineer · Campus Robotics", colour: "#adb6f1" },
 ];
 
 const helpers: Candidate[] = [
-  { id: "runbo", name: "Runbo Li", role: "Helper", rank: 1, evidence: "A CEO in Rythm's own contacts.", detail: "CEO", colour: "#efac92" },
+  { id: "runbo", name: "Runbo Li", role: "Helper", rank: 1, evidence: "CEO of Magic Hour, in Rythm's own contacts.", detail: "CEO · Magic Hour", colour: "#efac92" },
   { id: "helen", name: "Helen Ward", role: "Helper", rank: 2, evidence: "Ships product design and has no investor intros.", detail: "Designer · Freelance", colour: "#e9d8ad" },
 ];
 

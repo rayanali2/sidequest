@@ -1,10 +1,10 @@
 {
-  "recorded_at": "2026-12-05T07:28:19.103Z",
+  "recorded_at": "2026-12-05T07:33:20.463Z",
   "source": "openrouter+grok-cli",
   "description": "Recorded by npm run record-demo. The example helper lives in demo/scenario.json.",
   "llm": {
     "structured": {
-      "summary": "Requesting an introduction to a CEO.",
+      "summary": "Request for an introduction to a CEO.",
       "skills_needed": [],
       "constraints": [
         "Place: Toronto",
@@ -18,30 +18,30 @@
     "scout_scores": [
       {
         "name": "Rythm Panchal",
-        "score": 55,
-        "reason": "Rythm knows Runbo Li, offering a possible path to a CEO introduction."
+        "score": 30,
+        "reason": "Rythm works alongside Runbo Li at Magic Hour and is personally known to Rayan."
       },
       {
         "name": "Samir Adeyemi",
-        "score": 8,
-        "reason": "Samir is a hardware engineer with no stated CEO or Toronto connection."
+        "score": 5,
+        "reason": "Samir is a hardware engineer at Campus Robotics, not a CEO or a clear route to one."
       },
       {
         "name": "Helen Ward",
-        "score": 7,
-        "reason": "Helen is a freelance product designer with no stated CEO or Toronto connection."
+        "score": 5,
+        "reason": "Helen is a freelance product designer with no stated link to a Toronto CEO."
       }
     ],
     "helper_scores": [
       {
         "name": "Runbo Li",
-        "score": 50,
-        "reason": "Runbo Li is a CEO personally known to Rayan, giving a warm intro path."
+        "score": 40,
+        "reason": "Runbo Li is a CEO of Magic Hour, and Rayan knows Runbo personally."
       }
     ],
     "draft": {
-      "vouch": "I know Runbo Li, and I can make this intro for Rayan to a CEO in Toronto this week.",
-      "accept": "I'll take the intro for Rayan."
+      "vouch": "I know Runbo Li, and I can make this intro for Rayan to a Toronto CEO this week.",
+      "accept": "I'll take the intro for Rayan and reach out to a Toronto CEO this week."
     }
   },
   "grok": {
