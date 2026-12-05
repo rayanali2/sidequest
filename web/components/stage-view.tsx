@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { LoopOverlay, LoopToggle, useLoopKey } from "@/components/ai/loop-diagram";
 import "@/components/ai/ai-native.css";
 import { Mark } from "@/components/icons";
+import { celebrateYes } from "@/components/invite-card";
 import { InviteQr } from "@/components/invite-qr";
 import { Route } from "@/components/route";
 import { StandIn } from "@/components/stand-in";
@@ -15,6 +16,11 @@ import { onWake } from "@/lib/wake-lock";
 
 type LinkState = "connecting" | "live" | "ended" | "missing";
 type Stop = "" | "expired" | "stopped" | "cancelled";
+
+// The history of a quest arrives in one burst as the stream opens: frames milliseconds apart, in the first moments.
+// A live event follows the burst by at least one poll of the agent (400 ms), so a frame that comes late, or alone, is happening now.
+const replayWindow = 1500;
+const burstGap = 250;
 
 /** One quest, read from the back of a room. Each hop lights the moment its real event arrives. */
 export function StageView({ questId }: { questId: string }) {
@@ -35,6 +41,10 @@ export function StageView({ questId }: { questId: string }) {
     let attempt = new AbortController();
     const unwake = onWake(() => attempt.abort());
 
+    // The room floods once per quest, for a yes it sees arrive. A reconnect replays the whole history in one burst,
+    // and a stage opened after the yes reads that same burst: neither floods.
+    let yesSeen = false;
+
     async function follow() {
       while (!stop.signal.aborted && !finished) {
         attempt = new AbortController();
@@ -46,11 +56,22 @@ export function StageView({ questId }: { questId: string }) {
           setLink("live");
           setEvents([]);
           const map = createFrameMapper();
+          const opened = performance.now();
+          let before = opened;
           for await (const frame of readEventStream(response.body)) {
+            const arrived = performance.now();
+            const inBurst = arrived - opened < replayWindow && arrived - before < burstGap;
+            before = arrived;
             const result = map(frame);
             if (result.stopped) { setStop(result.stopped); finished = true; break; }
             if (result.end) { finished = true; break; }
-            if (result.event) setEvents((previous) => [...previous, result.event!]);
+            if (result.event) {
+              if (result.event.kind === "helper_accepted" && !yesSeen) {
+                yesSeen = true;
+                if (!inBurst) celebrateYes({ haptic: false });
+              }
+              setEvents((previous) => [...previous, result.event!]);
+            }
           }
         } catch {
           if (stop.signal.aborted) return;

@@ -13,6 +13,8 @@
  *   off    nothing at all
  */
 
+import { yesRoute } from "@/lib/motion";
+
 export type SoundMode = "tones" | "voice" | "off";
 export type Cue = "tick" | "lock" | "resolve" | "yes" | "split";
 
@@ -143,13 +145,14 @@ const cues: Record<Cue, { length: number; play(at: number): void }> = {
       tone(at + 0.09, 587, 0.26, 0.1, "triangle");
     },
   },
-  // The yes: a major chord opening upward, loud enough for the back row.
+  // The yes: a major chord opening upward, one note for each place it passes: the Helper, the Scout, the requester, the headline.
   yes: {
-    length: 0.9,
+    length: yesRoute.travel + yesRoute.headline + 0.5,
     play(at) {
+      const when = [0, yesRoute.travel * yesRoute.scout, yesRoute.travel, yesRoute.travel + yesRoute.headline];
       [523.25, 659.25, 783.99, 1046.5].forEach((hz, index) => {
-        tone(at + index * 0.07, hz, 0.62 - index * 0.04, 0.13, "triangle");
-        tone(at + index * 0.07, hz * 2, 0.4, 0.03, "sine");
+        tone(at + when[index], hz, 0.62 - index * 0.04, 0.13, "triangle");
+        tone(at + when[index], hz * 2, 0.4, 0.03, "sine");
       });
     },
   },
