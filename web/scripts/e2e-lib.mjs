@@ -2,7 +2,7 @@
 // ports, open Chrome, and make the three actors (requester laptop, Scout phone, Helper phone).
 // Node only; the one dependency is playwright-core, which drives the Chrome already on the machine.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -29,6 +29,21 @@ export function lanAddress() {
     for (const entry of list ?? []) if (entry.family === "IPv4" && !entry.internal) return entry.address;
   }
   return "127.0.0.1";
+}
+
+/**
+ * Every credential-shaped variable the agent knows about (its .env.example lists them) plus any in this shell, set empty.
+ * An empty value beats a value in agent/.env, so the run never reaches a live service. The names are read, not written here.
+ */
+function blankedCredentials() {
+  const names = new Set(Object.keys(process.env));
+  try {
+    for (const line of readFileSync(path.join(agentRoot, ".env.example"), "utf8").split("\n")) {
+      const name = line.match(/^([A-Z][A-Z0-9_]*)=/)?.[1];
+      if (name) names.add(name);
+    }
+  } catch { /* no example file: the shell's own variables still get blanked */ }
+  return Object.fromEntries([...names].filter((name) => /(KEY|SECRET|TOKEN|PASSWORD|AUTH)/.test(name)).map((name) => [name, ""]));
 }
 
 export function freePort() {
@@ -94,10 +109,7 @@ export async function bootAgentStack({ mode = "human", extraEnv = {}, log = cons
     PUBLIC_BASE_URL: `http://${host}:${agentPort}`,
     HUMAN_TIMEOUT_MS: "600000",
     // No keys, no network: every model stage falls back to the recorded fixture, so a clean checkout passes.
-    OPENROUTER_API_KEY: "",
-    XAI_API_KEY: "",
-    STRIPE_SECRET_KEY: "",
-    ELEVENLABS_API_KEY: "",
+    ...blankedCredentials(),
     GROK_CLI: "0",
     REVEAL_MS: "700",
     ...extraEnv,
