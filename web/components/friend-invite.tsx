@@ -105,7 +105,7 @@ export function FriendInvite({ token, inviter }: { token: string; inviter: { id:
         </>
       )}
       {me && (
-        <p className="helper-text">Signed in as {me.display_name || "you"}. <button className="quiet" type="button" onClick={() => { setFriendship(null); setConsent(null); void signOut(); }}>Sign out</button></p>
+        <p className="signed-in">Signed in as {me.display_name || "you"}. <button className="quiet" type="button" onClick={() => { setFriendship(null); setConsent(null); void signOut(); }}>Sign out</button></p>
       )}
     </article>
   );

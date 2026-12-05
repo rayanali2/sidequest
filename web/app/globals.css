@@ -342,6 +342,7 @@ body > .masthead { position: relative; inset: auto; }
 .stub-sub { display: block; margin-top: var(--space-3); color: var(--muted-foreground); font-size: clamp(1.5rem, 6.5vw, 2rem); line-height: 1.1; letter-spacing: var(--tracking-display); }
 .stub-title.ask { font-size: clamp(2.125rem, 9.5vw, 3.25rem); }
 .lede { margin-top: calc(var(--space-3) * -1); color: var(--muted-foreground); font-size: var(--text-lg); line-height: 1.35; text-wrap: balance; }
+.lede[data-long="true"] { font-size: var(--text-base); line-height: 1.5; text-wrap: pretty; }
 /* The Scout's own words, in the same voice a quoted line has on the requester screen. */
 .vouch { margin: 0; padding-left: var(--space-4); border-left: 1px solid var(--rule); color: var(--foreground); font: italic 400 var(--text-lg)/1.35 var(--font-display); text-wrap: pretty; }
 .stub-detail { width: 100%; margin: 0; border-top: 1px solid var(--rule); }
@@ -378,7 +379,8 @@ body > .masthead { position: relative; inset: auto; }
 /* The ids of a real test-mode charge: proof for whoever checks, quiet for everyone else. */
 .receipt-proof { width: 100%; margin: 0; display: grid; gap: var(--space-1); color: var(--muted-foreground); font: 400 var(--text-xs)/1.5 var(--font-ui); }
 .receipt-proof > div { display: flex; justify-content: space-between; gap: var(--space-4); }
-.receipt-proof dd { margin: 0; min-width: 0; font-family: ui-monospace, "SF Mono", Menlo, monospace; text-align: right; overflow-wrap: anywhere; }
+.receipt-proof dd { margin: 0; min-width: 0; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.receipt-proof dd[data-id] { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
 /* Kept for older markup: both now read as one quiet sans line. */
 .kicker { display: flex; align-items: center; gap: 0.6rem; color: var(--muted-foreground); font: 500 var(--text-sm)/1.4 var(--font-ui); }
 .stamp { color: var(--muted-foreground); font: 500 var(--text-sm)/1.4 var(--font-ui); }
@@ -431,27 +433,63 @@ body > .masthead { position: relative; inset: auto; }
 .pick-name:only-of-type, .pick-name:last-child { grid-row: span 2; }
 /* Friends and consent (the invite page, /friends, onboarding). */
 .invite-face { display: flex; justify-content: center; }
-.invite-link { margin: 0; overflow-wrap: anywhere; text-align: center; }
+.invite-link { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; color: var(--quiet-foreground); }
 .friend-group { display: grid; gap: var(--space-3); width: 100%; }
-.friend-group h2 { margin: 0; color: var(--muted-foreground); font: 500 var(--text-sm)/1.2 var(--font-ui); letter-spacing: var(--tracking-ui); }
+.friend-group h2 { margin: 0; font: 400 var(--text-lg)/1.2 var(--font-display); letter-spacing: -0.01em; }
 .friend { display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--rule); --face: 2.75rem; }
 .friend .face { grid-row: span 2; }
 .friend .pick-name, .friend .pick-title { grid-column: 2; }
 .friend-actions { grid-column: 3; grid-row: 1 / span 2; display: flex; gap: var(--space-4); }
 .friend .consent { grid-column: 1 / -1; margin-top: var(--space-3); }
 .consent { display: grid; gap: var(--space-3); width: 100%; margin: 0; padding: var(--space-3) 0 0; border: 0; border-top: 1px solid var(--rule); text-align: left; }
-.consent label { display: grid; grid-template-columns: auto 1fr; gap: var(--space-3); align-items: start; cursor: pointer; }
-.consent input { width: 1.25rem; height: 1.25rem; margin: 0.15rem 0 0; accent-color: var(--accent); }
+.consent label { display: grid; grid-template-columns: auto 1fr; gap: var(--space-2) var(--space-3); align-items: center; min-height: 2.75rem; cursor: pointer; }
+/* A switch is a face-sized circle: bare when off, filled signal with a check when on. 44px, so a thumb finds it. */
+.consent input {
+  appearance: none;
+  -webkit-appearance: none;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--control-edge);
+  transition: background-color var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease);
+}
+.consent input::after {
+  content: "";
+  width: 0.7rem;
+  height: 0.38rem;
+  margin-top: -0.12rem;
+  border-left: 2.5px solid var(--on-accent);
+  border-bottom: 2.5px solid var(--on-accent);
+  transform: rotate(-45deg) scale(0);
+  transition: transform var(--dur-2) var(--ease);
+}
+.consent input:checked { background: var(--accent); box-shadow: none; }
+.consent input:checked::after { transform: rotate(-45deg) scale(1); }
+.consent input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 50%; }
+.consent input:disabled { opacity: 0.4; cursor: default; }
 .consent input:disabled + span { opacity: 0.5; }
 .consent span { color: var(--muted-foreground); font-size: var(--text-sm); line-height: 1.4; }
 .consent b { display: block; color: var(--foreground); font-weight: 600; }
-.helper-text .quiet { min-height: 0; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+.helper-text .quiet { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.25rem; background: none; border: 0; cursor: pointer; font: inherit; }
+/* The line that says who is signed in: one quiet row, the way out at a thumb's height. */
+.signed-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 var(--space-2); margin: 0; color: var(--quiet-foreground); font-size: var(--text-sm); }
 /* Scout setup: one page of steps, each saying where it stands. */
+.setup-who { display: grid; justify-items: start; gap: var(--space-4); }
+.setup-who .face { --face: 4.5rem; }
+.setup-rail { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
+.setup-rail li { height: 2px; border-radius: 1px; background: var(--rule); position: relative; overflow: hidden; }
+.setup-rail li::after { content: ""; position: absolute; inset: 0; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform var(--dur-4) var(--ease); }
+.setup-rail li[data-done="true"]::after { transform: scaleX(1); }
 .setup-step { display: grid; gap: var(--space-3); width: 100%; padding-top: var(--space-5); border-top: 1px solid var(--rule); }
 .setup-step h2 { margin: 0; font: 400 var(--text-xl)/1.15 var(--font-display); letter-spacing: -0.01em; }
-.setup-step[data-done="true"] h2::after { content: " ✓"; color: var(--accent); }
+.setup-step[data-done="true"] h2::after { content: ""; display: inline-block; width: 0.45rem; aspect-ratio: 1; margin-left: 0.6rem; border-radius: 50%; background: var(--accent); vertical-align: 0.18em; }
 .setup-state { margin: 0; color: var(--muted-foreground); font-size: var(--text-base); line-height: 1.4; }
-.setup-step .helper-text { margin: 0; }
+.setup-step .helper-text { margin: 0; color: var(--quiet-foreground); }
+.setup-step .helper-text[role="alert"] { color: var(--warn); }
 .setup-step .consent { border-top: 0; padding-top: 0; }
 .setup-friend { display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--rule); }
 .setup-friend .pick-name { margin: 0; }
@@ -466,6 +504,9 @@ body > .masthead { position: relative; inset: auto; }
 .quiet:enabled:hover { color: var(--foreground); text-decoration-color: var(--foreground); }
 .quiet:disabled { opacity: 0.5; }
 .actions { display: grid; gap: var(--space-3); width: 100%; }
+/* The way out of a choice ("Not this time", "Don't ask me again") and the line under a button sit in the middle, under the one action. */
+.actions > .quiet-link, .stub > .quiet-link { justify-self: center; }
+.actions > .helper-text { text-align: center; text-wrap: balance; }
 
 /* A phone: the page fills the screen and its one action rests at the bottom, where the thumb is. */
 @media (max-width: 47.99rem) {

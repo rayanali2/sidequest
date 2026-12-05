@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ConsentToggles } from "@/components/consent";
 import { ArrowRight, Check } from "@/components/icons";
 import { Opening } from "@/components/invite-card";
+import { Portrait } from "@/components/portrait";
 import { SignIn } from "@/components/sign-in";
 import { leaveForStripe } from "@/lib/stripe-host";
 import { mine, useSession, type Consent } from "@/lib/visitor";
@@ -188,6 +189,15 @@ export function Onboarding() {
 
   return (
     <article className="stub setup" aria-labelledby="setup-title">
+      <div className="setup-who">
+        <Portrait name={me.display_name || "You"} photo={me.photo_url ?? undefined} lit size="4.5rem" />
+        <ol className="setup-rail" aria-label="Setup progress">
+          <li data-done={total > 0} />
+          <li data-done={asking > 0} />
+          <li data-done={Boolean(profile?.enrichment_allowed)} />
+          <li data-done={payouts?.status === "READY"} />
+        </ol>
+      </div>
       <h1 className="display stub-title" id="setup-title">Set up as a Scout.</h1>
       <p className="lede">When a friend needs a hand, OneAway asks you who you know. Your contacts stay yours: friends never see them.</p>
       <p className="helper-text" id="what-we-access">
@@ -286,7 +296,7 @@ export function Onboarding() {
         {payoutNote && <p className="helper-text" role="alert">{payoutNote}</p>}
       </section>
 
-      <p className="helper-text">Signed in as {me.display_name || "you"}. <button className="quiet" type="button" onClick={() => void signOut()}>Sign out</button></p>
+      <p className="signed-in">Signed in as {me.display_name || "you"}. <button className="quiet" type="button" onClick={() => void signOut()}>Sign out</button></p>
     </article>
   );
 }

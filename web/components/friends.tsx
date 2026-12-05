@@ -146,7 +146,7 @@ export function Friends() {
 
       <Link className="button quiet-button" href="/onboarding">Your contacts and payouts <ArrowRight /></Link>
       <Link className="button quiet-button" href="/">Start a quest <ArrowRight /></Link>
-      <p className="helper-text">Signed in as {me.display_name || "you"}. <button className="quiet" type="button" onClick={() => { setFriends(null); void signOut(); }}>Sign out</button></p>
+      <p className="signed-in">Signed in as {me.display_name || "you"}. <button className="quiet" type="button" onClick={() => { setFriends(null); void signOut(); }}>Sign out</button></p>
     </article>
   );
 }

@@ -71,7 +71,7 @@ export function InviteCard({ ask, line, quote, quoteByAi, requester, scout, wher
         ]}
       />
       <h1 className="display stub-title ask" id="ask-title">{ask}</h1>
-      <p className="lede">{line}</p>
+      <p className="lede" data-long={line.length > 110}>{line}</p>
       {quote && <blockquote className="vouch">“{quote.replace(/^["“]|["”]$/g, "")}”{quoteByAi && <> <StandIn /></>}</blockquote>}
       {(where || when || time || share) && (
         <dl className="stub-detail">
