@@ -450,6 +450,83 @@ paths:
               schema:
                 $ref: '#/components/schemas/Metrics'
           description: ''
+  /api/quests:
+    get:
+      operationId: quests_list
+      tags:
+      - quests
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Quest'
+          description: ''
+    post:
+      operationId: quests_create
+      description: Create a quest. QuestMaster structures and screens the ask first;
+        a rejected ask returns 422 SCREENING_REJECTED with a plain explanation and
+        nothing is created. Same idempotency_key → same quest (200).
+      tags:
+      - quests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuestCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/QuestCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/QuestCreateRequest'
+        required: true
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quest'
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quest'
+          description: ''
+  /api/quests/{quest_id}:
+    get:
+      operationId: quest_detail
+      parameters:
+      - in: path
+        name: quest_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - quests
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quest'
+          description: ''
   /api/quests/{quest_id}/events:
     get:
       operationId: quest_events
@@ -485,6 +562,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/QuestEventPage'
+          description: ''
+  /api/quests/split-preview:
+    get:
+      operationId: split_preview
+      description: The Helper/Scout split shown before the button (80/20, integer
+        cents, simulated).
+      parameters:
+      - in: query
+        name: currency
+        schema:
+          type: string
+        description: ISO code, default CAD
+      - in: query
+        name: reward_cents
+        schema:
+          type: integer
+        required: true
+      tags:
+      - quests
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Split'
           description: ''
   /api/quests/{quest_id}/events/stream:
     get:
@@ -932,6 +1038,14 @@ components:
       - per_quest
       - quests
       - stand_in_rate
+    ModeEnum:
+      enum:
+      - IRL
+      - REMOTE
+      type: string
+      description: |-
+        * `IRL` - Irl
+        * `REMOTE` - Remote
     PatchedConsentUpdateRequest:
       type: object
       properties:
@@ -954,6 +1068,22 @@ components:
             maxLength: 0
         enrichment_allowed:
           type: boolean
+    PaymentStatusEnum:
+      enum:
+      - NONE
+      - REQUIRES_PAYMENT
+      - AUTHORIZED
+      - CAPTURED
+      - RELEASED
+      - FAILED
+      type: string
+      description: |-
+        * `NONE` - None
+        * `REQUIRES_PAYMENT` - Requires Payment
+        * `AUTHORIZED` - Authorized
+        * `CAPTURED` - Captured
+        * `RELEASED` - Released
+        * `FAILED` - Failed
     PublicUser:
       type: object
       description: 'What other people may see about a user: never email or phone.'
@@ -972,6 +1102,176 @@ components:
       - display_name
       - id
       - photo_url
+    Quest:
+      type: object
+      description: What the Requester sees. Never includes routes, contacts or anyone's
+        email/phone.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        ask:
+          type: string
+          readOnly: true
+        criteria:
+          type: string
+          readOnly: true
+          description: Helper qualifications
+        success_condition:
+          type: string
+          readOnly: true
+        mode:
+          allOf:
+          - $ref: '#/components/schemas/ModeEnum'
+          readOnly: true
+        location:
+          type: string
+          readOnly: true
+        call_link:
+          type: string
+          format: uri
+          readOnly: true
+          description: REMOTE quests
+        window_start:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        window_end:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        duration_minutes:
+          type: integer
+          readOnly: true
+        reward_type:
+          allOf:
+          - $ref: '#/components/schemas/RewardTypeEnum'
+          readOnly: true
+        perk:
+          type: string
+          readOnly: true
+        reward_cents:
+          type: integer
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        helper_share_pct:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/QuestStatusEnum'
+          readOnly: true
+        payment_status:
+          allOf:
+          - $ref: '#/components/schemas/PaymentStatusEnum'
+          readOnly: true
+        split:
+          allOf:
+          - $ref: '#/components/schemas/Split'
+          readOnly: true
+        structured:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        viewer_token:
+          type: string
+          readOnly: true
+          description: Signed token for the live timeline (?token=)
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - ask
+      - call_link
+      - created_at
+      - criteria
+      - currency
+      - duration_minutes
+      - helper_share_pct
+      - id
+      - location
+      - mode
+      - payment_status
+      - perk
+      - reward_cents
+      - reward_type
+      - split
+      - status
+      - structured
+      - success_condition
+      - viewer_token
+      - window_end
+      - window_start
+    QuestCreateRequest:
+      type: object
+      description: The one-button form (§3B). Amounts are integer cents; the client
+        converts dollars once.
+      properties:
+        ask:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        criteria:
+          type: string
+          description: Helper qualifications
+          maxLength: 1000
+        success_condition:
+          type: string
+          maxLength: 500
+        mode:
+          allOf:
+          - $ref: '#/components/schemas/ModeEnum'
+          default: IRL
+        location:
+          type: string
+          maxLength: 200
+        call_link:
+          oneOf:
+          - type: string
+            format: uri
+          - type: string
+            maxLength: 0
+        window_start:
+          type: string
+          format: date-time
+          nullable: true
+        window_end:
+          type: string
+          format: date-time
+          nullable: true
+        duration_minutes:
+          type: integer
+          maximum: 240
+          minimum: 1
+          default: 5
+        reward_type:
+          allOf:
+          - $ref: '#/components/schemas/RewardTypeEnum'
+          default: FREE
+        perk:
+          type: string
+          maxLength: 200
+        reward_cents:
+          type: integer
+          maximum: 100000
+          minimum: 0
+          default: 0
+        currency:
+          type: string
+          minLength: 1
+          default: CAD
+          pattern: ^[A-Za-z]{3}$
+        idempotency_key:
+          type: string
+          maxLength: 64
+      required:
+      - ask
     QuestEvent:
       type: object
       description: |-
@@ -1064,6 +1364,16 @@ components:
         * `COMPLETED` - Completed
         * `CANCELLED` - Cancelled
         * `EXPIRED` - Expired
+    RewardTypeEnum:
+      enum:
+      - CASH
+      - FREE
+      - PERK
+      type: string
+      description: |-
+        * `CASH` - Cash
+        * `FREE` - Free
+        * `PERK` - Perk
     SourceEnum:
       enum:
       - GOOGLE
@@ -1078,6 +1388,29 @@ components:
         * `CSV` - Csv
         * `MANUAL` - Manual
         * `WEB` - Web
+    Split:
+      type: object
+      properties:
+        total_cents:
+          type: integer
+        helper_cents:
+          type: integer
+        scout_cents:
+          type: integer
+        currency:
+          type: string
+        helper_share_pct:
+          type: integer
+        simulated:
+          type: boolean
+          description: 'Always true: Stripe test mode, never real money'
+      required:
+      - currency
+      - helper_cents
+      - helper_share_pct
+      - scout_cents
+      - simulated
+      - total_cents
     ErrorCode:
       type: string
       enum:

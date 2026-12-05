@@ -13,9 +13,9 @@ from django.http import JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
-from rest_framework import serializers
+from rest_framework import serializers, status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -24,7 +24,15 @@ from core.errors import ErrorCode, error_body
 from quests.access import can_view_quest
 from quests.metrics import compute_metrics
 from quests.models import Event, Quest
-from quests.serializers import QuestEventPage, QuestEventSerializer
+from quests.serializers import (
+    QuestCreateSerializer,
+    QuestEventPage,
+    QuestEventSerializer,
+    QuestSerializer,
+    SplitSerializer,
+)
+from quests.services import create_quest
+from rewards.split import SplitError, split_reward
 
 PAGE_SIZE = 200
 
@@ -132,3 +140,49 @@ def metrics(request: Request) -> Response:
     """Time to Scout / accept / complete, completion rate and stand-in rate, from real events only."""
     include_test = request.query_params.get("include_test", "").lower() in {"1", "true", "yes"}
     return Response(compute_metrics(include_test=include_test))
+
+
+@extend_schema(methods=["GET"], operation_id="quests_list", responses=QuestSerializer(many=True))
+@extend_schema(
+    methods=["POST"],
+    operation_id="quests_create",
+    request=QuestCreateSerializer,
+    responses={201: QuestSerializer, 200: QuestSerializer},
+    description="Create a quest. QuestMaster structures and screens the ask first; a rejected ask returns 422 "
+    "SCREENING_REJECTED with a plain explanation and nothing is created. Same idempotency_key → same quest (200).",
+)
+@api_view(["GET", "POST"])
+def quests(request: Request) -> Response:
+    if request.method == "GET":
+        rows = Quest.objects.filter(requester=request.user).order_by("-created_at")[:50]
+        return Response(QuestSerializer(rows, many=True).data)
+    serializer = QuestCreateSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    quest, created = create_quest(request.user, dict(serializer.validated_data))
+    return Response(QuestSerializer(quest).data, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+
+@extend_schema(operation_id="quest_detail", responses=QuestSerializer)
+@api_view(["GET"])
+def quest_detail(request: Request, quest_id: uuid.UUID) -> Response:
+    quest = get_object_or_404(Quest, pk=quest_id, requester=request.user)
+    return Response(QuestSerializer(quest).data)
+
+
+@extend_schema(
+    operation_id="split_preview",
+    parameters=[
+        OpenApiParameter("reward_cents", OpenApiTypes.INT, required=True),
+        OpenApiParameter("currency", OpenApiTypes.STR, description="ISO code, default CAD"),
+    ],
+    responses=SplitSerializer,
+)
+@api_view(["GET"])
+def split_preview(request: Request) -> Response:
+    """The Helper/Scout split shown before the button (80/20, integer cents, simulated)."""
+    try:
+        cents = int(request.query_params.get("reward_cents", ""))
+        split = split_reward(cents, request.query_params.get("currency", "CAD"))
+    except (ValueError, SplitError) as exc:
+        raise ValidationError({"reward_cents": [str(exc) or "Must be a whole number of cents."]}) from exc
+    return Response(split.as_dict())
