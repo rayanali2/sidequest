@@ -169,31 +169,31 @@ def _log_call(name: str, model: str, version: str, latency_ms: int, outcome: str
     )
 
 
-async def acall(name: str, user_prompt: str, *, quest: Any = None, timeout: float | None = None) -> BaseModel:
-    """Run one QuestMaster call and return its validated output. Raises LLMError subclasses."""
-    spec = CALLS[name]
-    _, version = load_prompt(name)
+async def arun_agent(
+    agent: Agent,
+    name: str,
+    user_prompt: str,
+    *,
+    model: Model,
+    version: str,
+    timeout: float,
+    usage_limits: UsageLimits,
+    deps: Any = None,
+    quest: Any = None,
+) -> Any:
+    """Run any QuestMaster agent with uniform error mapping and one `ai_call` Event. Returns the output."""
     started = time.monotonic()
-    outcome, model_label = "ok", "none"
+    outcome = "ok"
+    model_label = getattr(model, "model_name", type(model).__name__)
     try:
-        model = resolve_model(spec)
-        model_label = getattr(model, "model_name", type(model).__name__)
-        result = await build_agent(name).run(
-            user_prompt,
-            model=model,
-            timeout=timeout or spec.timeout,
-            usage_limits=UsageLimits(request_limit=spec.retries + 2),
-        )
+        result = await agent.run(user_prompt, model=model, deps=deps, timeout=timeout, usage_limits=usage_limits)
         return result.output
-    except LLMError as exc:
-        outcome = exc.outcome
-        raise
-    except (TimeoutError, RunTimedOut) as exc:
+    except (RunTimedOut, TimeoutError) as exc:
         outcome = LLMTimeout.outcome
         raise LLMTimeout(f"{name} timed out.") from exc
     except UsageLimitExceeded as exc:
         outcome = LLMBudgetExceeded.outcome
-        raise LLMBudgetExceeded(f"{name} hit its request budget.") from exc
+        raise LLMBudgetExceeded(f"{name} hit its budget.") from exc
     except UnexpectedModelBehavior as exc:
         outcome = LLMInvalidOutput.outcome
         raise LLMInvalidOutput(f"{name} returned output that didn't fit its schema.") from exc
@@ -203,6 +203,27 @@ async def acall(name: str, user_prompt: str, *, quest: Any = None, timeout: floa
     finally:
         latency_ms = int((time.monotonic() - started) * 1000)
         await sync_to_async(_log_call)(name, model_label, version, latency_ms, outcome, quest)
+
+
+async def acall(name: str, user_prompt: str, *, quest: Any = None, timeout: float | None = None) -> BaseModel:
+    """Run one single-shot QuestMaster call and return its validated output. Raises LLMError subclasses."""
+    spec = CALLS[name]
+    _, version = load_prompt(name)
+    try:
+        model = resolve_model(spec)
+    except LLMError as exc:
+        await sync_to_async(_log_call)(name, "none", version, 0, exc.outcome, quest)
+        raise
+    return await arun_agent(
+        build_agent(name),
+        name,
+        user_prompt,
+        model=model,
+        version=version,
+        timeout=timeout or spec.timeout,
+        usage_limits=UsageLimits(request_limit=spec.retries + 2),
+        quest=quest,
+    )
 
 
 def call(name: str, user_prompt: str, *, quest: Any = None, timeout: float | None = None) -> BaseModel:
