@@ -25,6 +25,7 @@ BLOCKED_DOMAINS = {
     "facebook.com", "instagram.com", "tiktok.com", "snapchat.com", "threads.net",
 }  # fmt: skip
 MAX_RESULTS = 5
+SNIPPET_CHARS = 300
 MAX_PAGE_CHARS = 4000
 _TAG = re.compile(r"<(script|style)[^>]*>.*?</\1>|<[^>]+>", re.S | re.I)
 
@@ -64,11 +65,23 @@ def web_search(query: str, client: httpx.Client | None = None) -> list[dict]:
             response = client.post(
                 "https://api.exa.ai/search",
                 headers={"x-api-key": settings.EXA_API_KEY},
-                json={"query": query, "numResults": MAX_RESULTS + 3},
+                # Exa returns only a title and a link unless the page text is asked for. Without it every
+                # snippet was empty, so a contact's name and company could only ever match in a title.
+                json={
+                    "query": query,
+                    "numResults": MAX_RESULTS + 3,
+                    "contents": {"text": {"maxCharacters": SNIPPET_CHARS}},
+                },
             )
             response.raise_for_status()
-            items = [{"url": r.get("url", ""), "title": r.get("title") or "", "snippet": (r.get("text") or "")[:300]}
-                     for r in response.json().get("results", [])]  # fmt: skip
+            items = [
+                {
+                    "url": r.get("url", ""),
+                    "title": r.get("title") or "",
+                    "snippet": " ".join((r.get("text") or "").split())[:SNIPPET_CHARS],
+                }
+                for r in response.json().get("results", [])
+            ]
         else:
             response = client.get(
                 "https://api.search.brave.com/res/v1/web/search",
