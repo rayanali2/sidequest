@@ -27,6 +27,7 @@ cp .env.example .env   # fill in whatever keys you have; everything starts witho
 make up          # = docker compose up --build  → web :3000, backend :8000, Postgres :5432
 make reset       # wipe the database and start fresh: docker compose down -v && docker compose up --build
 make down        # stop, keep data
+make seed        # labeled demo personas (or SEED_DEMO=true in .env for Docker); make reseed to start over
 ```
 
 The backend waits for Postgres, runs migrations, then serves Django over ASGI (uvicorn).

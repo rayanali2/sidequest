@@ -13,4 +13,8 @@ until python manage.py migrate --noinput; do
   sleep 2
 done
 
+if [ "${SEED_DEMO:-false}" = "true" ]; then
+  python manage.py seed_demo
+fi
+
 exec uvicorn config.asgi:application --host 0.0.0.0 --port 8000 --proxy-headers
