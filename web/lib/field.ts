@@ -115,7 +115,7 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
 
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const compact = window.innerWidth < 768 || window.matchMedia("(pointer: coarse)").matches;
-  const count = compact ? 46 : 96;
+  const count = compact ? 64 : 150;
   const spriteSize = compact ? 96 : 132;
   const heroSprite = compact ? 256 : 384;
   const dprCap = compact ? 1.5 : 2;
@@ -129,7 +129,7 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
 
   // ---- the world --------------------------------------------------------
   const faces: Face[] = [];
-  const pool = Array.from({ length: compact ? 10 : 16 }, (_, i) => silhouetteSprite(spriteSize, 9173 + i * 131));
+  const pool = Array.from({ length: compact ? 16 : 30 }, (_, i) => silhouetteSprite(spriteSize, 9173 + i * 131));
   const rand = seeded(20251);
   for (let i = 0; i < count; i++) {
     const t = (i + rand()) / count;

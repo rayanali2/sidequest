@@ -106,7 +106,7 @@ export function StageView({ questId }: { questId: string }) {
       <Route
         label="Quest route"
         stops={[
-          { name: sent?.requester || "Rayan", label: "You", reached: reached[0] },
+          { name: sent?.requester || "Rayan", label: sent?.requester || "Rayan", reached: reached[0] },
           { name: scout?.name ?? "", label: scout?.name ?? "Scout", note: reward ? money(reward.scout) : undefined, reached: reached[1] },
           { name: helper?.name ?? "", label: helper?.name ?? "Helper", note: reward ? money(reward.helper) : undefined, reached: reached[2] },
         ]}

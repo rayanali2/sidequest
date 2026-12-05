@@ -159,24 +159,65 @@ function softFigure(ctx: CanvasRenderingContext2D, size: number, rand: () => num
   const body = t.createLinearGradient(0, n * 0.56, 0, n);
   body.addColorStop(0, warm ? "rgba(226,220,204,0.7)" : "rgba(208,220,222,0.7)");
   body.addColorStop(1, "rgba(190,198,184,0.12)");
+  // Hair is the quickest way a crowd of strangers differs: seven shapes, each in its own depth of dark.
+  const hair = Math.floor(rand() * 7);
+  const hairTone = `rgba(12,14,11,${0.4 + rand() * 0.35})`;
+  const cx = n / 2 + lean;
   t.fillStyle = body;
   t.beginPath();
   t.ellipse(n / 2 + lean * 0.4, n * 1.06, shoulder, n * 0.36, 0, 0, Math.PI * 2);
   t.fill();
+  if (hair === 3) {
+    // Long hair falls behind the head and onto the shoulders.
+    t.fillStyle = hairTone;
+    t.beginPath();
+    t.ellipse(cx, headY + headH * 0.35, headW * 1.35, headH * 1.55, 0, 0, Math.PI * 2);
+    t.fill();
+  }
+  t.fillStyle = body;
   t.fillRect(n / 2 - headW * 0.34 + lean * 0.6, headY + headH * 0.6, headW * 0.68, n * 0.2);
-  const skin = t.createRadialGradient(n / 2 + lean - headW * 0.3, headY - headH * 0.3, 0, n / 2 + lean, headY, headH * 1.2);
+  const skin = t.createRadialGradient(cx - headW * 0.3, headY - headH * 0.3, 0, cx, headY, headH * 1.2);
   skin.addColorStop(0, warm ? "rgba(250,244,230,0.96)" : "rgba(236,244,246,0.96)");
   skin.addColorStop(1, warm ? "rgba(196,186,166,0.8)" : "rgba(176,190,192,0.8)");
   t.fillStyle = skin;
   t.beginPath();
-  t.ellipse(n / 2 + lean, headY, headW, headH, 0, 0, Math.PI * 2);
+  t.ellipse(cx, headY, headW, headH, 0, 0, Math.PI * 2);
   t.fill();
-  if (rand() > 0.35) {
-    t.fillStyle = `rgba(12,14,11,${0.35 + rand() * 0.3})`;
+  t.fillStyle = hairTone;
+  if (hair === 0 || hair === 3) {
     t.beginPath();
-    t.ellipse(n / 2 + lean, headY - headH * 0.34, headW * 1.1, headH * 0.8, 0, Math.PI, Math.PI * 2);
+    t.ellipse(cx, headY - headH * 0.34, headW * 1.1, headH * 0.8, 0, Math.PI, Math.PI * 2);
     t.fill();
+  } else if (hair === 1) {
+    // A bun above a swept-back crown.
+    t.beginPath();
+    t.ellipse(cx, headY - headH * 0.3, headW * 1.05, headH * 0.72, 0, Math.PI, Math.PI * 2);
+    t.fill();
+    t.beginPath();
+    t.arc(cx + headW * 0.1, headY - headH * 1.12, headW * 0.42, 0, Math.PI * 2);
+    t.fill();
+  } else if (hair === 2) {
+    // A cap: a low crown and a brim to one side.
+    t.beginPath();
+    t.ellipse(cx, headY - headH * 0.38, headW * 1.08, headH * 0.74, 0, Math.PI, Math.PI * 2);
+    t.fill();
+    t.fillRect(cx - headW * 0.2, headY - headH * 0.42, headW * 1.5, headH * 0.16);
+  } else if (hair === 4) {
+    // Curls: a cluster of small rounds round the crown.
+    for (let i = 0; i < 7; i++) {
+      const a = Math.PI + (i / 6) * Math.PI;
+      t.beginPath();
+      t.arc(cx + Math.cos(a) * headW * 1.05, headY - headH * 0.1 + Math.sin(a) * headH * 1.0, headW * 0.42, 0, Math.PI * 2);
+      t.fill();
+    }
+  } else if (hair === 5) {
+    // Hood: a dark ring round the face.
+    t.beginPath();
+    t.ellipse(cx, headY, headW * 1.42, headH * 1.3, 0, 0, Math.PI * 2);
+    t.ellipse(cx, headY + headH * 0.1, headW * 0.92, headH * 0.98, 0, 0, Math.PI * 2, true);
+    t.fill("evenodd");
   }
+  // hair === 6: bald, nothing to add.
   ctx.save();
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
