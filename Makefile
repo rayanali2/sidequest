@@ -1,9 +1,24 @@
 # Same commands for everyone. Run `make help` for the list.
 .DEFAULT_GOAL := help
-.PHONY: help install backend web migrate test ios contract
+.PHONY: help install backend web migrate test ios contract up down reset logs check-secrets
 
 help: ## List targets
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
+
+up: ## Start db + backend + web in Docker (http://localhost:3000, :8000)
+	docker compose up --build
+
+down: ## Stop the Docker stack (keeps the database)
+	docker compose down
+
+reset: ## Wipe the database and start fresh (between rehearsals)
+	docker compose down -v && docker compose up --build
+
+logs: ## Follow logs from the Docker stack
+	docker compose logs -f
+
+check-secrets: ## Fail if backend-only keys leak into web/ or ios/
+	./scripts/check-secrets.sh
 
 install: ## Install backend (uv) and web (npm) dependencies
 	cd backend && uv sync

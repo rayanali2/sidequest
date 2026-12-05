@@ -8,8 +8,14 @@ import os
 from pathlib import Path
 
 import dj_database_url
+from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+REPO_ROOT = BASE_DIR.parent
+
+# Local runs read the repo-root .env (see .env.example). Real env vars win;
+# docker compose passes values in directly.
+load_dotenv(REPO_ROOT / ".env", override=False)
 
 
 def env_bool(name: str, default: bool = False) -> bool:
@@ -28,7 +34,11 @@ if not SECRET_KEY:
         raise RuntimeError("DJANGO_SECRET_KEY must be set when DJANGO_DEBUG is off.")
     SECRET_KEY = "dev-only-not-a-secret"
 
-ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,0.0.0.0")
+ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,0.0.0.0,backend")
+
+# Base URL for links that open on real phones (Scout and Helper links):
+# the laptop's LAN address or a tunnel, never assume localhost.
+PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "http://localhost:3000").rstrip("/")
 
 
 INSTALLED_APPS = [
