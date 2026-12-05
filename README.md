@@ -198,6 +198,8 @@ sequenceDiagram
 
 ## Getting started
 
+**To click through the whole loop yourself** (the iOS app as the Requester, the web as the Scout and the Helper, nothing sent anywhere): see [DEMO.md](DEMO.md).
+
 ```sh
 cp .env.example .env   # fill in whatever keys you have; everything starts without them
 ```
