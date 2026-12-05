@@ -87,3 +87,27 @@ Django stack: scratch SQLite, `manage.py migrate` and `seed_demo` (what `make mi
 The Django stack's Stripe path was not run against Stripe.
 
 Not run: real iPhone/Safari, `e2e:mobile` and `e2e:django-mobile` (those paths did not change since the last run).
+
+## Re-verification of the agent stack at `fa8d21b` (after #54)
+
+Run on 2026-12-05 from branch `fm/sq-verify-54`, macOS, Chrome headless, production web build on the laptop's LAN address, `ONEAWAY_BACKEND=agent`. #54 changed shared web files (`helper-link.tsx`, `scout-link.tsx`, `invite-card.tsx`, `globals.css`, the new `/stripe/return` page and `claim-return.tsx`). Nothing in `web/`, `agent/`, `backend/`, `ios/` or `contract/` was changed: nothing regressed in agent mode, so nothing was repaired.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Agent tests | `cd agent && npm test` | **72/72 pass**, 16.2 s |
+| Web unit tests | `cd web && npm test` | **12/12 pass** |
+| Web build | `cd web && npm run build` | OK |
+| Agent stack, human mode, 3 contexts | `cd web && npm run smoke` | **PASS, 8 checks, 26.5 s** ($16.00 / $4.00 of $20.00 CAD, Rayan, Rythm Panchal, Runbo Li unchanged) |
+| Agent stack mobile e2e | `cd web && npm run e2e:mobile` | **11/11 pass** on the second full run (see below) |
+
+**Mobile e2e flake.** The first full `e2e:mobile` run was 10/11: the "no sideways scroll, 44px taps, 16px inputs, viewport-fit=cover" test timed out at `getByRole('button', { name: 'Start' }).click()` while starting its quest (before any audit ran). That test passed alone (`E2E_ONLY=sideways`, 25.0 s) and the whole suite then passed 11/11 on a rerun, so the audit itself, including the 390 px helper and requester checks on the #54 CSS, is clean. The Start timeout was not reproduced and not diagnosed.
+
+**Stripe sandbox, agent stack, human mode.** The test key was read from the main local `agent/.env` into the agent process environment only (never printed, copied or committed; no `agent/.env` in this copy). A throwaway script outside the repo booted the stack with that env and ran `npm run smoke` against it: **PASS, 8 checks, 31.3 s**; the receipt shows "Stripe test charge pi_...". `demo.log` for the run:
+- PaymentIntent `pi_3UjNTaI4GNe34CQm0zESpZIN`, 2000 CAD, confirmed.
+- Connected accounts provisioned: Scout `acct_1UjNTbRLkDCCIi5f`, Helper `acct_1UjNTdEag9aaw9dJ` (test data).
+- Transfers: Helper `tr_3UjNTaI4GNe34CQm0xeqfcGl`, Scout `tr_3UjNTaI4GNe34CQm0niTYYeJ`.
+- No Stripe fallback line. The only `fallback` lines are the recorded-fixture stages with no OpenRouter or Grok key (structure, scouts, helpers, discover, draft, summary).
+
+**Scout `/s/` and Helper `/h/` in agent mode.** These two routes read Django tokens through `/api/scout` and `/api/helper`. On the agent stack the agent has no such tokens, so both pages show the existing "Couldn't open this link" screen (header, one heading, one line), with no reward-claim button, no pick form and no sideways scroll. The Django-only additions are therefore not reachable and not half-wired there. (Screenshots taken in a 500 px wide headless window; the browser tool would not go narrower. The 390 px phone contexts in `smoke` and `e2e:mobile` cover the agent Helper page at `/helper?token=...`, which #54 did not change functionally and which passes the 44 px, 16 px and no-sideways-scroll audit.) The demo path is unchanged: requester, Helper link `/helper?token=...`, PIN, receipt.
+
+Not run: real iPhone/Safari, the Django stack (`e2e:django`, `e2e:django-mobile`; no shared file was touched), `npm run dry-run`.
