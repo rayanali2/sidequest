@@ -100,6 +100,7 @@ export function createFrameMapper(): FrameMapper {
   let requester = "";
   let mode: DemoMode | undefined;
   let rewarded = false;
+  let linkless = false;
 
   function map(frame: Frame): FrameResult {
     if (frame.event === "end") return { end: true };
@@ -108,6 +109,13 @@ export function createFrameMapper(): FrameMapper {
     const evidence = record(payload.evidence);
 
     switch (payload.stage) {
+      case "start":
+        // The Django adapter says up front that a person answers, so the wait for the Scout is not
+        // cut off at the stage's search limit and a live run is never replayed from the bundle.
+        if (evidence.mode !== "human") return {};
+        mode = "human";
+        linkless = true;
+        return { limit: humanWaitLimit };
       case "scouts": {
         const ranked = candidates(evidence, "Scout");
         scout = ranked[0].name;
@@ -119,9 +127,10 @@ export function createFrameMapper(): FrameMapper {
         return { event: { kind: "helpers_ranked", via: scout, candidates: ranked } };
       }
       case "invite": {
-        const url = new URL(text(evidence.link));
-        const token = url.pathname.split("/").at(-1);
-        if (!validInviteToken(token)) throw new Error("Invalid agent invite");
+        // Django keeps the Helper link with the Scout, so a requester run may have no link to show.
+        const link = text(evidence.link);
+        const token = link || !linkless ? new URL(link).pathname.split("/").at(-1) : undefined;
+        if ((link || !linkless) && !validInviteToken(token)) throw new Error("Invalid agent invite");
         requester = text(evidence.requester);
         mode = evidence.mode === "human" ? "human" : "simulated";
         return {
