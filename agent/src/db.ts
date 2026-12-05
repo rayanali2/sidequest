@@ -120,6 +120,20 @@ export function openDatabase(filePath: string): DatabaseSync {
       created_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS contacts_owner_idx ON contacts (owner_id);
+    CREATE TABLE IF NOT EXISTS calls (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      quest_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      name TEXT NOT NULL,
+      purpose TEXT NOT NULL DEFAULT '',
+      model TEXT NOT NULL DEFAULT '',
+      ms INTEGER NOT NULL,
+      ok INTEGER NOT NULL,
+      live INTEGER NOT NULL,
+      error TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS calls_quest_idx ON calls (quest_id, id);
   `);
   for (const column of ['stripe_payment_intent', 'stripe_transfer']) {
     const have = db.prepare('PRAGMA table_info(ledger)').all() as { name: string }[];
@@ -196,6 +210,14 @@ function seedDemoGraph(db: DatabaseSync): void {
     "",
     now,
   );
+  // Two more people in Rythm's contacts, so ranking the Helper is a choice and not a lookup. Placeholders.
+  const colleagues: [string, string, string, string, string][] = [
+    ["c_rythm_marcus", "Marcus Chen", "designer", "Designs the product at Magic Hour and works with Rythm. Placeholder contact.", "marcus@example.test"],
+    ["c_rythm_priya", "Priya Nair", "head of growth", "Runs growth at Magic Hour and sits next to Rythm. Placeholder contact.", "priya@example.test"],
+  ];
+  for (const [id, name, role, notes, email] of colleagues) {
+    insertContact.run(id, "user_rythm", name, role, "Magic Hour", notes, email, "", "", JSON.stringify(["colleague"]), "", "", "", now);
+  }
 }
 
 export function withTx<T>(db: DatabaseSync, fn: () => T): T {

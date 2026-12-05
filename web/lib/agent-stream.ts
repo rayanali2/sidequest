@@ -1,6 +1,6 @@
 import { readEventStream } from "@/lib/event-stream";
 import { validPhoto } from "@/lib/people";
-import { type Candidate, type DemoMode, type QuestEvent, type QuestEventSource, type Via, validInviteToken } from "@/lib/quest";
+import { type Act, type Candidate, type DemoMode, type QuestEvent, type QuestEventSource, type Via, validInviteToken } from "@/lib/quest";
 
 // The agent answers the request headers almost at once.
 const connectLimit = 3000;
@@ -48,6 +48,15 @@ function reasonFor(person: Record<string, unknown>): string {
   return firstSentence(bookkeeping ? text(person.notes) : reason);
 }
 
+function acts(value: unknown): Act[] {
+  if (!Array.isArray(value)) return [];
+  return value.map(record).flatMap((row) => {
+    const id = text(row.id);
+    if (!["understand", "rank", "lookup", "draft", "channel", "summary"].includes(id)) return [];
+    return [{ id: id as Act["id"], tool: text(row.tool), model: text(row.model), ms: typeof row.ms === "number" ? row.ms : 0, live: row.live === true }];
+  });
+}
+
 function candidates(evidence: Record<string, unknown>, role: Candidate["role"]): Candidate[] {
   const chosen = text(record(evidence.chosen).name);
   const ranked = Array.isArray(evidence.ranked) ? evidence.ranked.map(record) : [];
@@ -61,6 +70,7 @@ function candidates(evidence: Record<string, unknown>, role: Candidate["role"]):
     evidence: reasonFor(person),
     detail: [text(person.role), text(person.company)].filter(Boolean).map((part) => part.replace(/^./, (letter) => letter.toUpperCase())).join(" · "),
     photo: validPhoto(person.photo) ? person.photo : undefined,
+    score: typeof person.score === "number" ? person.score : undefined,
   }));
 }
 
@@ -116,15 +126,25 @@ export function createFrameMapper(): FrameMapper {
         mode = "human";
         linkless = true;
         return { limit: humanWaitLimit };
+      case "structure": {
+        const summary = text(evidence.summary);
+        return summary ? { event: { kind: "ask_understood", summary, acts: acts(evidence.acts) } } : {};
+      }
+      case "discover":
+        return { event: { kind: "agent_act", acts: acts(evidence.acts) } };
+      case "summary": {
+        const sentence = text(payload.summary);
+        return sentence ? { event: { kind: "outcome", text: sentence, acts: acts(evidence.acts) } } : {};
+      }
       case "scouts": {
         const ranked = candidates(evidence, "Scout");
         scout = ranked[0].name;
-        return { event: { kind: "scouts_ranked", candidates: ranked } };
+        return { event: { kind: "scouts_ranked", candidates: ranked, acts: acts(evidence.acts) } };
       }
       case "helpers": {
         const ranked = candidates(evidence, "Helper");
         helper = ranked[0].name;
-        return { event: { kind: "helpers_ranked", via: scout, candidates: ranked } };
+        return { event: { kind: "helpers_ranked", via: scout, candidates: ranked, acts: acts(evidence.acts) } };
       }
       case "invite": {
         // Django keeps the Helper link with the Scout, so a requester run may have no link to show.
@@ -143,6 +163,8 @@ export function createFrameMapper(): FrameMapper {
             via: via(evidence.via),
             requester,
             vouch: text(evidence.vouch) || undefined,
+            message: text(evidence.message) || undefined,
+            acts: acts(evidence.acts),
             mode,
             pin: mode === "human" ? text(evidence.pin) || undefined : undefined,
           },

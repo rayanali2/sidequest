@@ -1,5 +1,5 @@
 {
-  "note": "Edit requester, contacts, scout_x_handle, and helper. Set photo to a file name in web/public/people/ (empty draws a monogram). Rythm Panchal's role is left blank to edit. The Samir Adeyemi and Helen Ward rows are placeholders.",
+  "note": "Edit requester, contacts, scout_x_handle, and helper. Set photo to a file name in web/public/people/ (empty draws a monogram). Rythm Panchal's role is left blank to edit. The Samir Adeyemi and Helen Ward rows are placeholders. The network rows are other people in the Scout's contacts, so the agent ranks the Helper against them. They are placeholders.",
   "requester": {
     "name": "Rayan"
   },
@@ -53,6 +53,28 @@
     "x_handle": "runboli",
     "photo": ""
   },
+  "network": [
+    {
+      "name": "Marcus Chen",
+      "role": "designer",
+      "company": "Magic Hour",
+      "notes": "Designs the product at Magic Hour and works with Rythm. Placeholder contact.",
+      "profile_url": "",
+      "channel": "email",
+      "x_handle": "",
+      "photo": ""
+    },
+    {
+      "name": "Priya Nair",
+      "role": "head of growth",
+      "company": "Magic Hour",
+      "notes": "Runs growth at Magic Hour and sits next to Rythm. Placeholder contact.",
+      "profile_url": "",
+      "channel": "email",
+      "x_handle": "",
+      "photo": ""
+    }
+  ],
   "script": {
     "vouch": "Rythm Panchal: I know Runbo Li. I can make this intro.",
     "accept": "Runbo Li: I'll take the intro."

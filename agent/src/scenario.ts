@@ -12,6 +12,8 @@ export interface ScenarioAsk {
 export interface ScenarioScript {
   vouch: string;
   accept: string;
+  /** The note the agent sends the Helper. Written by the model; a template stands in when it is not. */
+  message?: string;
 }
 
 export interface Scenario {
@@ -20,6 +22,8 @@ export interface Scenario {
   scout_x_handle: string;
   contacts: Person[];
   helper: Person;
+  /** Other people in the Scout's contacts. The model ranks them beside the Helper, so the pick is a visible choice. */
+  network: Person[];
   script: ScenarioScript;
 }
 
@@ -88,6 +92,12 @@ export function loadScenario(filePath: string): Scenario {
   const scoutHandle = handle(root.scout_x_handle, "scenario.scout_x_handle");
   if (!root.helper || typeof root.helper !== "object") throw new Error("scenario.helper is required");
   const helper = personFrom(root.helper as Record<string, unknown>, "scenario.helper", "scenario");
+  const network = Array.isArray(root.network)
+    ? root.network.map((row, index) => {
+        if (!row || typeof row !== "object") throw new Error(`scenario.network[${index}] must be an object`);
+        return personFrom(row as Record<string, unknown>, `scenario.network[${index}]`, "scenario");
+      })
+    : [];
   const scriptRaw = root.script && typeof root.script === "object" ? (root.script as Record<string, unknown>) : {};
   const scoutName = contacts.find((person) => person.x_handle === scoutHandle)?.name ?? contacts[0].name;
   return {
@@ -102,6 +112,7 @@ export function loadScenario(filePath: string): Scenario {
     scout_x_handle: scoutHandle,
     contacts,
     helper,
+    network,
     script: {
       vouch:
         typeof scriptRaw.vouch === "string" && scriptRaw.vouch.trim()

@@ -24,7 +24,8 @@ export async function POST(request: Request) {
     const created = await fetch(base + "/quests/run", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: ask, place: "Toronto", time: "this week", reward: demoReward.total / 100, currency: demoReward.currency }),
+      // The agent reads place, time and reward out of what was said, and applies the demo defaults for what was not.
+      body: JSON.stringify({ text: ask, currency: demoReward.currency }),
       signal: request.signal,
     });
     if (!created.ok) return new Response(null, { status: 502 });
