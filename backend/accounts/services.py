@@ -134,5 +134,8 @@ def set_enrichment_allowed(user: User, allowed: bool) -> int:
     user.enrichment_allowed = allowed
     user.save(update_fields=["enrichment_allowed"])
     if allowed:
+        from questmaster import enrichment
+
+        enrichment.start(user)  # background: build the profiles now rather than at quest time
         return 0
     return Contact.objects.filter(owner=user).exclude(public_profile=None).update(public_profile=None, enriched_at=None)

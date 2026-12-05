@@ -73,6 +73,21 @@ Google Chrome must be installed. See `submission/demo-runbook.md` for the stage 
 
 **Bounds**: a Scout can try `MAX_HELPERS_PER_SCOUT` Helpers (2), a quest tries `MAX_SCOUTS_PER_QUEST` Scouts (3), then it expires with an honest "no one fits" message.
 
+## Contact enrichment
+
+When a Scout turns on "let OneAway look up public work info about my contacts" (`enrichment_allowed`), a background job builds a short, cited public **work** profile for each of their contacts, so the ranking agent reads a cache instead of searching the web for thousands of people while the Requester waits. It runs after each contact import, when the Scout turns the setting on, and on demand with `make enrich` (needs a search key, `EXA_API_KEY` or `BRAVE_SEARCH_API_KEY`, plus `OPENROUTER_API_KEY`; without them it does nothing).
+
+Rules the code enforces:
+
+- **Never a bare name.** It searches only with the person's name plus their company, title or work email domain, and it keeps a result only if it mentions that company or domain.
+- **Work information only, from allowed sources.** People-finder, data-broker and personal social sites are blocked.
+- **At most 3 searches and 2 pages per contact.** Each Scout gets at most 300 contacts, and a profile is refreshed after 30 days.
+- **Sources are checked.** Every cited source must be a result the search actually found, and emails and phones are stripped.
+- **A low-confidence profile (maybe a namesake) is never used as evidence when ranking.**
+- **"No public work info found" is stored too**, so the same contact isn't searched again every quest.
+- **Visibility.** The Scout sees the profile and its sources for their own contacts. A Requester only sees the agent's short reason.
+- **Cleanup.** Turning the setting off deletes the profiles.
+
 ## Stripe test mode
 
 Stripe runs in **test mode only**: the backend refuses to start with a live key (`sk_live_…`, `pk_live_…`) and refuses live-mode webhook events. Without `STRIPE_SECRET_KEY`, cash quests use the simulated ledger and nobody is asked for a card.
