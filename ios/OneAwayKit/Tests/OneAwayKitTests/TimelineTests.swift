@@ -65,6 +65,19 @@ final class TimelineTests: XCTestCase {
         XCTAssertEqual(timeline.rows.first?.detail, "s3")  // the server's words, not ours
     }
 
+    func testTheScoutIsDoneOnceTheInviteIsForwardedUntilTheHelperSaysNo() {
+        var timeline = Timeline()
+        XCTAssertFalse(timeline.scoutIsDone)
+        timeline.merge([event(1, "scout_picked"), event(2, "dispatched"), event(3, "route_vouched")])
+        XCTAssertFalse(timeline.scoutIsDone)  // vouched, not sent on yet: the Scout still has a step
+        timeline.merge([event(4, "route_forwarded"), event(5, "invite_sent"), event(6, "ai_call")])
+        XCTAssertTrue(timeline.scoutIsDone)
+        timeline.merge([event(7, "route_pending")])  // the Helper said no: back to the Scout
+        XCTAssertFalse(timeline.scoutIsDone)
+        timeline.merge([event(8, "route_vouched"), event(9, "route_forwarded"), event(10, "route_accepted"), event(11, "rescheduled")])
+        XCTAssertTrue(timeline.scoutIsDone)  // a reschedule asks the Helper again, not the Scout
+    }
+
     func testAllFixtureEventsMapToRowsInOrder() throws {
         var timeline = Timeline()
         timeline.merge(try decodeFixture(EventPage.self, "events_page").events)
