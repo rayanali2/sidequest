@@ -131,7 +131,7 @@ export function createTranslator(facts: QuestFacts) {
         }
         case "route_accepted":
           helper = text(record(event.data?.helper).display_name) || helper;
-          standIn = event.actor_kind === "STAND_IN" || standIn;
+          standIn = event.actor_kind === "STAND_IN" || event.data?.stand_in === true || standIn;
           break;
         case "invite_sent":
           channel = String(event.data?.channel ?? "");
