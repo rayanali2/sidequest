@@ -14,6 +14,11 @@ export default async function ReceiptPage({
   const took = queryCents(params.took, 0);
   const helperPay = queryCents(params.helperPay, demoReward.helper);
   const scoutPay = queryCents(params.scoutPay, demoReward.scout);
+  // Stripe test-mode ids, present only after a run that made a real test charge. Anything odd is dropped.
+  const stripeId = (value: string | string[] | undefined) => (typeof value === "string" && /^[a-z]{2,3}_\w{4,70}$/.test(value) ? value : "");
+  const paymentIntent = stripeId(params.pi);
+  const helperTransfer = stripeId(params.htr);
+  const scoutTransfer = stripeId(params.str);
   return (
     <>
       <Masthead><span className="meta">Demo receipt</span></Masthead>
@@ -29,6 +34,13 @@ export default async function ReceiptPage({
             <div><dt>Scout · {scout}</dt><dd>{money(scoutPay)}</dd></div>
             <div className="receipt-total"><dt>Total reward</dt><dd>{money(helperPay + scoutPay)} CAD</dd></div>
           </dl>
+          {paymentIntent ? (
+            <p className="meta" data-stripe="test">
+              Stripe test mode · charge {paymentIntent}
+              {helperTransfer ? ` · Helper transfer ${helperTransfer}` : ""}
+              {scoutTransfer ? ` · Scout transfer ${scoutTransfer}` : ""}
+            </p>
+          ) : null}
           <p className="stamp">Test · simulated</p>
           <Link className="quiet-link" href="/"><span aria-hidden="true">←</span> Back to the demo</Link>
         </article>

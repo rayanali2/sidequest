@@ -33,15 +33,9 @@ import {
   steps,
   streamDemo,
 } from "@/lib/quest";
+import { holdMs, isPhoneYes, prefetch, yesGrace } from "@/lib/pacing";
 
 type RunStatus = "ready" | "running" | "complete" | "error";
-
-// Never let two screen changes land closer together than this, even when the agent batches events.
-const minGap = 500;
-// A search always shows for at least this long, even when a recorded answer is instant.
-const minSearch = 2400;
-// The drafted invite stays on screen this long before a yes can replace it, so it can be read.
-const minDraft = 5500;
 
 function sleep(ms: number, signal: AbortSignal) {
   return new Promise<void>((resolve) => {
@@ -115,6 +109,7 @@ export function QuestRun() {
   const accepted = events.find((event) => event.kind === "helper_accepted");
   const checkedIn = events.find((event) => event.kind === "check_in_confirmed");
   const reward = events.find((event) => event.kind === "reward_split");
+  const payment = events.find((event) => event.kind === "payment");
   const scout = scoutEvent?.candidates[0];
   const helper = helperEvent?.candidates[0];
   latest.current = { scout, helper };
@@ -130,6 +125,7 @@ export function QuestRun() {
     ...(helper && scout ? { helper: reward?.helperName ?? helper.name, scout: reward?.scoutName ?? scout.name } : {}),
     ...(reward ? { helperPay: String(reward.helper), scoutPay: String(reward.scout) } : {}),
     ...(status === "complete" ? { took: String(seconds) } : {}),
+    ...(payment?.kind === "payment" ? { pi: payment.paymentIntent, htr: payment.helperTransfer, str: payment.scoutTransfer } : {}),
   });
 
   const input = useMemo<FieldInput>(() => ({
@@ -193,7 +189,10 @@ export function QuestRun() {
 
     async function play(source: QuestEventSource) {
       try {
-      for await (const next of source(request, runController.signal, { ...progress })) {
+      // The live stream is read ahead, so a real person's yes is noticed the moment it arrives and cuts the holds short.
+      const feed = source === streamAgent ? prefetch(source(request, runController.signal, { ...progress }), isPhoneYes) : null;
+      const items = feed ?? source(request, runController.signal, { ...progress });
+      for await (const next of items) {
         if (isNote(next)) {
           // The agent's own notes ride beside the six hops and never move the step order.
           setEvents((previous) => [...previous, next]);
@@ -203,7 +202,7 @@ export function QuestRun() {
         const step = steps[progress.cursor];
         if (!step || next.kind !== step.kind) throw new Error("Unexpected quest event");
         const ranked = next.kind === "scouts_ranked" || next.kind === "helpers_ranked";
-        const wait = (ranked ? minSearch : next.kind === "helper_accepted" ? minDraft : minGap) - (performance.now() - lastShown);
+        const wait = holdMs({ kind: next.kind, sinceShown: performance.now() - lastShown, phoneYes: feed?.yesArrived ?? false });
         if (wait > 0) await sleep(wait, runController.signal);
         if (runController.signal.aborted) return;
 
@@ -220,7 +219,9 @@ export function QuestRun() {
         if (ranked) {
           // Let the field play this moment out before the next event can move it on.
           await sleep(120, runController.signal);
-          await field.current?.whenIdle(16000);
+          const idle = field.current?.whenIdle(16000);
+          // A real yes already in: let the reveal play only a moment longer.
+          await (feed ? Promise.race([idle, feed.yes.then(() => sleep(yesGrace, runController.signal))]) : idle);
           if (runController.signal.aborted) return;
           lastShown = performance.now();
         }
