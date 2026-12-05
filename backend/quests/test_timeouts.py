@@ -8,8 +8,10 @@ from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 from pydantic_ai.models.test import TestModel
 
+from contacts.models import Suppression
+from core.messaging import SendResult
 from questmaster.llm import use_model
-from quests import checkin, helper, scout, standin
+from quests import checkin, helper, lifecycle, scout, standin
 from quests.models import Event, Invite, Quest, Route, StepDeadline
 from quests.test_helper import QUIET, accept, build_world, pick
 from quests.timeouts import run_due
@@ -97,12 +99,53 @@ class StandInsOffTests(TestCase):
         self.assertEqual(Quest.objects.get(pk=self.quest.pk).status, "SCOUTING")
         self.assertFalse(Event.objects.filter(actor_kind="STAND_IN").exists())
 
-    def test_check_in_timeout_only_tells_the_requester(self) -> None:
-        accept(pick(self, self.runbo))
+    def test_check_in_timeout_nudges_both_then_expires_well_after_the_meetup(self) -> None:
+        ends = timezone.now() + timedelta(hours=2)
+        Quest.objects.filter(pk=self.quest.pk).update(window_end=ends)
+        token = pick(self, self.runbo)
+        accept(token)
+        expire("CHECKIN")
+        with mock.patch("quests.lifecycle.send_email", return_value=SendResult(True, "EMAIL")) as email:
+            run_due()
+        quest = Quest.objects.get(pk=self.quest.pk)
+        self.assertEqual(quest.status, "ACCEPTED")  # nothing is cancelled by the first timeout
+        self.assertIn("Show a fresh code", Event.objects.get(type="step_timed_out").summary)
+        self.assertEqual({call.args[0] for call in email.call_args_list}, {"rayan@example.com", "runbo@example.com"})
+        nudge = Event.objects.get(type="notified", data__about="checkin")
+        self.assertEqual(nudge.data["told"], ["REQUESTER", "HELPER"])
+        # The quest expires 30 minutes after the time window, not on a short timer.
+        no_show = StepDeadline.objects.get(step="NO_SHOW", fired_at=None, cancelled_at=None)
+        self.assertAlmostEqual(no_show.due_at, ends + timedelta(minutes=30), delta=timedelta(seconds=5))
+        self.assertEqual(run_due(), 0)
+
+        expire("NO_SHOW")
+        with mock.patch("quests.lifecycle.send_email", return_value=SendResult(True, "EMAIL")):
+            run_due()
+        quest.refresh_from_db()
+        self.assertEqual(quest.status, "EXPIRED")
+        self.assertEqual(Event.objects.get(type="quest_expired").summary, "Nobody checked in, so the quest expired.")
+        self.assertEqual(Event.objects.get(type="reward_voided").summary, "No reward paid: the quest expired.")
+        self.assertEqual(self.client.get(f"/api/helper/{token}").json()["status"], "EXPIRED")  # the link is closed
+        self.assertEqual(open_steps(self.quest), [])
+
+    def test_checking_in_or_rescheduling_stops_the_no_show_clock(self) -> None:
+        token = pick(self, self.runbo)
+        accept(token)
         expire("CHECKIN")
         run_due()
-        self.assertEqual(Quest.objects.get(pk=self.quest.pk).status, "ACCEPTED")
-        self.assertIn("Show a fresh code", Event.objects.get(type="step_timed_out").summary)
+        self.assertEqual(open_steps(self.quest), ["NO_SHOW"])
+        checkin.checkin_with_pin(token, checkin.issue_code(Quest.objects.get(pk=self.quest.pk))["pin"])
+        self.assertEqual(open_steps(self.quest), [])
+        self.assertFalse(lifecycle.expire_no_show(self.quest.pk))  # a late firing does nothing
+        self.assertEqual(Quest.objects.get(pk=self.quest.pk).status, "CHECKED_IN")
+
+    def test_a_helper_who_opted_out_isnt_nudged(self) -> None:
+        accept(pick(self, self.runbo))
+        Suppression.suppress(self.runbo.email, None)
+        expire("CHECKIN")
+        with mock.patch("quests.lifecycle.send_email", return_value=SendResult(True, "EMAIL")) as email:
+            run_due()
+        self.assertEqual([call.args[0] for call in email.call_args_list], ["rayan@example.com"])
 
     def test_stand_in_service_refuses_when_off(self) -> None:
         with self.assertRaises(standin.StandInsOff):
@@ -161,6 +204,21 @@ class StandInTests(TestCase):
             self.assertEqual(standin.act_for_scout(self.route.pk), {"status": "NOOP"})
         route = Route.objects.get(pk=self.route.pk)
         self.assertEqual((route.actor, route.helper_contact, route.vouch), ("HUMAN", self.priya, "Priya fits"))
+
+
+@override_settings(**QUIET, **TIMERS)
+class DemoCheckinTimeoutTests(TestCase):
+    def test_a_demo_quest_is_only_logged_never_nudged_or_expired(self) -> None:
+        build_world(self)
+        stand_ins_on(self)
+        accept(pick(self, self.runbo))
+        expire("CHECKIN")
+        with mock.patch("quests.lifecycle.send_email") as email:
+            run_due()
+        email.assert_not_called()
+        self.assertEqual(open_steps(self.quest), [])  # no expiry clock on stage
+        self.assertEqual(Quest.objects.get(pk=self.quest.pk).status, "ACCEPTED")
+        self.assertEqual(Event.objects.filter(type="step_timed_out").count(), 1)
 
 
 @override_settings(**QUIET, **TIMERS, MAX_HELPERS_PER_SCOUT=2, MAX_SCOUTS_PER_QUEST=3)

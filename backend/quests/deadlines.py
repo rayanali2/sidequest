@@ -2,7 +2,8 @@
 
 - A route waiting on its Scout (PENDING) has a SCOUT deadline.
 - A route waiting on its Helper (VOUCHED / FORWARDED) has a HELPER deadline.
-- An accepted IRL route has a CHECKIN deadline.
+- An accepted IRL route has a CHECKIN deadline; when it passes with no check-in, a NO_SHOW deadline
+  follows (30 minutes after the meetup time), after which the quest expires.
 - Anything else (declined, escalated, expired; quest checked in or final) has none.
 """
 
@@ -37,17 +38,27 @@ def close(*, quest_id=None, route_id=None) -> int:
     return rows.update(cancelled_at=timezone.now())
 
 
-def start(route: Route, step: str, *, keep_running: bool = False) -> None:
+def start(route: Route, step: str, *, keep_running: bool = False, due_at=None) -> None:
     """Start `step`'s countdown for this route, replacing any other open one. With `keep_running`, an
-    already-open deadline for the same step keeps its due time (e.g. VOUCHED → FORWARDED)."""
+    already-open deadline for the same step keeps its due time (e.g. VOUCHED → FORWARDED). `due_at`
+    sets the moment directly instead of the step's usual length."""
     current = _open(route.quest_id, route.pk)
     if keep_running and current.filter(step=step).exists():
         current.exclude(step=step).update(cancelled_at=timezone.now())
         return
     current.update(cancelled_at=timezone.now())
-    StepDeadline.objects.create(
-        quest_id=route.quest_id, route=route, step=step, due_at=timezone.now() + timedelta(seconds=_seconds(step))
-    )
+    due_at = due_at or timezone.now() + timedelta(seconds=_seconds(step))
+    StepDeadline.objects.create(quest_id=route.quest_id, route=route, step=step, due_at=due_at)
+
+
+def no_show_due(quest: Quest):
+    """When an accepted quest with no check-in expires: CHECKIN_EXPIRE_AFTER_S after the meetup time
+    (the end of the time window, else its start plus the duration, else now)."""
+    now = timezone.now()
+    meetup_ends = quest.window_end
+    if meetup_ends is None and quest.window_start is not None:
+        meetup_ends = quest.window_start + timedelta(minutes=quest.duration_minutes)
+    return max(meetup_ends or now, now) + timedelta(seconds=settings.CHECKIN_EXPIRE_AFTER_S)
 
 
 def on_route_status(route: Route, to_status: str) -> None:

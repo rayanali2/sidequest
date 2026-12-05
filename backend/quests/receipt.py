@@ -1,8 +1,8 @@
 """The receipt (SID-101) and its outcome summary (SID-102): what actually happened, for the last screen.
 
 Built only from the record (routes, the completion, ledger rows, events), so it can't say more than
-happened. It follows what the Requester may know: the Helper's name and the vouch appear only once that
-Helper accepted, and nobody's email, phone or profile URL ever appears. Every step an AI stand-in
+happened. It follows what the Requester may know: the Helper's name from the moment the Scout vouches,
+the vouch's words once that Helper accepted, and never anyone's email, phone or profile URL. Every step an AI stand-in
 handled is marked, and money is always labeled Stripe test mode or simulated.
 
 The summary is one model call when the quest completes, given only first names and the facts below.
@@ -56,6 +56,10 @@ def _final_route(quest: Quest) -> Route | None:
     return routes.filter(status=RS.ACCEPTED).first() or routes.order_by("-position", "-created_at").first()
 
 
+def _role(row: LedgerEntry) -> str:
+    return "Helper" if row.recipient_role == LedgerEntry.Role.HELPER else "Scout"
+
+
 def _reward(quest: Quest) -> dict:
     from rewards.payouts import share_view
 
@@ -76,12 +80,16 @@ def _reward(quest: Quest) -> dict:
     rows = list(LedgerEntry.objects.filter(quest=quest).order_by("recipient_role"))
     live = [row for row in rows if row.status != LedgerEntry.Status.VOID]
     if quest.status == QS.COMPLETED and live:
-        parts = {row.recipient_role: money_text(row.amount_cents, row.currency) for row in live}
-        return base | {
-            "allocated": True,
-            "shares": [share_view(row) for row in live],
-            "message": f"{parts.get('HELPER', '')} Helper / {parts.get('SCOUT', '')} Scout ({rail()}).",
-        }
+        withheld = LedgerEntry.Status.WITHHELD
+        given = [f"{money_text(row.amount_cents, row.currency)} {_role(row)}" for row in live if row.status != withheld]
+        message = f"{' / '.join(given)} ({rail()})." if given else "No reward given."
+        for row in live:
+            if row.status == withheld:  # an AI stand-in answered for them: not given, and not charged
+                message += (
+                    f" The {_role(row)}'s {money_text(row.amount_cents, row.currency)} isn't given or charged: "
+                    "an AI stand-in answered for them."
+                )
+        return base | {"allocated": True, "shares": [share_view(row) for row in live], "message": message}
     if quest.status == QS.COMPLETED:
         return base | {"message": "No reward was allocated for this quest."}
     if quest.is_final:
@@ -130,15 +138,19 @@ def build(quest: Quest) -> dict:
 
     route = _final_route(quest)
     reference = str(route.pk) if route else "-"
-    # The Helper's yes still stands if nothing sent the route back to the Scout after it.
+    # Where this route's Helper stands: asked (the Scout vouched), accepted, or back with the Scout
+    # (route_pending: they passed or timed out, so nobody is shown).
     last = (
         Event.objects.filter(
-            quest=quest, reference=reference, type__in=(EventType.ROUTE_ACCEPTED, EventType.ROUTE_PENDING)
+            quest=quest,
+            reference=reference,
+            type__in=(EventType.ROUTE_VOUCHED, EventType.ROUTE_ACCEPTED, EventType.ROUTE_PENDING),
         )
         .order_by("-id")
         .first()
     )
-    accepted = last if last is not None and last.type == EventType.ROUTE_ACCEPTED else None
+    asked = last if last is not None and last.type != EventType.ROUTE_PENDING else None
+    accepted = asked is not None and asked.type == EventType.ROUTE_ACCEPTED
     took_over = set(
         Event.objects.filter(quest=quest, type=EventType.TAKEOVER, reference=reference)
         .values_list("data__step", flat=True)
@@ -152,18 +164,21 @@ def build(quest: Quest) -> dict:
             "by_stand_in": bool(route.helper_contact_id) and route.actor == STAND_IN,
             "stand_in_answered_first": "SCOUT" in took_over,
         }
-    if accepted is not None and route.helper_contact is not None:
-        seen = (accepted.data or {}).get("helper") or {}  # exactly what the Requester saw at accept
+    if asked is not None and route.helper_contact is not None:
+        # The Requester sees who was asked from the vouch on (name, title, company; never contact
+        # details). The vouch's words follow once that person says yes.
+        seen = (asked.data or {}).get("helper") or {}  # exactly what the Requester saw on the timeline
         helper = {
             "display_name": seen.get("display_name") or route.helper_contact.display_name,
             "title": seen.get("title") or None,
             "company": seen.get("company") or None,
+            "accepted": accepted,
             "by_stand_in": helper_step_by(route) == "STAND_IN",
             "stand_in_answered_first": "HELPER" in took_over,
             "choice": route.helper_choice or None,
             "choice_label": CHOICE_LABELS.get(route.helper_choice),
         }
-        if route.vouch:
+        if accepted and route.vouch:
             vouch = {"text": route.vouch, "by_stand_in": route.actor == STAND_IN}
     tried = Route.objects.filter(quest=quest).count()
     reroutes = max(tried - 1, 0)
@@ -230,8 +245,10 @@ def template_summary(receipt: dict) -> str:
         text = f"{requester} cancelled this quest."
     elif status == QS.EXPIRED:
         text = "This quest expired before it was completed."
-    elif helper:
+    elif helper and receipt["path"]["helper"]["accepted"]:
         text = f"{requester} asked, {scout} vouched for {helper}, and {helper} said yes. Not finished yet."
+    elif helper:
+        text = f"{requester} asked and {scout} vouched for {helper}. Waiting for {helper}'s answer."
     elif scout:
         text = f"{requester} asked; {scout} is finding the right person."
     else:

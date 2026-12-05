@@ -1,13 +1,13 @@
 {
  "ask": "A 5-minute intro chat with a founder",
  "call_link": "",
- "created_at": "2026-12-05T16:24:15.867023Z",
+ "created_at": "2026-12-05T17:16:55.532499Z",
  "criteria": "",
  "currency": "CAD",
  "deadline": null,
  "duration_minutes": 5,
  "helper_share_pct": 80,
- "id": "ee44d50f-29ac-49f3-baf2-e0e3ddb91100",
+ "id": "f32abd1b-b959-4134-937e-cedfb8376038",
  "location": "Stan HQ",
  "meetup": null,
  "mode": "IRL",
@@ -45,7 +45,7 @@
   ]
  },
  "success_condition": "",
- "viewer_token": "ee44d50f-29ac-49f3-baf2-e0e3ddb91100:1xZsYZ:7uVZFzU6aObY6oRzwGDlTdG4dw0ssDUj0OLMJhhZkG0",
+ "viewer_token": "f32abd1b-b959-4134-937e-cedfb8376038:1xZtNX:xS9ex32KbSyrVSKonu60-guRBQaEdrOmjlLpkDvuciE",
  "window_end": null,
  "window_start": null
 }

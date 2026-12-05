@@ -72,7 +72,21 @@ def issue_code(quest: Quest) -> dict:
     }
 
 
+def _helper_showed_up(quest: Quest) -> None:
+    """The Helper checked in or confirmed themselves after an AI stand-in said yes for them: the step is
+    theirs now (SID-97), which is also what earns the share. The stand-in's event stays in the log."""
+    from quests.helper import helper_step_by, take_over
+
+    route = Route.objects.select_for_update().filter(quest=quest, status=Route.Status.ACCEPTED).first()
+    if route is None or helper_step_by(route) != "STAND_IN":
+        return
+    route.helper_confirmation = {**(route.helper_confirmation or {}), "by": "HUMAN"}
+    route.save(update_fields=["helper_confirmation", "updated_at"])
+    take_over(quest, route, f"{first_name(helper_name(quest))} showed up themselves after the AI stand-in's yes.")
+
+
 def _check_in(quest: Quest, completion: Completion, method: str) -> None:
+    _helper_showed_up(quest)
     name = helper_name(quest)
     transition(
         quest.pk,
@@ -170,6 +184,8 @@ def confirm(quest_id, *, role: str, done: bool, note: str = "", actor: str) -> d
             }
             if done:
                 setattr(completion, field, now)
+                if role == "HELPER":
+                    _helper_showed_up(quest)
             completion.save(update_fields=[field, "evidence"])
             record_event(
                 quest=quest,

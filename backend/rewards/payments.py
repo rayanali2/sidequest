@@ -130,11 +130,23 @@ def _record(quest: Quest, old: str, new: str, intent: dict, source: str) -> None
     elif new == PS.FAILED:
         kind, summary = EventType.PAYMENT_FAILED, f"Card declined (Stripe test mode): {quest.payment_error}"
     elif new == PS.CAPTURED:
-        kind, summary = EventType.PAYMENT_CAPTURED, f"Charged {money} (Stripe test mode): both people confirmed."
+        charged = _charged_cents(quest, intent)
+        if charged < quest.reward_cents:
+            summary = (
+                f"Charged {money_text(charged, quest.currency)} of the {money} held (Stripe test mode): both people "
+                "confirmed. The rest was released: an AI stand-in's step earns no share."
+            )
+        else:
+            summary = f"Charged {money} (Stripe test mode): both people confirmed."
+        kind = EventType.PAYMENT_CAPTURED
     elif new == PS.RELEASED:
         if old == PS.AUTHORIZED:
-            ended = quest.status in (QS.CANCELLED, QS.EXPIRED)
-            why = f"the quest {_ending(quest)}" if ended else "the hold expired"
+            if quest.status in (QS.CANCELLED, QS.EXPIRED):
+                why = f"the quest {_ending(quest)}"
+            elif source == "unearned":
+                why = "no share was earned"
+            else:
+                why = "the hold expired"
             summary = f"Card hold of {money} released (Stripe test mode): {why}. Nothing was charged."
         else:
             summary = "Payment request closed (Stripe test mode). Nothing was charged."
@@ -150,13 +162,18 @@ def _record(quest: Quest, old: str, new: str, intent: dict, source: str) -> None
         data={
             "intent": quest.payment_intent_id,
             "status": new,
-            "amount_cents": quest.reward_cents,
+            "amount_cents": _charged_cents(quest, intent) if new == PS.CAPTURED else quest.reward_cents,
             "currency": quest.currency,
             "test_mode": True,
             "source": source,
             "cancellation_reason": intent.get("cancellation_reason") if new == PS.RELEASED else None,
         },
     )
+
+
+def _charged_cents(quest: Quest, intent: dict) -> int:
+    received = intent.get("amount_received")
+    return received if isinstance(received, int) and 0 < received <= quest.reward_cents else quest.reward_cents
 
 
 def _ending(quest: Quest) -> str:
@@ -300,11 +317,22 @@ def _capture(quest: Quest) -> None:
         quest, _ = _read_back(quest)  # a missed webhook: Stripe may already hold it
     if quest.payment_status != PS.AUTHORIZED:
         return  # never held, released (the hold expired) or already charged
+    from rewards.ledger import payable_cents
+
+    # Only earned shares are charged: a share an AI stand-in answered for isn't given, so it isn't taken.
+    owed = payable_cents(quest.pk)
     try:
-        intent = gateway.capture_intent(quest.payment_intent_id, idempotency_key=f"quest:{quest.pk}:capture")
+        if owed <= 0:
+            intent = gateway.cancel_intent(quest.payment_intent_id, idempotency_key=f"quest:{quest.pk}:cancel")
+        else:
+            intent = gateway.capture_intent(
+                quest.payment_intent_id,
+                idempotency_key=f"quest:{quest.pk}:capture",
+                amount_cents=owed if owed < quest.reward_cents else None,
+            )
     except (gateway.Conflict, gateway.Declined):
         intent = gateway.retrieve_intent(quest.payment_intent_id)
-    apply_intent(quest.pk, intent, source="capture")
+    apply_intent(quest.pk, intent, source="capture" if owed > 0 else "unearned")
 
 
 def _release(quest: Quest) -> None:
@@ -358,9 +386,19 @@ def _message(quest: Quest, needed: bool) -> str:
         PS.REQUIRES_PAYMENT: f"Put a card down: {money} is held, and charged only when the favor is done.",
         PS.FAILED: f"{quest.payment_error} Try another card.",
         PS.AUTHORIZED: f"{money} held on your card. It's charged only when the favor is done.",
-        PS.CAPTURED: f"Charged {money}.",
+        PS.CAPTURED: f"Charged {money_text(_earned_cents(quest), quest.currency)}.",
         PS.RELEASED: "The hold was released. Nothing was charged.",
     }[quest.payment_status]
+
+
+def _earned_cents(quest: Quest) -> int:
+    """What was charged for a completed quest: every share except the ones withheld."""
+    rows = list(quest.ledger_entries.all())
+    if not rows:
+        return quest.reward_cents
+    return sum(
+        row.amount_cents for row in rows if row.status not in (LedgerEntry.Status.WITHHELD, LedgerEntry.Status.VOID)
+    )
 
 
 def view(quest: Quest, intent: dict | None = None, *, for_requester: bool = False) -> dict:

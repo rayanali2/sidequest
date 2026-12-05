@@ -269,30 +269,40 @@ def vouch(
         if takeover:
             took = f"{first_name(scout_name)} wrote their own vouch, replacing the AI stand-in's."
             take_over(quest, locked, took, step="SCOUT")
-        # Only the Helper's role until they accept; their name follows on route_accepted. helper_choice
+        # The Requester sees who is being asked as soon as the Scout vouches (Jimmy, Dec 5): name, title
+        # and company, never contact details. The vouch itself follows on route_accepted. helper_choice
         # says whether the Scout took QuestMaster's suggestion or chose someone themselves (SID-122).
-        vouched = {"helper": {"title": contact.title or None}, "helper_choice": choice, "stand_in": stand_in}
+        asked = contact.display_name or "someone they know"
+        vouched = {
+            "helper": {
+                "display_name": contact.display_name or None,
+                "title": contact.title or None,
+                "company": contact.company or None,
+            },
+            "helper_choice": choice,
+            "stand_in": stand_in,
+        }
         if locked.status == Route.Status.PENDING:
             transition_route(
                 route.pk,
                 Route.Status.VOUCHED,
                 actor=actor,
                 actor_kind=actor_kind,
-                reason=f"An AI stand-in vouched for {first_name(scout_name)}'s pick."
+                reason=f"An AI stand-in vouched for {first_name(scout_name)}'s pick, {asked}."
                 if stand_in
-                else f"{scout_name} vouched for a Helper.",
+                else f"{scout_name} vouched for {asked}.",
                 data=vouched,
             )
             transition(route.quest_id, Quest.Status.VOUCHED, actor=actor, actor_kind=actor_kind)
-        elif locked.status == Route.Status.VOUCHED and changed and not takeover:
-            # A new pick before forwarding (same state, so no transition): the timeline shows the final one.
+        elif changed:
+            # A different person now (no state change, so no transition): the timeline names the final one.
             record_event(
                 quest=quest,
                 type=EventType.ROUTE_VOUCHED,
                 actor=actor,
                 actor_kind=actor_kind,
                 reference=str(route.pk),
-                summary=f"{scout_name} changed their pick before sending it.",
+                summary=f"{scout_name} changed their pick to {asked}.",
                 data=vouched | {"changed": True},
             )
         link = None

@@ -89,7 +89,8 @@ public struct Timeline: Equatable, Sendable {
         case "send_failed": return ("Couldn't send the invite", .minor)
         case "outcome_summary": return ("Summary", .minor)
         case "agent_step": return ("QuestMaster is looking", .minor)
-        case "screened", "ai_call", "ai_fallback_used", "vouch_checked", "notified", "enrichment_batch",
+        case "notified": return ("Reminder sent", .minor)
+        case "screened", "ai_call", "ai_fallback_used", "vouch_checked", "enrichment_batch",
              "quest_scouting", "quest_vouched", "quest_accepted", "route_pending", "route_forwarded", "route_expired":
             return nil
         default:

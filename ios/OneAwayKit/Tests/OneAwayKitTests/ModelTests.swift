@@ -59,6 +59,8 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(receipt.path.requester.displayName, "Rayan")
         XCTAssertEqual(receipt.path.scout?.displayName, "Rythm Panchal")
         XCTAssertEqual(receipt.path.helper?.title, "CEO")
+        XCTAssertEqual(receipt.path.helper?.accepted, true)
+        XCTAssertNil(receipt.path.scout?.accepted)  // only Helpers are asked
         XCTAssertEqual(receipt.path.helper?.choice, "SUGGESTED")
         XCTAssertEqual(receipt.vouch?.text, "Runbo Li fits")
         XCTAssertEqual(receipt.evidence.checkinMethod, "PIN")
@@ -86,6 +88,13 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(try decodeFixture(Friendship.self, "friendship_pending").status, .pending)
         XCTAssertEqual(try decodeFixture(Friendship.self, "friendship_confirmed").status, .confirmed)
         XCTAssertTrue(try decodeFixture(FriendInvite.self, "friend_invite").url.absoluteString.contains("/invite/"))
+    }
+
+    func testAStandInsShareIsWithheldAndANoShowDeadlineIsNamed() throws {
+        let share = Data(#"{"role":"SCOUT","amount_cents":400,"currency":"CAD","simulated":true,"status":"WITHHELD","transfer_id":null,"label":"Scout share: $4.00 CAD · not given, an AI stand-in answered"}"#.utf8)
+        XCTAssertEqual(try OneAwayJSON.decoder().decode(Share.self, from: share).status, .withheld)
+        let deadline = Data(#"{"step":"NO_SHOW","due_at":"2026-12-05T18:00:00Z"}"#.utf8)
+        XCTAssertEqual(try OneAwayJSON.decoder().decode(Deadline.self, from: deadline).waitingFor, "Expires if nobody checks in")
     }
 
     func testAValueThisBuildDoesntKnowNeverCrashes() throws {

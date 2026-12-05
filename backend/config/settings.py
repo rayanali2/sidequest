@@ -148,6 +148,9 @@ CHECKIN_PIN_ATTEMPTS = int(os.environ.get("CHECKIN_PIN_ATTEMPTS", "5"))
 TIMEOUT_SCOUT_S = int(os.environ.get("TIMEOUT_SCOUT_S", "600"))
 TIMEOUT_HELPER_S = int(os.environ.get("TIMEOUT_HELPER_S", "600"))
 TIMEOUT_CHECKIN_S = int(os.environ.get("TIMEOUT_CHECKIN_S", "900"))
+# After the check-in timeout both people are nudged; if nobody has checked in this long after the meetup
+# time, the quest expires (no charge, no reward). Demo quests (AI stand-ins on) are only logged.
+CHECKIN_EXPIRE_AFTER_S = int(os.environ.get("CHECKIN_EXPIRE_AFTER_S", "1800"))
 TIMEOUT_TICK_S = float(os.environ.get("TIMEOUT_TICK_S", "1"))
 # AI stand-ins (SID-98): off unless STAND_IN_MODE=demo (true/on/1 also accepted). A quest captures the
 # setting when it's created; flipping it later doesn't change running quests.

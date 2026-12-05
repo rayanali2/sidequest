@@ -1,22 +1,23 @@
 {
  "ask": "5-minute intro chat with a founder or CEO",
  "evidence": {
-  "checked_in_at": "2026-12-05T16:24:15.888411Z",
+  "checked_in_at": "2026-12-05T17:16:55.558302Z",
   "checkin_method": "PIN",
-  "helper_confirmed_at": "2026-12-05T16:24:15.889289Z",
+  "helper_confirmed_at": "2026-12-05T17:16:55.559264Z",
   "helper_note": null,
-  "requester_confirmed_at": "2026-12-05T16:24:15.890389Z",
+  "requester_confirmed_at": "2026-12-05T17:16:55.560711Z",
   "requester_note": "Great chat"
  },
  "mode": "IRL",
  "outcome": {
-  "ended_at": "2026-12-05T16:24:15.890779Z",
+  "ended_at": "2026-12-05T17:16:55.561142Z",
   "label": "Completed",
   "seconds_to_end": 0,
   "status": "COMPLETED"
  },
  "path": {
   "helper": {
+   "accepted": true,
    "by_stand_in": false,
    "choice": "SUGGESTED",
    "choice_label": "Suggested by QuestMaster, picked by the Scout",
@@ -36,7 +37,7 @@
    "stand_in_answered_first": false
   }
  },
- "quest_id": "2939a96e-ac44-4688-b35a-cad16c5279b9",
+ "quest_id": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
  "reward": {
   "allocated": true,
   "currency": "CAD",
@@ -46,7 +47,7 @@
    {
     "amount_cents": 1600,
     "currency": "CAD",
-    "label": "Helper share: $16.00 CAD \u00b7 simulated \u00b7 Stripe test mode",
+    "label": "Helper share: $16.00 CAD \u00b7 simulated",
     "role": "HELPER",
     "simulated": true,
     "status": "ALLOCATED",
@@ -55,7 +56,7 @@
    {
     "amount_cents": 400,
     "currency": "CAD",
-    "label": "Scout share: $4.00 CAD \u00b7 simulated \u00b7 Stripe test mode",
+    "label": "Scout share: $4.00 CAD \u00b7 simulated",
     "role": "SCOUT",
     "simulated": true,
     "status": "ALLOCATED",

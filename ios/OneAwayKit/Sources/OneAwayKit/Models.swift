@@ -121,6 +121,7 @@ public struct Deadline: Decodable, Sendable, Equatable {
         case .scout: "Waiting for the Scout"
         case .helper: "Waiting for the Helper"
         case .checkin: "Waiting for check-in"
+        case .noShow: "Expires if nobody checks in"
         case .unknown: "Waiting"
         }
     }
@@ -320,6 +321,8 @@ public struct Receipt: Decodable, Sendable, Equatable {
         public let displayName: String
         public let byStandIn: Bool
         public let standInAnsweredFirst: Bool
+        /// Helpers only: false while they've been asked but haven't answered.
+        public let accepted: Bool?
         public let title: String?
         public let company: String?
         public let choice: String?

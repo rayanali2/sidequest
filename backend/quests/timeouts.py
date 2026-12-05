@@ -7,7 +7,8 @@ lock: if the person already answered, it does nothing. `manage.py run_timeouts` 
 | Step    | Stand-ins on (demo)            | Stand-ins off                              |
 | SCOUT   | The Scout stand-in vouches     | Route escalates; the next Scout is asked   |
 | HELPER  | The Helper stand-in answers    | Back to the Scout for another Helper       |
-| CHECKIN | Logged; Requester retries/cancels (a stand-in can't meet anyone)            |
+| CHECKIN | Logged only                    | Both people nudged; NO_SHOW is scheduled   |
+| NO_SHOW | (never scheduled)              | Quest expires: no charge, no reward        |
 """
 
 from __future__ import annotations
@@ -95,6 +96,11 @@ def helper_timed_out(deadline: StepDeadline) -> None:
 
 
 def checkin_timed_out(deadline: StepDeadline) -> None:
+    """A stand-in can't meet anyone, so this never answers for a person. Demo quests (stand-ins on) are
+    only logged: a stage timer mustn't disturb a meetup that's about to happen. Otherwise both people
+    get one nudge, and the quest expires if there's still no check-in well after the meetup time."""
+    from quests import deadlines, lifecycle
+
     with transaction.atomic():
         quest = Quest.objects.select_for_update().get(pk=deadline.quest_id)
         if quest.status != QS.ACCEPTED:
@@ -105,6 +111,22 @@ def checkin_timed_out(deadline: StepDeadline) -> None:
             Step.CHECKIN,
             "Check-in hasn't happened yet. Show a fresh code, reschedule or cancel.",
         )
+        if quest.stand_in_enabled or deadline.route_id is None:
+            return
+        route = Route.objects.select_for_update().get(pk=deadline.route_id)
+        deadlines.start(route, Step.NO_SHOW, due_at=deadlines.no_show_due(quest))
+    lifecycle.nudge_checkin(quest.pk)
 
 
-HANDLERS = {Step.SCOUT: scout_timed_out, Step.HELPER: helper_timed_out, Step.CHECKIN: checkin_timed_out}
+def no_show_timed_out(deadline: StepDeadline) -> None:
+    from quests import lifecycle
+
+    lifecycle.expire_no_show(deadline.quest_id)
+
+
+HANDLERS = {
+    Step.SCOUT: scout_timed_out,
+    Step.HELPER: helper_timed_out,
+    Step.CHECKIN: checkin_timed_out,
+    Step.NO_SHOW: no_show_timed_out,
+}

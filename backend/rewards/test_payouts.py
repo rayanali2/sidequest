@@ -8,7 +8,8 @@ from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
 from contacts.models import Contact, Suppression
-from quests import checkin
+from core.errors import InvalidTransition
+from quests import checkin, scout
 from quests.models import Event, Invite, Quest
 from quests.test_helper import QUIET, accept, build_world, pick
 from rewards import payments, payouts
@@ -170,6 +171,51 @@ class TransferTests(PayoutsBase):
         self.assertEqual(self.stripe.made("transfer"), [])
         self.assertEqual(card["claim"]["share"]["label"], "Helper share: $16.00 CAD · simulated")
         self.assertFalse(card["claim"]["can_claim"])
+
+
+@override_settings(**STRIPE)
+class StandInShareWithStripeTests(TestCase):
+    """Only earned shares are charged and sent."""
+
+    def setUp(self) -> None:
+        self.stripe = FakeStripe()
+        self.stripe.install(self)
+        mock.patch("rewards.payouts.send_email").start()
+        self.addCleanup(mock.patch.stopall)
+        build_world(self, stand_in_enabled=True)
+        self.intent_id = self.stripe.held(self.quest)
+
+    def test_a_stand_in_vouch_means_the_requester_is_charged_only_the_helpers_share(self) -> None:
+        result = scout.vouch(
+            self.route, contact_id=self.runbo.pk, new_person=None, text="Runbo fits", actor_kind="STAND_IN"
+        )
+        scout.forward(self.route, channel="COPY", stand_in=True)
+        ready_account(self, self.stripe, contact=self.runbo)
+        ready_account(self, self.stripe, user=self.rythm)
+        complete(self, result["helper_link"].rsplit("/", 1)[-1])
+        intent = self.stripe.intents[self.intent_id]
+        self.assertEqual((intent["status"], intent["amount_received"]), ("succeeded", 1600))
+        captured = Event.objects.get(type="payment_captured")
+        self.assertTrue(captured.summary.startswith("Charged $16.00 CAD of the $20.00 CAD held (Stripe test mode)"))
+        self.assertEqual(captured.data["amount_cents"], 1600)
+        rows = dict(LedgerEntry.objects.filter(quest=self.quest).values_list("recipient_role", "status"))
+        self.assertEqual(rows, {"HELPER": "TRANSFERRED", "SCOUT": "WITHHELD"})
+        self.assertEqual([t["amount"] for t in self.stripe.transfers.values()], [1600])  # nothing sent to the Scout
+        self.client.force_login(self.rayan)
+        payment = self.client.get(f"/api/quests/{self.quest.pk}").json()["payment"]
+        self.assertEqual(payment["message"], "Charged $16.00 CAD.")
+        self.assertIsNone(Quest.objects.get(pk=self.quest.pk).payment_retry_at)
+
+    def test_when_no_share_is_earned_the_hold_is_released_not_charged(self) -> None:
+        token = pick(self, self.runbo)
+        with mock.patch("rewards.ledger._assert_distinct", side_effect=InvalidTransition("No one can be rewarded.")):
+            with self.assertLogs("rewards.ledger", "WARNING"):
+                complete(self, token)
+        self.assertEqual(self.stripe.intents[self.intent_id]["status"], "canceled")
+        self.assertEqual(self.stripe.made("capture"), [])
+        released = Event.objects.get(type="payment_released")
+        self.assertIn("no share was earned. Nothing was charged.", released.summary)
+        self.assertEqual(Quest.objects.get(pk=self.quest.pk).payment_status, "RELEASED")
 
 
 @override_settings(**STRIPE)

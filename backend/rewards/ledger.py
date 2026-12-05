@@ -5,8 +5,10 @@ transaction, keyed `{quest_id}:{role}` so a retry or a concurrent second call ne
 Cancel or expire marks rows VOID; rows are never deleted. `simulated=True` means Stripe test mode at
 most: never real money, never described as held in trust. Free and perk quests get no rows, only an event.
 
-Open decision (flagged, not settled here): when an AI stand-in handled the Scout's or Helper's step,
-the share still goes to that person and the event says a stand-in acted.
+A step an AI stand-in handled earns no share (Jimmy, Dec 5): the reward is for answering, and a stand-in
+answered instead. That row is written as WITHHELD, is never sent, and the Requester isn't charged for it.
+A person who answers after a stand-in (their own vouch, or showing up to check in and confirm) has taken
+the step over and earns the share.
 """
 
 from __future__ import annotations
@@ -65,46 +67,49 @@ def allocate(quest_id) -> list[LedgerEntry]:
                     data={"reward_type": quest.reward_type, "cash": False},
                 )
             return []
-        route = quest.routes.filter(status=Route.Status.ACCEPTED).select_related("scout", "helper_contact").first()
-        if route is None or route.helper_contact is None:
-            raise InvalidTransition("There's no Helper on record for this quest.")
-        _assert_distinct(quest, route)
-        split = split_reward(quest.reward_cents, quest.currency, quest.helper_share_pct)
-        try:
-            check_allocation(quest.reward_cents, [split.helper_cents, split.scout_cents])
-        except SplitError as exc:
-            raise InvalidTransition(str(exc)) from exc
-        common = {"quest": quest, "currency": split.currency, "status": LedgerEntry.Status.ALLOCATED, "simulated": True}
+        route, split, withheld = _plan(quest)
+        owed = {LedgerEntry.Role.HELPER: split.helper_cents, LedgerEntry.Role.SCOUT: split.scout_cents}
+        people = {
+            LedgerEntry.Role.HELPER: route.helper_contact.display_name,
+            LedgerEntry.Role.SCOUT: route.scout.display_name,
+        }
         LedgerEntry.objects.bulk_create(
             [
                 LedgerEntry(
-                    recipient_role=LedgerEntry.Role.HELPER,
-                    recipient_contact=route.helper_contact,
-                    amount_cents=split.helper_cents,
-                    idempotency_key=f"{quest.pk}:HELPER",
-                    **common,
-                ),
-                LedgerEntry(
-                    recipient_role=LedgerEntry.Role.SCOUT,
-                    recipient_user=route.scout,
-                    amount_cents=split.scout_cents,
-                    idempotency_key=f"{quest.pk}:SCOUT",
-                    **common,
-                ),
+                    quest=quest,
+                    currency=split.currency,
+                    simulated=True,
+                    recipient_role=role,
+                    recipient_contact=route.helper_contact if role == LedgerEntry.Role.HELPER else None,
+                    recipient_user=route.scout if role == LedgerEntry.Role.SCOUT else None,
+                    amount_cents=owed[role],
+                    status=LedgerEntry.Status.WITHHELD if role in withheld else LedgerEntry.Status.ALLOCATED,
+                    idempotency_key=f"{quest.pk}:{role}",
+                )
+                for role in (LedgerEntry.Role.HELPER, LedgerEntry.Role.SCOUT)
             ],
             ignore_conflicts=True,  # the unique idempotency_key is the last line of defence
         )
-        helper_name = (route.helper_contact.display_name or "the Helper").split()[0]
-        scout_name = (route.scout.display_name or "the Scout").split()[0]
+
+        def line(role) -> str:
+            return f"{money_text(owed[role], split.currency)} to {(people[role] or 'them').split()[0]}"
+
+        given = [role for role in owed if role not in withheld]
+        summary = (
+            f"Reward split ({rail()}): {', '.join(line(role) for role in given)}." if given else "No reward given."
+        )
+        for role in (role for role in owed if role in withheld):
+            name = (people[role] or "them").split()[0]
+            summary += (
+                f" {name}'s {money_text(owed[role], split.currency)} isn't given or charged: "
+                "an AI stand-in answered for them."
+            )
         record_event(
             quest=quest,
             type=EventType.REWARD_ALLOCATED,
             actor="system",
             actor_kind=Event.ActorKind.SYSTEM,
-            summary=(
-                f"Reward split ({rail()}): {money_text(split.helper_cents, split.currency)} to {helper_name}, "
-                f"{money_text(split.scout_cents, split.currency)} to {scout_name}."
-            ),
+            summary=summary,
             data={
                 "cash": True,
                 "simulated": True,
@@ -112,10 +117,46 @@ def allocate(quest_id) -> list[LedgerEntry]:
                 "total_cents": split.total_cents,
                 "helper_cents": split.helper_cents,
                 "scout_cents": split.scout_cents,
-                "stand_in": route.actor == Route.Actor.STAND_IN,
+                "withheld": sorted(withheld),
+                "charged_cents": sum(owed[role] for role in given),
+                "stand_in": bool(withheld),
             },
         )
         return list(LedgerEntry.objects.filter(quest=quest).order_by("recipient_role"))
+
+
+def _plan(quest: Quest):
+    """Who is owed what on this completed cash quest: (route, split, roles whose share is withheld).
+    Raises InvalidTransition when nothing can be allocated (no Helper on record, self-reward, bad sum)."""
+    route = quest.routes.filter(status=Route.Status.ACCEPTED).select_related("scout", "helper_contact").first()
+    if route is None or route.helper_contact is None:
+        raise InvalidTransition("There's no Helper on record for this quest.")
+    _assert_distinct(quest, route)
+    split = split_reward(quest.reward_cents, quest.currency, quest.helper_share_pct)
+    try:
+        check_allocation(quest.reward_cents, [split.helper_cents, split.scout_cents])
+    except SplitError as exc:
+        raise InvalidTransition(str(exc)) from exc
+    withheld = set()
+    if route.actor == Route.Actor.STAND_IN:  # the vouch was a stand-in's and the Scout never replaced it
+        withheld.add(LedgerEntry.Role.SCOUT)
+    if (route.helper_confirmation or {}).get("by") == Route.Actor.STAND_IN:  # nor did the Helper step in
+        withheld.add(LedgerEntry.Role.HELPER)
+    return route, split, withheld
+
+
+def payable_cents(quest_id) -> int:
+    """What the Requester owes for a completed cash quest: the shares that were earned. 0 when nothing
+    can be allocated, so a hold is released rather than charged for a reward nobody receives."""
+    quest = Quest.objects.select_related("requester").get(pk=quest_id)
+    if quest.status != QS.COMPLETED or quest.reward_type != Quest.RewardType.CASH or not quest.reward_cents:
+        return 0
+    try:
+        _, split, withheld = _plan(quest)
+    except InvalidTransition:
+        return 0
+    owed = {LedgerEntry.Role.HELPER: split.helper_cents, LedgerEntry.Role.SCOUT: split.scout_cents}
+    return sum(cents for role, cents in owed.items() if role not in withheld)
 
 
 def settle(quest_id) -> None:
