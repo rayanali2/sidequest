@@ -41,6 +41,7 @@ export function ScoutLink({ token }: { token: string }) {
   const [note, setNote] = useState("");
   const [link, setLink] = useState("");
   const [copied, setCopied] = useState(false);
+  const [channelUsed, setChannelUsed] = useState("");
 
   useEffect(() => {
     let live = true;
@@ -84,6 +85,7 @@ export function ScoutLink({ token }: { token: string }) {
     if (channel === "SHARE" && link && typeof navigator.share === "function") {
       try { await navigator.share({ url: link }); } catch { /* cancelled */ }
     }
+    setChannelUsed(channel);
     setPhase("forwarded");
   }
 
@@ -155,6 +157,9 @@ export function ScoutLink({ token }: { token: string }) {
           <button className="button" data-accepted="true" type="button" disabled>
             {copied ? "Link copied" : "Sent"}<span aria-hidden="true">✓</span>
           </button>
+        )}
+        {phase === "forwarded" && link && channelUsed !== "SEND_FOR_ME" && (
+          <p className="helper-text">Didn’t copy? <a className="quiet-link" href={new URL(link, "http://x").pathname} target="_blank" rel="noreferrer">Helper link</a></p>
         )}
         {phase === "declined" && <p className="helper-text" role="status">Thanks. We’ll try someone else.</p>}
         {note && <p className="helper-text" role="status">{note}</p>}

@@ -1,6 +1,6 @@
 import { forward, linkToken } from "@/lib/django/links";
 
-/** TODO(backend-gaps #1): Django has no Helper read endpoint yet; expected GET /api/helper/<token>. A 404 shows as "pending" on the page. */
+/** The Helper's card: GET /api/helper/<token> on Django (404 unknown link, 410 expired). */
 export async function GET(request: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   if (!linkToken.test(token)) return new Response(null, { status: 400 });

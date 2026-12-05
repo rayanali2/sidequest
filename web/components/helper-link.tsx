@@ -1,112 +1,245 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-type Invite = {
+type Card = {
+  status: "OPEN" | "ACCEPTED" | "CHECKED_IN" | "COMPLETED" | "FILLED" | "CLOSED" | "CANCELLED" | "EXPIRED";
+  message?: string | null;
   ask?: string;
+  qualifications?: string[];
+  duration_minutes?: number;
+  mode?: "IRL" | "REMOTE";
   location?: string | null;
-  scout?: { display_name?: string };
+  window_start?: string | null;
+  call_link?: string | null;
   requester?: { display_name?: string };
+  scout?: { display_name?: string };
+  referred_by?: string | null;
+  vouch?: string | null;
   reward?: { share_cents?: number; currency?: string };
-  status?: string;
+  brief?: { brief?: string } | null;
+  progress?: { checked_in?: boolean; helper_confirmed?: boolean; requester_confirmed?: boolean };
 };
-type Phase = "loading" | "ready" | "pending" | "accepted" | "closed" | "error";
-type CheckIn = "idle" | "pending" | "wrong" | "done" | "error";
+type Step = "idle" | "pending" | "declined" | "error";
+type PinState = "idle" | "pending" | "wrong" | "locked" | "expired" | "error";
 
 const cad = (cents: number, currency = "CAD") => new Intl.NumberFormat("en-CA", { style: "currency", currency }).format(cents / 100);
+const closedStates = new Set(["FILLED", "CLOSED", "CANCELLED", "EXPIRED"]);
+
+function when(start?: string | null) {
+  const date = start ? new Date(start) : null;
+  if (!date || Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString("en-CA", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+async function post(token: string, action: string, body?: unknown) {
+  const response = await fetch(`/api/helper/${encodeURIComponent(token)}/${action}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body ?? {}),
+  });
+  return response.status;
+}
 
 /**
- * The Helper page on the token link. Django has no Helper endpoints yet (submission/backend-gaps.md
- * item 1), so the page renders what it can and the Accept and PIN calls go to the expected paths:
- *   GET  /api/helper/<token>          the invite (ask, where, share, who vouched)
- *   POST /api/helper/<token>/accept   no body
- *   POST /api/helper/<token>/checkin  {"pin": "123456"}; 401 or 403 is a wrong PIN
- * A 404 or 405 from them means the backend has not shipped them, and the button says so.
+ * The Helper page on the token link, on Django's Helper link API (contract/openapi.yaml, `helper`):
+ *   GET  /api/helper/<token>           the card; its `status` says where the quest is, so a reload resumes
+ *   POST .../accept                    {"qualified": true, "available": true}
+ *   POST .../decline                   and .../opt-out for "don't ask me again"
+ *   POST .../checkin                   {"pin": "123456"}; 403 wrong, 423 locked, 410 expired code
+ *   POST .../confirm                   {"done": true}; the quest completes when the Requester confirms too
+ * The signed token is the credential, so these go through this origin without account headers.
  */
 export function HelperLink({ token }: { token: string }) {
-  const [invite, setInvite] = useState<Invite | null>(null);
-  const [phase, setPhase] = useState<Phase>("loading");
-  const [live, setLive] = useState(true);
-  const [checkIn, setCheckIn] = useState<CheckIn>("idle");
+  const [card, setCard] = useState<Card | null>(null);
+  const [gone, setGone] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [step, setStep] = useState<Step>("idle");
   const [pin, setPin] = useState("");
+  const [pinState, setPinState] = useState<PinState>("idle");
+  const [confirmStep, setConfirmStep] = useState<Step>("idle");
+  const [optedOut, setOptedOut] = useState(false);
 
-  useEffect(() => {
-    let current = true;
-    fetch(`/api/helper/${encodeURIComponent(token)}`, { cache: "no-store" })
-      .then(async (response) => {
-        if (!current) return;
-        if (response.ok) setInvite((await response.json().catch(() => null)) as Invite | null);
-        else if (response.status === 404 || response.status === 405) setLive(false);
-        else if (response.status === 410) return setPhase("closed");
-        setPhase("ready");
-      })
-      .catch(() => current && setPhase("ready"));
-    return () => { current = false; };
+  const load = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const response = await fetch(`/api/helper/${encodeURIComponent(token)}`, { cache: "no-store", signal });
+      if (response.status === 404 || response.status === 410) return setGone(true);
+      if (!response.ok) return setFailed(true);
+      setFailed(false);
+      setCard((await response.json()) as Card);
+    } catch {
+      if (!signal?.aborted) setFailed(true);
+    }
   }, [token]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
+
+  // After a yes, the Requester's side moves the quest on (they confirm, or cancel), so keep the card current.
+  const live = card?.status === "ACCEPTED" || card?.status === "CHECKED_IN";
+  useEffect(() => {
+    if (!live) return;
+    const timer = setInterval(() => void load(), 3000);
+    return () => clearInterval(timer);
+  }, [live, load]);
+
   async function accept() {
-    setPhase("pending");
+    setStep("pending");
     try {
-      const response = await fetch(`/api/helper/${encodeURIComponent(token)}/accept`, { method: "POST" });
-      if (response.ok) return setPhase("accepted");
-      if (response.status === 404 || response.status === 405) { setLive(false); return setPhase("ready"); }
-      setPhase([409, 410].includes(response.status) ? "closed" : "error");
+      const status = await post(token, "accept", { qualified: true, available: true });
+      if (status === 409 || status === 410) { setStep("idle"); return setGone(true); }
+      if (status >= 400) return setStep("error");
+      setStep("idle");
+      await load();
     } catch {
-      setPhase("error");
+      setStep("error");
+    }
+  }
+
+  async function decline() {
+    setStep("pending");
+    try {
+      const status = await post(token, "decline");
+      setStep(status < 400 ? "declined" : "error");
+    } catch {
+      setStep("error");
+    }
+  }
+
+  async function optOut() {
+    try {
+      if ((await post(token, "opt-out")) < 400) setOptedOut(true);
+    } catch {
+      // The button stays; the Helper can tap again.
     }
   }
 
   async function sendPin() {
     if (!/^\d{6}$/.test(pin)) return;
-    setCheckIn("pending");
+    setPinState("pending");
     try {
-      const response = await fetch(`/api/helper/${encodeURIComponent(token)}/checkin`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pin }),
-      });
-      setCheckIn(response.ok ? "done" : response.status === 401 || response.status === 403 ? "wrong" : "error");
+      const status = await post(token, "checkin", { pin });
+      if (status < 400) { setPinState("idle"); return await load(); }
+      setPinState(status === 403 ? "wrong" : status === 423 ? "locked" : status === 410 ? "expired" : "error");
     } catch {
-      setCheckIn("error");
+      setPinState("error");
     }
   }
 
-  if (phase === "loading") return <p className="helper-text" role="status">Opening</p>;
-  if (phase === "closed") return <article className="stub"><h1 className="display stub-title">Already taken or expired.</h1></article>;
+  async function confirm() {
+    setConfirmStep("pending");
+    try {
+      const status = await post(token, "confirm", { done: true });
+      if (status >= 400) return setConfirmStep("error");
+      setConfirmStep("idle");
+      await load();
+    } catch {
+      setConfirmStep("error");
+    }
+  }
 
-  const who = invite?.scout?.display_name;
-  const share = invite?.reward?.share_cents !== undefined ? cad(invite.reward.share_cents, invite.reward.currency) : "";
-  const accepted = phase === "accepted";
+  if (gone) return <article className="stub"><h1 className="display stub-title">Already taken or expired.</h1></article>;
+  if (!card) return <p className="helper-text" role="status">{failed ? "Couldn’t open this link. Reload to try again." : "Opening"}</p>;
+  if (closedStates.has(card.status)) {
+    return (
+      <article className="stub">
+        <h1 className="display stub-title">{card.status === "CANCELLED" ? "This was cancelled." : "Already taken or expired."}</h1>
+        {card.message && <p className="helper-text">{card.message}</p>}
+      </article>
+    );
+  }
+  if (step === "declined") {
+    return (
+      <article className="stub">
+        <h1 className="display stub-title">No problem.</h1>
+        <p className="helper-text">{optedOut ? "We won’t ask again." : `We’ll let ${card.scout?.display_name ?? "them"} know.`}</p>
+        {!optedOut && <button className="quiet-link" type="button" onClick={optOut}>Don’t ask me again</button>}
+      </article>
+    );
+  }
 
-  return (
-    <>
-      <p className="kicker"><span className="signal" aria-hidden="true" /> {who ? `${who} vouched for you` : "Someone vouched for you"}</p>
-      <article className="stub" aria-labelledby="ask-title">
-        <h1 className="display stub-title ask" id="ask-title">{invite?.ask ?? "A favour, one hop away"}</h1>
-        {(invite?.location || share) && (
+  const scout = card.scout?.display_name;
+  const requester = card.requester?.display_name ?? "They";
+  const share = card.reward?.share_cents !== undefined ? cad(card.reward.share_cents, card.reward.currency) : "";
+  const time = when(card.window_start);
+  const remote = card.mode === "REMOTE";
+  const checkedIn = card.status === "CHECKED_IN";
+  const helperDone = Boolean(card.progress?.helper_confirmed);
+
+  if (card.status === "COMPLETED") {
+    return (
+      <>
+        <p className="kicker"><span className="signal" aria-hidden="true" /> Done</p>
+        <article className="stub">
+          <h1 className="display stub-title">Thank you.</h1>
+          <p className="helper-text">{requester} and you both confirmed it.</p>
+          {share && <dl className="stub-detail"><div><dt>Your share</dt><dd className="amount">{share}</dd></div></dl>}
+        </article>
+      </>
+    );
+  }
+
+  if (card.status === "OPEN") {
+    return (
+      <>
+        <p className="kicker"><span className="signal" aria-hidden="true" /> {scout ? `${scout} vouched for you` : "Someone vouched for you"}</p>
+        <article className="stub" aria-labelledby="ask-title">
+          <h1 className="display stub-title ask" id="ask-title">{card.ask ?? "A favour, one hop away"}</h1>
+          {card.vouch && <p className="helper-text">“{card.vouch}”</p>}
           <dl className="stub-detail">
-            {invite?.location && <div><dt>Where</dt><dd>{invite.location}</dd></div>}
+            {requester && <div><dt>From</dt><dd>{requester}</dd></div>}
+            {card.location && <div><dt>Where</dt><dd>{card.location}</dd></div>}
+            {time && <div><dt>When</dt><dd>{time}</dd></div>}
+            {card.duration_minutes ? <div><dt>Time</dt><dd>{card.duration_minutes} min</dd></div> : null}
             {share && <div><dt>Your share</dt><dd className="amount">{share}</dd></div>}
           </dl>
-        )}
-        <button className="button" data-accepted={accepted} data-pending={!live} type="button" onClick={accept} disabled={phase === "pending" || accepted}>
-          {accepted ? "You’re in" : phase === "pending" ? "Saying yes" : "Yes, I’ll help"}
-          <span aria-hidden="true">{accepted ? "✓" : "↗"}</span>
-        </button>
-        {!live && phase === "ready" && <p className="helper-text" role="status">Accepting opens soon.</p>}
-        {phase === "error" && <p className="helper-text" role="status">Didn’t go through. Tap again.</p>}
-        {accepted && (
-          <form className="pin-form" data-checkin={checkIn} onSubmit={(event) => { event.preventDefault(); void sendPin(); }}>
-            <label className="sr-only" htmlFor="pin">PIN from the requester</label>
-            <input id="pin" className="pin-input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="PIN" value={pin} disabled={checkIn === "done" || checkIn === "pending"} onChange={(event) => { setPin(event.target.value.replace(/\D/g, "").slice(0, 6)); if (checkIn === "wrong" || checkIn === "error") setCheckIn("idle"); }} />
-            <button className="button" data-accepted={checkIn === "done"} type="submit" disabled={pin.length !== 6 || checkIn === "pending" || checkIn === "done"}>
-              {checkIn === "done" ? "Checked in" : checkIn === "pending" ? "Checking" : "Check in"}
-              <span aria-hidden="true">{checkIn === "done" ? "✓" : "↗"}</span>
+          {card.qualifications && card.qualifications.length > 0 && (
+            <p className="helper-text">By saying yes you confirm you fit ({card.qualifications.join(", ")}){time ? " and are free then" : ""}.</p>
+          )}
+          <button className="button" type="button" onClick={accept} disabled={step === "pending"}>
+            {step === "pending" ? "Saying yes" : "Yes, I’ll help"}<span aria-hidden="true">↗</span>
+          </button>
+          <button className="quiet-link" type="button" onClick={decline} disabled={step === "pending"}>Not this time</button>
+          {step === "error" && <p className="helper-text" role="status">Didn’t go through. Tap again.</p>}
+        </article>
+      </>
+    );
+  }
+
+  // ACCEPTED or CHECKED_IN
+  return (
+    <>
+      <p className="kicker"><span className="signal" aria-hidden="true" /> {checkedIn ? "Checked in" : "You’re in"}</p>
+      <article className="stub" aria-labelledby="ask-title">
+        <h1 className="display stub-title ask" id="ask-title">{card.ask ?? "A favour, one hop away"}</h1>
+        {card.brief?.brief && !checkedIn && <p className="helper-text">{card.brief.brief}</p>}
+        {remote && card.call_link && <p className="helper-text"><a className="quiet-link" href={card.call_link} target="_blank" rel="noreferrer">Open the call</a></p>}
+        {!remote && !checkedIn && (
+          <form className="pin-form" data-checkin={pinState} onSubmit={(event) => { event.preventDefault(); void sendPin(); }}>
+            <label className="sr-only" htmlFor="pin">PIN from {requester}</label>
+            <input id="pin" className="pin-input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="PIN" value={pin} disabled={pinState === "pending"} onChange={(event) => { setPin(event.target.value.replace(/\D/g, "").slice(0, 6)); if (pinState !== "pending") setPinState("idle"); }} />
+            <button className="button" type="submit" disabled={pin.length !== 6 || pinState === "pending"}>
+              {pinState === "pending" ? "Checking" : "Check in"}<span aria-hidden="true">↗</span>
             </button>
-            {checkIn === "wrong" && <p className="helper-text" role="alert">That PIN is wrong.</p>}
-            {checkIn === "error" && <p className="helper-text" role="alert">Didn’t go through. Try again.</p>}
+            {pinState === "wrong" && <p className="helper-text" role="alert">That PIN is wrong.</p>}
+            {pinState === "locked" && <p className="helper-text" role="alert">Too many tries. Ask {requester} for a new code.</p>}
+            {pinState === "expired" && <p className="helper-text" role="alert">That code expired. Ask {requester} for a new one.</p>}
+            {pinState === "error" && <p className="helper-text" role="alert">Didn’t go through. Try again.</p>}
           </form>
         )}
+        {(checkedIn || remote) && (helperDone ? (
+          <p className="helper-text" role="status">Waiting for {requester} to confirm.</p>
+        ) : (
+          <>
+            <button className="button" type="button" onClick={confirm} disabled={confirmStep === "pending"}>
+              {confirmStep === "pending" ? "Confirming" : "It happened"}<span aria-hidden="true">✓</span>
+            </button>
+            {confirmStep === "error" && <p className="helper-text" role="alert">Didn’t go through. Tap again.</p>}
+          </>
+        ))}
       </article>
     </>
   );
