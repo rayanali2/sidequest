@@ -101,6 +101,18 @@ class ScoredContact:
     evidence: list[dict] = field(default_factory=list)
 
 
+def _profile_quote(profile: dict, hits: set[str]) -> str:
+    """A verbatim piece of the cached profile that matched (a summary sentence, else a topic), so the
+    evidence can be checked against the field like any other."""
+    for sentence in re.split(r"(?<=[.!?])\s+", profile.get("summary") or ""):
+        if hits & set(_WORD.findall(sentence.lower())):
+            return sentence
+    for topic in profile.get("topics") or []:
+        if hits & set(_WORD.findall(topic.lower())):
+            return topic
+    return ""
+
+
 def score_contact(contact: Contact, terms: set[str]) -> ScoredContact:
     """Keyword score with the matching fields cited as evidence (title 3, tags 2, company 1, profile 1)."""
     profile = contact.public_profile or {}
@@ -115,7 +127,7 @@ def score_contact(contact: Contact, terms: set[str]) -> ScoredContact:
         hits = terms & set(_WORD.findall((value or "").lower()))
         if hits:
             score += weight * len(hits)
-            cited = value if name != "public_profile" else ", ".join(sorted(hits))
+            cited = value if name != "public_profile" else _profile_quote(profile, hits)
             evidence.append({"type": "field", "field": name, "value": cited[:200]})
     return ScoredContact(contact, score, evidence)
 

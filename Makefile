@@ -1,6 +1,6 @@
 # Same commands for everyone. Run `make help` for the list.
 .DEFAULT_GOAL := help
-.PHONY: help install backend timeouts enrich web migrate test ios contract up down reset logs check-secrets lint fmt seed reseed smoke
+.PHONY: help install backend timeouts enrich eval web migrate test ios contract up down reset logs check-secrets lint fmt seed reseed smoke
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -35,6 +35,9 @@ web: ## Run the Next.js dev server on :3000
 
 timeouts: ## Fire Scout/Helper/check-in timeouts every second (run next to `make backend`)
 	cd backend && uv run python manage.py run_timeouts
+
+eval: ## Score ranking on the labeled eval set (MODE=fallback|scripted|live; live needs OPENROUTER_API_KEY)
+	cd backend && uv run python manage.py eval_ranking --mode $(or $(MODE),fallback)
 
 enrich: ## Look up public work info for consenting Scouts' contacts now (needs EXA/BRAVE + OpenRouter keys)
 	cd backend && uv run python manage.py enrich_contacts --limit 300
