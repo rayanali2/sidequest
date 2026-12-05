@@ -75,7 +75,7 @@
   z-index: 4;
   left: 0;
   right: 0;
-  bottom: clamp(5.5rem, 14vh, 8rem);
+  bottom: clamp(4.25rem, 11vh, 7rem);
   margin-inline: auto;
   width: min(38rem, calc(100% - 2 * var(--space-page)));
   display: grid;
