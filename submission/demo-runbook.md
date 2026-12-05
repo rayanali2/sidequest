@@ -1,25 +1,28 @@
 # OneAway — stage demo runbook
 
-Goal: prove the full trusted two-hop loop live inside the pitch's 105-second demo window (0:50–2:35). Never present a recorded, static, or simulated run as live. Preset contacts may prepare the scenario, but dispatch, vouch, acceptance, check-in, and confirmation must happen live.
+Goal: prove the trusted two-hop loop inside the pitch's 105-second demo window (0:50–2:35). Never present a recorded, static, or test run as live. Preset contacts may prepare the scenario, and pre-arranged participants may be used, but every AI-answered Scout vouch or Helper acceptance must be called an **AI stand-in**.
+
+Use the v5 quest-state names in stage narration: **created, scouting, vouched, accepted, checked in, completed**.
 
 ## Current implementation references
 
-- `agent/README.md` and `agent/DEMO.md`: the agent service and the preset cast (Rayan → Rythm Panchal → Runbo Li, CEO of Magic Hour; edit `agent/demo/scenario.json`).
-- `web/README.md`: the requester UI, Helper accept page, and receipt.
+- `agent/README.md` and `agent/DEMO.md`: the verified stage service and its preset cast (Rayan → Rythm Panchal → Runbo Li, CEO of Magic Hour; edit `agent/demo/scenario.json`).
+- `web/README.md`: the requester UI, Helper accept page, receipt, and stage view.
 - Both run on Node 22.13 or newer. Neither needs a database server; the agent uses a SQLite file.
+- The `agent/` prototype still has legacy internal names in places. Do not use those names in narration; use the v5 state names above.
 
 ## Hardware checklist
 
 - [ ] Presenter laptop, charged, with power adapter.
 - [ ] Requester device: laptop or phone signed in and ready.
-- [ ] Scout phone: real consenting participant, charged, notifications controlled.
-- [ ] Helper phone: real consenting participant, charged, notifications controlled.
+- [ ] Scout phone: available when Rythm Panchal will vouch live; otherwise the vouch will be an AI stand-in and must be labeled that way.
+- [ ] Helper phone: available when Runbo Li will accept live; strongly prefer a real phone accept when possible.
 - [ ] Backup phone or laptop already signed in.
 - [ ] Battery pack + cables.
 - [ ] HDMI/USB-C adapter or whatever the room uses.
 - [ ] Hotspot-capable phone with enough data.
 - [ ] Offline/prerecorded honest backup video stored locally, not only in cloud storage.
-- [ ] Printed or local note with emergency URLs, demo PIN procedure, and reset steps. Redact secrets.
+- [ ] Printed or local note with emergency URLs, demo PIN procedure, stand-in disclosure lines, and reset steps. Redact secrets.
 
 ## Software/service start
 
@@ -41,7 +44,7 @@ export OPENROUTER_API_KEY=...   # from your password manager, not from git
 PUBLIC_BASE_URL=http://LAN_IP:8787 SIM_DELAY_MS=30000 npm run demo
 ```
 
-`SIM_DELAY_MS=30000` is the window a real phone has to scan the QR and tap yes before the model answers for the Helper. The window opens when the invite appears and closes the moment anyone accepts; a phone accept is followed by the simulated PIN check-in about 2.5 seconds later, a model accept by one after 4 seconds. A full run is about 45–50 seconds with the 30 second window, about 30 seconds with `SIM_DELAY_MS=15000`. `npm run demo` also plays one warm-up run at boot (its terminal QR is for that run, not the one you press); clear it with `npm run demo:reset`.
+`SIM_DELAY_MS=30000` is the window a real phone has to scan the QR and tap yes before the AI stand-in answers for the Helper. The window opens when the invite appears and closes the moment anyone accepts; a phone accept is followed by the automated PIN check-in about 2.5 seconds later, a stand-in accept by one after 4 seconds. A full run is about 45–50 seconds with the 30 second window, about 30 seconds with `SIM_DELAY_MS=15000`. `npm run demo` also plays one warm-up run at boot (its terminal QR is for that run, not the one you press); clear it with `npm run demo:reset`.
 
 Terminal 2, web UI (production build, reachable from phones):
 
@@ -63,9 +66,17 @@ Rehearsal-only checks:
 (cd agent && npm run dry-run)     # replay of the recorded fixture, every event marked replay
 ```
 
-What falls back, and what the UI shows: if the agent is stopped or does not open the event stream within 3 seconds, the web UI plays its bundled run (same cast, paced like a live run, about 40 seconds). If the agent dies halfway, the screen carries on from the same step instead of restarting. The agent probes OpenRouter once (1.5 seconds) before each run; if it is unreachable, every model stage uses `agent/fixtures/discovery.json` or the scenario script at once. A model or Grok stage that is reachable but slow gives up after 6 seconds. None of this is flagged on screen; say so honestly if asked. `GET /quests/:id` and `data/demo.log` show every fallback. Lines an AI wrote (Rythm's vouch, Runbo's accept when no phone answers) carry the small **AI** mark; a real phone accept does not.
+### When the Django backend is wired
 
-The browser only receives names, titles, reasons, the invite link, the contact channel, the vouch line and the split. Emails, phone numbers and PINs stay on the agent.
+```sh
+docker compose up --build
+```
+
+Use the compose stack only after the Django backend is wired into this stage flow. Until then, keep the verified `agent/` and `web/` commands above as the demo path.
+
+What falls back, and what the UI shows: if the agent is stopped or does not open the event stream within 3 seconds, the web UI plays its bundled run (same cast, paced like a live run, about 40 seconds). If the agent dies halfway, the screen carries on from the same step instead of restarting. The agent probes OpenRouter once (1.5 seconds) before each run; if it is unreachable, every model stage uses `agent/fixtures/discovery.json` or the scenario script at once. A model or Grok stage that is reachable but slow gives up after 6 seconds. None of this is flagged on screen; say so honestly if asked. `GET /quests/:id` and `data/demo.log` show every fallback. Lines an AI stand-in played — Rythm Panchal's vouch and Runbo Li's accept when no phone answers — carry the **AI stand-in** badge; a real phone accept does not. In the current verified prototype the Scout vouch is model-drafted unless a wired v5 backend records a human Scout action, so never present that line as human unless the human really supplied it.
+
+The browser only receives names, titles, reasons, the invite link, the contact channel, the vouch line and the split. Emails, phone numbers and PINs stay on the agent. In the v5 product story, the Scout's contacts stay private to the Scout and are never shown to the requester.
 
 Static visual fallback:
 
@@ -81,53 +92,64 @@ Only if `design/` exists locally. Do not use it as the primary live proof; it ha
 - [ ] Join presenter laptop, requester device, Scout phone, and Helper phone to the same correct network **or** confirm the production service is reachable from each device's own network.
 - [ ] Disable VPNs/proxies that block local or hosted service traffic.
 - [ ] Open the health-check URL on every device.
-- [ ] Send one test Scout link and one test Helper link through the actual share channel.
+- [ ] Send one test Helper link through the actual share channel; if a human Scout vouch is wired, send one test Scout link too.
 - [ ] Confirm links open in mobile Safari/Chrome without install or unexpected login.
 - [ ] Prepare hotspot as backup: `[[FILL: hotspot name]]` / password stored privately.
 - [ ] If using SMS/provider messaging, confirm trial-recipient restrictions before relying on it.
 
 ## Preset live scenario
 
-The scenario file is `agent/demo/scenario.json`. Its names are examples. Before judging, set them to the real, consenting people on stage and re-run `npm run record-demo` if you want the fallback fixture to match. Do not use fictional sample contacts in the judged run.
+The scenario file is `agent/demo/scenario.json`. Before judging, confirm it matches the consenting people below and re-run `npm run record-demo` if you want the fallback fixture to match. Do not use fictional sample contacts in the judged run.
+
+Document cast key: `[SCOUT]` = Rythm Panchal; `[HELPER]` = Runbo Li. Use the names from this line when reading bracketed stage directions aloud.
 
 - Requester: Rayan
 - Demo operator/backup narrator: Jimmy
-- Scout (first degree): Rythm Panchal (Rayan knows them; works at Magic Hour; role left editable in `scenario.json`)
-- Helper (second degree, from Rythm's own contacts): Runbo Li, CEO of Magic Hour (placeholder email on file; set a real one before sending a real invite)
+- Scout (first degree): Rythm Panchal, Magic Hour; Rayan knows them personally; role left editable in `scenario.json`
+- Helper (second degree, from Rythm's own contacts): Runbo Li, CEO of Magic Hour; Rayan knows them personally; placeholder email on file, so set a real one before sending a real invite
 - Quest ask: `I want an intro to a CEO` (Toronto, this week)
-- Reward: `$20 CAD` test reward. Every ledger row is marked simulated, and no card is charged.
+- Reward: `$20 CAD` in Stripe test mode with a Stripe test card. No real money moves.
 - Split: `$16 Helper / $4 Scout` (80/20)
-- Success criterion: the receipt shows the Rayan → Rythm Panchal → Runbo Li path and the split.
+- Success criterion: the receipt shows the Rayan → Rythm Panchal → Runbo Li path, the outcome, and the split.
 
-Tell judges when a participant is pre-arranged: “We pre-arranged willing participants for a live room demo, but the routing, link acceptance, check-in, and receipt are happening live.”
+Scout onboarding and privacy for the v5 story: a Scout onboards once and connects contacts with consent. Those contacts stay private to the Scout and are never shown to the requester. OpenRouter ranks Helper candidates from the Scout's own contacts; in this scenario Runbo Li is ranked from Rythm Panchal's contacts. Grok may add public context, but it is not the source of the private contact graph.
+
+Stand-in labeling for this scenario: if Rythm Panchal does not supply the vouch before the demo window closes, the vouch is an AI stand-in. If Runbo Li does not accept on a phone before the demo window closes, the acceptance is an AI stand-in. If both time out, name both in one sentence: “Both Rythm Panchal's vouch and Runbo Li's acceptance were AI stand-ins.”
+
+Money language for this scenario: say “Stripe in test mode — test card, no real money” whenever the reward appears. Even when a rehearsal build records the split in a local test ledger, do not present it as a real payout.
+
+Tell judges when a participant is pre-arranged: “We pre-arranged willing participants for a live room demo, but the routing, link acceptance, check-in, and receipt are happening live. If either person does not answer in the demo window, the answer is labeled AI stand-in.”
 
 ## Stage setup — 30 minutes before judging
 
-- [ ] Start both services as above, then `cd agent && npm run demo:reset` for a clean state.
-- [ ] Start the agent and web UI with the commands above.
+- [ ] Start the agent and web UI with the commands above, then `cd agent && npm run demo:reset` for a clean state.
 - [ ] Open requester home in the primary browser window; zoom so text is readable from 2 meters.
 - [ ] Open health-check or hidden evidence view on Jimmy's device.
-- [ ] Scout phone on home screen with messages/share channel ready.
+- [ ] Scout phone on home screen with messages/share channel ready if a human vouch is expected.
 - [ ] Helper phone on home screen, not already on the accept page.
 - [ ] Turn on Do Not Disturb without blocking the demo share channel.
 - [ ] Confirm system clock and expiry window are correct.
 - [ ] Clear old quests/receipts that could confuse the demo.
-- [ ] Confirm no real money is enabled unless explicitly intended and tested.
+- [ ] Confirm only Stripe test-mode keys and test-card language are present; no live payment path is enabled.
+- [ ] Rehearse the human/AI stand-in disclosure lines for all four combinations: both human, Scout stand-in only, Helper stand-in only, both stand-ins.
 
 ## Live run click path
 
 1. Show requester home/create screen.
 2. Enter or reveal the preset ask, location, duration, and reward.
 3. Press the one primary action.
-4. Show structured quest and Scout shortlist.
-5. Select/confirm `[SCOUT]`; dispatch link.
-6. Scout opens link, adds one sentence vouch, forwards to `[HELPER]`.
-7. Helper opens zero-install link, reads referral/terms, accepts.
-8. Helper performs the small favor live or completes the compressed on-stage version.
-9. Requester opens QR/PIN check-in; Helper scans or enters PIN.
-10. Requester and Helper both confirm completion.
-11. Show route timeline, concrete outcome, and reward split.
-12. Say exactly what is live vs simulated.
+4. Narrate the state as created, then scouting.
+5. Show the structured quest and Scout shortlist.
+6. Select/confirm Rythm Panchal as Scout; dispatch the route.
+7. Show the vouch step. Say “AI stand-in” if the vouch was not supplied by Rythm Panchal.
+8. Show Helper candidates ranked from Rythm Panchal's own contacts via OpenRouter; Runbo Li is the selected Helper.
+9. Helper opens the zero-install link, reads referral/terms, and accepts, or the window expires and the acceptance is an AI stand-in. Say which one happened.
+10. Complete the compressed CEO-introduction favor: one concrete reply, piece of advice, or next step Rayan can act on.
+11. Requester opens QR/PIN check-in; Helper scans or enters PIN.
+12. Requester and Helper both confirm completion.
+13. Narrate vouched, accepted, checked in, completed.
+14. Show route timeline, concrete outcome, and reward split.
+15. Say exactly which steps were human, which were AI stand-ins, and that the reward was Stripe test mode with a test card and no real money.
 
 ## Fallbacks
 
@@ -140,15 +162,27 @@ Tell judges when a participant is pre-arranged: “We pre-arranged willing parti
 
 ### Wi-Fi drops mid-run
 
-- If Scout/Helper link is already open, continue on-device if the page is loaded.
+- If the Helper link is already open, continue on-device if the page is loaded.
 - If server calls fail, switch devices to hotspot and retry once.
 - If the state cannot recover, show the actual pending state and use the backup line from `pitch.md`; do not mark completion manually unless the product has an intended manual recovery path.
 
+### Scout vouch does not arrive
+
+- Treat this as an expected demo branch when stand-in mode is enabled, not as a failure.
+- When the AI stand-in vouch appears, say: “That vouch is an AI stand-in for Rythm Panchal; the signed route and later confirmations are still real product state.”
+- Never describe a model-written vouch as Rythm Panchal's own words.
+
 ### Helper does not respond
 
-- Wait no more than 15 seconds on stage.
-- Use the backup line, then either trigger the pre-arranged alternate Helper or show the bounded reroute/expiry state.
+- Let the configured `SIM_DELAY_MS` window expire; a non-instant human answer is normal.
+- When the AI stand-in acceptance appears, say: “That acceptance is an AI stand-in for Runbo Li.”
+- If no acceptance appears within 5 seconds after the window, show the pending state and use the backup line from `pitch.md`.
 - Never fabricate an acceptance.
+
+### Both participant steps time out
+
+- Use the exact disclosure: “Both Rythm Panchal's vouch and Runbo Li's acceptance were AI stand-ins. The product labels AI stand-ins instead of hiding them; the routing, signed links, state transitions, and receipt are real.”
+- Do not improvise wording that makes either line sound human-written.
 
 ### QR scanner or camera fails
 
@@ -159,6 +193,7 @@ Tell judges when a participant is pre-arranged: “We pre-arranged willing parti
 
 - If the product supports manual Scout selection, say so and use it.
 - Show that deterministic routing/check-in still works.
+- If the AI stand-in lines are unavailable, say that the participant step did not complete rather than reading a canned line as if it arrived live.
 - Do not hide the failure; judges reward a running product and honesty.
 
 ### Total service failure
@@ -177,20 +212,22 @@ Target: one person can reset in under a minute.
 4. Hard-refresh requester UI; close extra tabs.
 5. Clear Scout and Helper browsers/messages back to their home screens.
 6. Confirm new signed links/tokens are generated, not reused expired ones.
-7. Confirm sandbox reward ledger is empty or reset for the new quest.
+7. Confirm the test-mode reward ledger is empty or reset for the new quest.
 8. Confirm the preset ask and participants are correct.
-9. Run health-check: `curl http://LAN_IP:8787/health`.
-10. Start the next rehearsal from the requester home screen.
+9. Confirm the stand-in disclosure lines match the cast.
+10. Run health-check: `curl http://LAN_IP:8787/health`.
+11. Start the next rehearsal from the requester home screen.
 
 ## Rehearsal pass/fail gate
 
 A rehearsal is green only when all are true:
 
 - [ ] One-button dispatch worked without operator touching hidden admin state.
-- [ ] Scout and Helper used their own phones.
-- [ ] Helper accepted without install.
-- [ ] PIN/QR check-in and both confirmations completed.
-- [ ] Receipt showed the correct path and split.
-- [ ] Live vs simulated status was obvious.
+- [ ] The Scout vouch was either human or explicitly labeled AI stand-in.
+- [ ] The Helper acceptance was either a real zero-install phone accept or explicitly labeled AI stand-in.
+- [ ] PIN/QR check-in and both confirmations completed, or any rehearsal-only automation was disclosed honestly.
+- [ ] Receipt showed the correct Rayan → Rythm Panchal → Runbo Li path and split.
+- [ ] Stripe test mode, test card, and no real money were obvious.
+- [ ] Pre-arranged participant disclosure was given.
 - [ ] Reset completed in 60 seconds or less.
 - [ ] Backup video/static fallback was present locally.
