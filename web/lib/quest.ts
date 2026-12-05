@@ -102,7 +102,7 @@ export type DemoMode = "simulated" | "human";
 export type QuestEvent =
   | { kind: "scouts_ranked"; candidates: Candidate[]; acts?: Act[] }
   | { kind: "helpers_ranked"; candidates: Candidate[]; via: string; acts?: Act[] }
-  | { kind: "ask_sent"; scout: string; helper: string; via: Via; invite?: string; requester?: string; vouch?: string; message?: string; acts?: Act[]; mode?: DemoMode; pin?: string; share?: number; place?: string; time?: string }
+  | { kind: "ask_sent"; scout: string; helper: string; via: Via; invite?: string; requester?: string; vouch?: string; vouchBy?: "scout"; message?: string; acts?: Act[]; mode?: DemoMode; pin?: string; share?: number; place?: string; time?: string }
   | { kind: "helper_accepted"; helper: string; by: "phone" | "demo"; line?: string; /** A phone said yes in a simulated run and checks in itself; the requester reads this PIN out. */ pin?: string }
   | { kind: "check_in_confirmed"; method: "PIN" | "QR" }
   | {

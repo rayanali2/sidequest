@@ -27,6 +27,18 @@ interface ContactRow {
   profile_url: string;
   x_handle: string;
   linked_user_id: string;
+  vouch: string;
+}
+
+/** The tag on a person who is standing in the room: nobody answers for them, and the Scout's own line is the vouch. */
+export const IN_ROOM_TAG = "in-room";
+export const MAX_VOUCH = 280;
+
+/** One line, at most MAX_VOUCH characters. Throws when it is longer, so a typed line is never cut short behind the typist's back. */
+export function cleanVouch(value: string | undefined): string {
+  const line = (value ?? "").replace(/\s+/g, " ").trim();
+  if (line.length > MAX_VOUCH) throw new Error(`vouch is at most ${MAX_VOUCH} characters`);
+  return line;
 }
 
 function tagsOf(value: string): string[] {
@@ -48,7 +60,7 @@ export function rowToPerson(row: ContactRow): Person {
     name: row.name,
     role: row.role,
     company: row.company,
-    notes: [row.notes, tags.length > 0 ? `tags: ${tags.join(" ")}` : ""].filter((part) => part.length > 0).join(" "),
+    notes: [row.notes, tags.filter((tag) => tag !== IN_ROOM_TAG).length > 0 ? `tags: ${tags.filter((tag) => tag !== IN_ROOM_TAG).join(" ")}` : ""].filter((part) => part.length > 0).join(" "),
     profile_url: row.profile_url,
     channel: row.email ? "email" : row.phone ? "sms" : row.linkedin_url ? "linkedin" : "",
     source: "contacts",
@@ -60,6 +72,8 @@ export function rowToPerson(row: ContactRow): Person {
     linkedin_url: row.linkedin_url,
     tags,
     user_id: row.linked_user_id,
+    contact_id: row.id,
+    ...(row.vouch ? { vouch: row.vouch } : {}),
   };
 }
 
@@ -134,6 +148,7 @@ export interface ContactInput {
   profile_url?: string;
   x_handle?: string;
   linked_user_id?: string;
+  vouch?: string;
 }
 
 function asTags(value: string[] | string | undefined): string {
@@ -147,11 +162,14 @@ export function importContacts(db: DatabaseSync, ownerId: string, rows: ContactI
   if (!owner) throw new Error("user not found");
   const insert = db.prepare(
     `INSERT INTO contacts (
-      id, owner_id, name, role, company, notes, email, phone, linkedin_url, tags, profile_url, x_handle, linked_user_id, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id, owner_id, name, role, company, notes, email, phone, linkedin_url, tags, profile_url, x_handle, linked_user_id, created_at, vouch
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
+  const vouches = rows.map((row) => cleanVouch(row.vouch));
   let added = 0;
+  let index = -1;
   for (const row of rows) {
+    index += 1;
     const name = row.name.trim();
     if (!name) continue;
     const email = row.email?.trim() ?? "";
@@ -174,6 +192,7 @@ export function importContacts(db: DatabaseSync, ownerId: string, rows: ContactI
       row.x_handle?.trim().replace(/^@/, "") ?? "",
       row.linked_user_id?.trim() ?? "",
       now,
+      vouches[index],
     );
     added += 1;
   }
@@ -197,6 +216,7 @@ export function contactsFromCsv(text: string): ContactInput[] {
         profile_url: row.profile_url,
         x_handle: row.x_handle || row.handle,
         linked_user_id: row.linked_user_id || row.user_id,
+        vouch: row.vouch,
       },
     ];
   });
@@ -222,7 +242,63 @@ export function contactsFromJson(value: unknown): ContactInput[] {
         profile_url: typeof item.profile_url === "string" ? item.profile_url : "",
         x_handle: typeof item.x_handle === "string" ? item.x_handle : "",
         linked_user_id: typeof item.linked_user_id === "string" ? item.linked_user_id : "",
+        vouch: typeof item.vouch === "string" ? item.vouch : "",
       },
     ];
   });
+}
+
+/** A person added by hand while standing in the room, with the Scout whose contacts they joined. */
+export interface InRoomPerson {
+  id: string;
+  name: string;
+  role: string;
+  vouch: string;
+  scout_id: string;
+  scout_name: string;
+}
+
+export function listInRoom(db: DatabaseSync): InRoomPerson[] {
+  const rows = db
+    .prepare(
+      `SELECT c.id AS id, c.name AS name, c.role AS role, c.vouch AS vouch, c.owner_id AS scout_id, COALESCE(u.name, '') AS scout_name
+       FROM contacts c LEFT JOIN users u ON u.id = c.owner_id
+       WHERE c.tags LIKE ?
+       ORDER BY c.created_at DESC, c.name ASC`,
+    )
+    .all(`%"${IN_ROOM_TAG}"%`) as Record<string, unknown>[];
+  return rows.map((row) => ({
+    id: String(row.id),
+    name: String(row.name),
+    role: String(row.role),
+    vouch: String(row.vouch),
+    scout_id: String(row.scout_id),
+    scout_name: String(row.scout_name),
+  }));
+}
+
+/** Everyone who is somebody's onboarded Scout: the people a person in the room can be added to. */
+export function listScouts(db: DatabaseSync): AppUser[] {
+  const rows = db
+    .prepare(
+      `SELECT DISTINCT u.* FROM users u
+       JOIN contacts c ON c.linked_user_id = u.id
+       WHERE u.onboarded = 1
+       ORDER BY u.name ASC`,
+    )
+    .all() as Record<string, unknown>[];
+  return rows.map((row) => ({
+    id: String(row.id),
+    name: String(row.name),
+    email: String(row.email),
+    phone: String(row.phone),
+    linkedin_url: String(row.linkedin_url),
+    x_handle: String(row.x_handle),
+    onboarded: true,
+  }));
+}
+
+/** Takes one contact out of one person's address book. False when there was no such contact. */
+export function deleteContact(db: DatabaseSync, ownerId: string, contactId: string): boolean {
+  return db.prepare("DELETE FROM contacts WHERE owner_id = ? AND id = ?").run(ownerId, contactId).changes > 0;
 }

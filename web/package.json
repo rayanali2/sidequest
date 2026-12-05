@@ -11,6 +11,7 @@
     "smoke": "node scripts/smoke-human.mjs",
     "e2e:sound": "node --experimental-strip-types scripts/e2e-sound.mjs",
     "smoke:takeover": "node scripts/smoke-takeover.mjs",
+    "smoke:meet": "node scripts/smoke-meet.mjs",
     "e2e:django": "node scripts/e2e-django.mjs",
     "e2e:mobile": "node scripts/e2e-mobile.mjs",
     "e2e:django-mobile": "node scripts/e2e-django-mobile.mjs",

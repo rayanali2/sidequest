@@ -35,6 +35,7 @@ import {
   streamDemo,
 } from "@/lib/quest";
 import { holdMs, isPhoneYes, prefetch, yesGrace } from "@/lib/pacing";
+import { useReach } from "@/lib/reach";
 
 type RunStatus = "ready" | "running" | "complete" | "error";
 
@@ -66,7 +67,8 @@ export function QuestRun() {
   const [landed, setLanded] = useState(false);
   const [settled, setSettled] = useState(false);
   const [seconds, setSeconds] = useState(0);
-  const [reachable, setReachable] = useState(false);
+  // A phone can open a link to this page only on a LAN or hosted address, or when the server names a public one.
+  const { reachable } = useReach();
   const [questId, setQuestId] = useState("");
   const [agentMode, setAgentMode] = useState<DemoMode>("simulated");
   // Django runs read their receipt from the backend's own record; agent runs carry it in the link.
@@ -101,8 +103,6 @@ export function QuestRun() {
   const [travelling, setTravelling] = useState(false);
 
   useEffect(() => {
-    // A phone cannot open a loopback address, so only offer the code on a LAN or hosted origin.
-    setReachable(!["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname));
     fetch("/api/mode", { cache: "no-store" })
       .then((response) => response.json())
       .then((body: { mode?: unknown; backend?: unknown }) => {
@@ -542,7 +542,7 @@ export function QuestRun() {
         </section>
 
         {finale && sent && !accepted && status === "running" && (sent.message || sent.vouch) && (
-          <DraftCard key={sent.invite ?? "draft"} message={sent.message ?? ""} vouch={sent.vouch ?? ""} scout={sent.scout} />
+          <DraftCard key={sent.invite ?? "draft"} message={sent.message ?? ""} vouch={sent.vouch ?? ""} scout={sent.scout} typed={sent.vouchBy === "scout"} />
         )}
 
         {running && <AgentTrace acts={acts} />}
