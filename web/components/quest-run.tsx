@@ -2,21 +2,29 @@
 
 import Link from "next/link";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { InviteQr } from "@/components/invite-qr";
 import { Masthead } from "@/components/masthead";
+import { Reveal } from "@/components/reveal";
+import { Route } from "@/components/route";
 import Endless from "@/components/ui/endless";
 import TeamShowcase from "@/components/ui/team-showcase";
 import { streamAgent } from "@/lib/agent-stream";
 import { candidateArt } from "@/lib/candidate-art";
 import {
+  type Candidate,
   cleanAsk,
   demoCandidates,
+  demoHelpers,
   demoLink,
   demoReward,
+  demoScouts,
   eventDetail,
   maxAskLength,
   money,
   type QuestEvent,
   type QuestEventSource,
+  type Resume,
+  revealDwell,
   sampleAsk,
   steps,
   streamDemo,
@@ -30,45 +38,80 @@ const statusLabel: Record<RunStatus, string> = {
   error: "Interrupted",
 };
 
+// Never let two screen changes land closer together than this, even when the agent batches events.
+const minGap = 500;
+
+function sleep(ms: number, signal: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    if (signal.aborted) return resolve();
+    const timer = setTimeout(done, ms);
+    function done() {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", done);
+      resolve();
+    }
+    signal.addEventListener("abort", done);
+  });
+}
+
+function repeated(images: string[]) {
+  return [...images, ...images, ...images];
+}
+
 export function QuestRun() {
   const [ask, setAsk] = useState(sampleAsk);
   const [submittedAsk, setSubmittedAsk] = useState("");
   const [status, setStatus] = useState<RunStatus>("ready");
   const [events, setEvents] = useState<QuestEvent[]>([]);
+  const [revealed, setRevealed] = useState<Candidate | null>(null);
   const [artwork, setArtwork] = useState<Record<string, string>>({});
+  const [corridor, setCorridor] = useState<{ Scout: string[]; Helper: string[] }>({ Scout: [], Helper: [] });
+  const [seconds, setSeconds] = useState(0);
+  const [reachable, setReachable] = useState(false);
   const controller = useRef<AbortController | null>(null);
   const relay = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    setArtwork(Object.fromEntries(demoCandidates.map((person) => [person.id, candidateArt(person)])));
+    const art = Object.fromEntries(demoCandidates.map((person) => [person.id, candidateArt(person)]));
+    setArtwork(art);
+    setCorridor({
+      Scout: repeated(demoScouts.map((person) => art[person.id]).filter(Boolean)),
+      Helper: repeated(demoHelpers.map((person) => art[person.id]).filter(Boolean)),
+    });
+    // A phone cannot open a loopback address, so only offer the code on a LAN or hosted origin.
+    setReachable(!["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname));
     return () => controller.current?.abort();
   }, []);
 
   const scoutEvent = events.find((event) => event.kind === "scouts_ranked");
   const helperEvent = events.find((event) => event.kind === "helpers_ranked");
-  const invite = events.find((event) => event.kind === "ask_sent")?.invite;
+  const sent = events.find((event) => event.kind === "ask_sent");
+  const accepted = events.find((event) => event.kind === "helper_accepted");
   const reward = events.find((event) => event.kind === "reward_split");
+  const invite = sent?.invite;
   const scout = scoutEvent?.candidates[0]?.name;
   const helper = helperEvent?.candidates[0]?.name;
+  const requester = sent?.requester || "Rayan";
   const foundCandidates = [...(scoutEvent?.candidates ?? []), ...(helperEvent?.candidates ?? [])]
     .sort((first, second) => first.rank - second.rank);
 
   const active = status === "running" ? steps.find((step) => !events.some((event) => event.kind === step.kind)) : undefined;
-  const searching = active?.kind === "scouts_ranked" || active?.kind === "helpers_ranked";
-  const caption = active?.kind === "scouts_ranked" ? "Looking in your network" : `Looking through ${scout ?? "the Scout"}’s network`;
-  const corridor = useMemo(() => {
-    const previews = demoCandidates.map((person) => artwork[person.id]).filter(Boolean);
-    return [...previews, ...previews, ...previews];
-  }, [artwork]);
-  const message = status === "running" ? active?.running ?? "Finishing the quest"
-    : status === "complete" ? "Sample quest complete. Receipt available."
+  const hunting = active?.kind === "scouts_ranked" || active?.kind === "helpers_ranked";
+  const scene = revealed ? "reveal" : hunting ? "search" : "relay";
+  const huntRole = active?.kind === "helpers_ranked" ? "Helper" : "Scout";
+  const caption = huntRole === "Scout" ? "Looking in your network" : `Looking through ${scout ?? "the Scout"}’s network`;
+  const huntTitle = huntRole === "Scout" ? "Finding a Scout" : "Finding a Helper";
+  const message = status === "running" ? revealed ? `${revealed.name} found` : active?.running ?? "Finishing the quest"
+    : status === "complete" ? "Quest complete. Receipt available."
       : "";
+  const helperHref = invite ? demoLink("/helper", submittedAsk, { token: invite, scout: scout ?? "Scout", from: requester }) : "";
+  const track = helper ? "helper" : scout ? "scout" : "requester";
 
   useEffect(() => {
-    if (status === "running" && !searching && window.matchMedia("(max-width: 47.99rem)").matches) {
+    if (status === "running" && scene === "relay" && window.matchMedia("(max-width: 47.99rem)").matches) {
       relay.current?.scrollIntoView({ block: "start" });
     }
-  }, [searching, status]);
+  }, [scene, status]);
 
   async function run(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -83,30 +126,44 @@ export function QuestRun() {
     const runController = new AbortController();
     controller.current = runController;
     setEvents([]);
+    setRevealed(null);
     setSubmittedAsk(request);
     setStatus("running");
     window.scrollTo(0, 0);
 
+    const began = performance.now();
+    const progress: Resume = { cursor: 0, scout: "", helper: "" };
+    let lastShown = 0;
+
     async function play(source: QuestEventSource) {
-      let cursor = 0;
-      let beganStep = performance.now();
-      for await (const next of source(request, runController.signal)) {
-        const step = steps[cursor];
-        if (next.kind !== step.kind) throw new Error("Unexpected quest event");
-        const remaining = step.duration - (performance.now() - beganStep);
-        if (remaining > 0) await new Promise<void>((resolve) => setTimeout(resolve, remaining));
+      for await (const next of source(request, runController.signal, { ...progress })) {
+        const step = steps[progress.cursor];
+        if (!step || next.kind !== step.kind) throw new Error("Unexpected quest event");
+        const wait = minGap - (performance.now() - lastShown);
+        if (wait > 0) await sleep(wait, runController.signal);
         if (runController.signal.aborted) return;
+
         const candidates = next.kind === "scouts_ranked" || next.kind === "helpers_ranked" ? next.candidates : [];
         if (candidates.length) {
           const images = Object.fromEntries(candidates.map((person) => [person.id, candidateArt(person)]));
           setArtwork((previous) => Object.entries(images).some(([id, image]) => previous[id] !== image)
             ? { ...previous, ...images }
             : previous);
+          if (next.kind === "scouts_ranked") progress.scout = candidates[0].name;
+          else progress.helper = candidates[0].name;
         }
         setEvents((previous) => [...previous, next]);
-        cursor++;
-        if (cursor === steps.length) return;
-        beganStep = performance.now();
+        progress.cursor++;
+        lastShown = performance.now();
+
+        if (candidates.length) {
+          setRevealed(candidates[0]);
+          await sleep(revealDwell, runController.signal);
+          if (runController.signal.aborted) return;
+          setRevealed(null);
+          lastShown = performance.now();
+        }
+        if (progress.cursor === steps.length) return;
       }
       if (!runController.signal.aborted) throw new Error("Quest stream ended before the receipt");
     }
@@ -116,34 +173,53 @@ export function QuestRun() {
         await play(streamAgent);
       } catch {
         if (runController.signal.aborted) return;
-        setEvents([]);
+        // Carry on from the same place with the bundled run, so the stage never restarts.
         await play(streamDemo);
       }
-      if (!runController.signal.aborted) setStatus("complete");
+      if (!runController.signal.aborted) {
+        setSeconds(Math.round((performance.now() - began) / 1000));
+        setStatus("complete");
+      }
     } catch {
       if (!runController.signal.aborted) setStatus("error");
     } finally {
+      setRevealed(null);
       controller.current = null;
     }
   }
 
+  const receiptHref = demoLink("/receipt", submittedAsk, {
+    ...(helper && scout ? { helper, scout } : {}),
+    ...(reward ? { helperPay: String(reward.helper), scoutPay: String(reward.scout) } : {}),
+    ...(status === "complete" ? { took: String(seconds) } : {}),
+  });
+
+  const scoutImage = useMemo(() => (scoutEvent ? artwork[scoutEvent.candidates[0].id] : undefined), [artwork, scoutEvent]);
+  const helperImage = useMemo(() => (helperEvent ? artwork[helperEvent.candidates[0].id] : undefined), [artwork, helperEvent]);
+  const revealImage = revealed ? (revealed.role === "Scout" ? scoutImage : helperImage) : undefined;
+
   return (
-    <div className="experience" data-searching={searching} data-status={status}>
+    <div className="experience" data-scene={scene} data-status={status}>
       <Masthead>
-        {!searching && (
-          invite ? <Link className="quiet-link" href={demoLink("/helper", submittedAsk, { token: invite, scout: scout ?? "Scout" })} target="_blank" rel="noreferrer" prefetch={false}>
+        {scene === "relay" && (
+          invite ? <Link className="quiet-link" href={helperHref} target="_blank" rel="noreferrer" prefetch={false}>
             Helper invite <span aria-hidden="true">↗</span>
           </Link> : <Link className="quiet-link" href={demoLink("/helper", submittedAsk || sampleAsk)}>
             Helper preview <span aria-hidden="true">↗</span>
           </Link>
         )}
-        {searching && <span className="meta">Simulated demo</span>}
+        {scene !== "relay" && <span className="meta">Simulated demo</span>}
       </Masthead>
 
       <p className="sr-only" role="status">{message}</p>
-      {searching && (
+      {scene === "search" && (
         <div className="search-scene" data-search-scene aria-hidden="true">
-          <Endless images={corridor} title={active.running} caption={caption} />
+          <Endless key={huntRole} images={corridor[huntRole]} title={huntTitle} caption={caption} />
+        </div>
+      )}
+      {scene === "reveal" && revealed && (
+        <div className="reveal-scene" data-reveal-scene>
+          <Reveal candidate={revealed} image={revealImage} scout={scout ?? "Scout"} helper={helper} />
         </div>
       )}
 
@@ -151,7 +227,7 @@ export function QuestRun() {
         <section className="intro" aria-labelledby="title">
           <p className="kicker"><span className="signal" aria-hidden="true" /> Simulated demo</p>
           <h1 className="display" id="title">You’re closer<br /><span>than you think.</span></h1>
-          <p className="deck">Ask for a quick favour in person. OneAway finds a Scout you know and reaches a Helper through them.</p>
+          <p className="deck">Ask for one favour. OneAway finds a Scout you know, then the Helper behind them, and reaches them for you.</p>
 
           <form className="quest-form" onSubmit={run}>
             <label htmlFor="ask">What do you need?</label>
@@ -179,7 +255,7 @@ export function QuestRun() {
                 </button>
               </div>
             </div>
-            {status === "error" && <p className="helper-text" role="alert">The demo was interrupted. Run the quest again to retry.</p>}
+            {status === "error" && <p className="helper-text" role="alert">That run was interrupted. Run it again.</p>}
           </form>
         </section>
 
@@ -189,48 +265,40 @@ export function QuestRun() {
             <p className="meta relay-state"><span className="signal" aria-hidden="true" />{statusLabel[status]}</p>
           </div>
 
-          <div className="network" data-track={helper ? "helper" : scout ? "scout" : "requester"}>
-            <div className="network-art" aria-hidden="true">
-              <span className="field-ring outer" />
-              <span className="field-ring middle" />
-              <span className="field-ring inner" />
-              <span className="network-track"><span className="network-progress" /></span>
+          {status === "complete" && helper && scout ? (
+            <div className="done" data-done-card>
+              <p className="kicker">Done in {seconds}s</p>
+              <p className="done-title">{helper} said yes.</p>
+              <p className="done-path">{requester} <span aria-hidden="true">→</span> {scout} <span aria-hidden="true">→</span> {helper}</p>
+              {reward && <p className="done-split">{money(reward.helper)} <small>Helper</small> · {money(reward.scout)} <small>Scout</small> · test</p>}
+              <Link className="quiet-link" href={receiptHref}>View receipt <span aria-hidden="true">↗</span></Link>
             </div>
-            <ol className="network-stops" aria-label="Quest route">
-              <li data-reached={status !== "ready"}><span className="node" aria-hidden="true" /><span>You</span><small>Requester</small></li>
-              <li data-reached={Boolean(scout)}><span className="node" aria-hidden="true" /><span>{scout ?? "Scout"}</span><small>1st degree</small></li>
-              <li data-reached={Boolean(helper)}><span className="node" aria-hidden="true" /><span>{helper ?? "Helper"}</span><small>2nd degree</small></li>
-            </ol>
-          </div>
+          ) : (
+            <Route scout={scout} helper={helper} track={track} started={status !== "ready"} />
+          )}
 
-          <ol className="steps" aria-label="Demo steps">
+          <ol className="steps" aria-label="Quest steps">
             {steps.map((step) => {
               const result = events.find((event) => event.kind === step.kind);
               const current = active?.kind === step.kind;
+              const waiting = current && step.kind === "helper_accepted";
               return (
                 <li key={step.kind} data-step={step.kind} data-done={Boolean(result)} aria-current={current ? "step" : undefined}>
                   <span className="step-marker" aria-hidden="true">{result && "✓"}</span>
                   <div>
                     <h3>{step.label}</h3>
                     {result && <p>{eventDetail(result)}</p>}
-                    {current && <p>{step.running}…</p>}
+                    {current && <p className={waiting ? "waiting" : undefined}>{waiting && helper ? `Waiting for ${helper}` : step.running}</p>}
+                    {step.kind === "ask_sent" && result && !accepted && status === "running" && reachable && helperHref && (
+                      <InviteQr href={helperHref} />
+                    )}
                   </div>
                 </li>
               );
             })}
           </ol>
 
-          {status === "complete" && (
-            <div className="relay-footer">
-              <span className="meta">Test payment</span>
-              <Link className="quiet-link" href={demoLink("/receipt", submittedAsk, {
-                ...(helper && scout ? { helper, scout } : {}),
-                ...(reward ? { helperPay: String(reward.helper), scoutPay: String(reward.scout) } : {}),
-              })}>
-                View receipt <span aria-hidden="true">↗</span>
-              </Link>
-            </div>
-          )}
+          {status === "complete" && <p className="meta relay-footer-note">Test payment · nothing was charged</p>}
         </section>
 
         {foundCandidates.length > 0 && (

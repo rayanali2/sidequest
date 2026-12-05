@@ -11,18 +11,19 @@ export default async function HelperPage({
   const ask = cleanAsk(params.ask) || sampleAsk;
   const token = validInviteToken(params.token) ? params.token : undefined;
   const scout = cleanAsk(params.scout) || "Nitya";
+  const from = cleanAsk(params.from) || "Rayan";
   return (
     <>
       <Masthead><span className="meta">{token ? "Demo invite" : "Demo preview"}</span></Masthead>
       <main className="stub-shell" data-screen="helper">
-        <p className="kicker"><span className="signal" aria-hidden="true" /> Helper link · no install</p>
+        <p className="kicker"><span className="signal" aria-hidden="true" /> {scout} vouched for {from}</p>
         <article className="stub" aria-labelledby="ask-title">
           <h1 className="display stub-title" id="ask-title">{ask}</h1>
-          <p className="deck">{scout}, the demo Scout, vouched for the requester. Can you help?</p>
+          <p className="deck">{from} asked {scout}, and {scout} thought of you. Can you help?</p>
           <dl className="stub-detail">
-            <div><dt>Meet-up</dt><dd>{token ? "Toronto · this week" : "Toronto · this week"}</dd></div>
-            {!token && <div><dt>Your time</dt><dd>5 minutes</dd></div>}
-            <div><dt>Helper share <span className="meta">· Test</span></dt><dd className="amount">{money(demoReward.helper)} CAD</dd></div>
+            <div><dt>Where</dt><dd>Toronto · this week</dd></div>
+            <div><dt>Your time</dt><dd>5 minutes</dd></div>
+            <div><dt>Your share <span className="meta">· test</span></dt><dd className="amount">{money(demoReward.helper)} CAD</dd></div>
           </dl>
           <HelperAccept token={token} />
         </article>

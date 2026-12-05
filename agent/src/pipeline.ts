@@ -374,6 +374,8 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     {
       link,
       pin,
+      via: helper.email ? "email" : helper.phone ? "sms" : helper.linkedin_url ? "linkedin" : "link",
+      requester: requester?.name ?? "",
       expires_at: new Date(exp).toISOString(),
       helper: personView(rankedHelpers[0]),
       scout: { name: scout.name, role: scout.role, company: scout.company, profile_url: scout.profile_url },
