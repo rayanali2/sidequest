@@ -1,9 +1,10 @@
 import type { Act } from "@/lib/quest";
-import { actTitle, formatMs, Glyph } from "@/components/ai/marks";
+import { actTitle, Glyph } from "@/components/ai/marks";
 
 /**
- * The tools the agent used, in the order it used them, one mark each. A mark appears when its real event arrives
- * and carries the real time the call took. A recorded answer is dimmer and says so instead of showing a time.
+ * The tools the agent used, in the order it used them, one mark each. A mark appears when its real event arrives.
+ * A recorded answer is dimmer. The time each call took and who made it are in the mark's title and on the loop view,
+ * not in small type under the screen.
  */
 export function AgentTrace({ acts }: { acts: Act[] }) {
   if (acts.length === 0) return null;
@@ -12,7 +13,6 @@ export function AgentTrace({ acts }: { acts: Act[] }) {
       {acts.map((act, index) => (
         <li key={`${act.id}-${index}`} className="trace-mark" data-live={act.live} data-tool={act.tool} title={actTitle(act)}>
           <Glyph id={act.id} />
-          <span>{act.id === "channel" ? act.tool : act.live ? formatMs(act.ms) : "rec"}</span>
         </li>
       ))}
     </ol>

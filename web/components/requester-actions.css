@@ -1,5 +1,9 @@
 /* The requester's Scout link and check-in moments (Django runs). Set from the page's own tokens (app/globals.css). */
 .handoff { position: fixed; z-index: 4; left: var(--space-page); right: var(--space-page); bottom: 6.25rem; display: grid; gap: var(--space-3); justify-items: center; text-align: center; animation: reveal-rise var(--dur-3) var(--ease) both; }
+/* A dark pool behind the panel, so a face the field brings forward never sits under the QR code. */
+.handoff::before { content: ""; position: absolute; inset: -4rem -6rem -2rem; z-index: -1; background: radial-gradient(ellipse closest-side at 50% 50%, rgb(10 11 9 / 0.88), rgb(10 11 9 / 0.6) 55%, rgb(10 11 9 / 0)); pointer-events: none; }
+/* While the field is naming the Scout the panel waits, so the portrait is never under the QR code. */
+.experience:not([data-focus=""]) .handoff { visibility: hidden; }
 .handoff-title { margin: 0; font: 400 var(--text-lg)/1.3 var(--font-display); color: var(--foreground); }
 .handoff-row { display: flex; align-items: center; gap: var(--space-3); max-width: 100%; }
 .handoff-link { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 var(--text-sm)/1.4 var(--font-ui); color: var(--muted-foreground); text-decoration: underline; text-decoration-color: var(--control-edge); text-underline-offset: 0.25em; }

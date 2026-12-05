@@ -33,8 +33,33 @@ More of the current screens are in [`web/screenshots/`](../web/screenshots): the
 - **Type.** System Helvetica with tight tracking and small uppercase labels became two voices on one scale: Newsreader for people and moments, Instrument Sans for the interface. Both are self-hosted.
 - **Faces.** One canvas treatment for photos and monograms (`web/lib/people.ts`). Photos are picked up from `web/public/people/` by file name. The treatment was first tuned on three generated, non-human placeholder images, which were then removed; the real photos went through unchanged.
 - **Continuity.** The typed ask moves to the top of the run instead of fading out and back in. Page changes cross-fade. The Helper and Scout pages, the receipt and the stage view were restyled from the same tokens, so they read as the same product as the run.
-- **Fewer words.** Header links became icons. Each reveal shows a name and one reason. The agent's ranking is names and bars; its tool use is a row of marks.
+- **Fewer words.** Header links became icons. Each reveal shows a name and one reason. The agent's ranking is names and bars; its tool use is a row of icon marks.
 - **States.** Loading is one breathing ring where the first face will be. A closed, cancelled or broken link says so in one line and what to do next. A wrong PIN shakes the box and says to ask again.
+
+## Second pass: from a live run
+
+Every screen was captured from a live run (the agent with its OpenRouter models, simulated mode) at 1280 and 390, the stage at 1920x1080, and `/loop/<quest id>`, then critiqued against the bar "visuals first, no small text scattered around". What it found, in order of weight, and what changed:
+
+| Finding | Change |
+|---|---|
+| The line under a name said the name again ("Runbo Li is a CEO of Magic Hour and personally known to Rayan.") and carried the model's "so ..." afterthought. | `tidyReason` (`web/lib/agent-stream.ts`) drops the repeated subject, the leading article and the afterthought: "CEO of Magic Hour and personally known to Rayan." The words are still the agent's. |
+| A row of 11px timings and tool names ("1.7s", "email", "rec") under the tool marks, and a 14px closing sentence under the split, repeated what the faces and the loop view already show. | The marks are icons only (the time and tool are in each mark's title and on the loop view). The closing sentence is spoken and read by screen readers, not printed. |
+| The crowd was thin and every stranger wore the same silhouette, so it read as a template. | 150 people on a laptop (64 on a phone) instead of 96 (46), and seven hair shapes in 30 variants (long, bun, cap, curls, hood, short, bald). Photographed people still sit in it, out of focus. |
+| `/loop` at 1920x1080 was 13px type in six columns with the bottom third empty. | Four columns that fill the screen; type scales with width and height (the smallest word is about 17px at 1080p, labels 36px); the title and totals are larger. |
+| The stage view called the requester "You" and its faces were small for a room. | The requester's name, faces up to 17rem, larger names, amounts and step labels. |
+| On a Django run, the stand-in's quoted yes was printed over the PIN caption and the QR, and the Scout-link QR sat on top of the Scout's portrait while the field named them. | While the PIN is up the quote moves into the gap under the names (a phone too); the Scout-link panel waits out the naming beat and has a dark pool behind it. |
+| The receipt was a narrow column of equal rows; on a phone the action floated mid-screen. | Names in the serif, the total the loudest line, faces larger on a laptop. On phones the Helper, Scout and receipt pages fill the screen and rest their one action at the bottom, under the thumb. |
+
+| | Before | After |
+|---|---|---|
+| Helper found | ![](design/pass2-before-reveal-helper-1280.png) | ![](../web/screenshots/reveal-helper-1280.png) |
+| Finished run | ![](design/pass2-before-complete-1280.png) | ![](../web/screenshots/complete-1280.png) |
+| Receipt | ![](design/pass2-before-receipt-1280.png) | ![](../web/screenshots/receipt-1280.png) |
+| Stage, 1920x1080 | ![](design/pass2-before-stage-1920.png) | ![](../web/screenshots/stage-1920.png) |
+| Agent loop, 1920x1080 | ![](design/pass2-before-loop-1920.png) | ![](../web/screenshots/loop-1920.png) |
+| Helper's phone | ![](design/pass2-before-helper-390.png) | ![](../web/screenshots/helper-390.png) |
+
+Every file in `web/screenshots/` was re-captured from live runs for this pass: the agent stack for the run, stage, loop, receipt and Helper screens, and the Django backend (human-driven and with AI stand-ins) for `django-*.png` and `links-*.png`. The runner-up names that older screenshots showed no longer appear anywhere: the ranking now lists only people in the data (Jack, Jay, Nitya).
 
 ## How it was checked
 

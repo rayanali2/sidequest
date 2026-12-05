@@ -42,11 +42,28 @@ export function firstSentence(value: string, limit = 96): string {
   return sentence.slice(0, limit - 1).replace(/[\s,;:]+\S*$/, "") + "…";
 }
 
+/**
+ * The line under a name must not say the name again. "Runbo Li is a CEO of Magic Hour and personally known to Rayan."
+ * under the headline "Runbo Li" reads as "CEO of Magic Hour and personally known to Rayan." The words are the agent's;
+ * only the repeated subject and a leading article go.
+ */
+export function tidyReason(name: string, reason: string): string {
+  // A model's "so ..." afterthought restates the ask; the screen already shows the ask.
+  const flat = reason.replace(/\s+/g, " ").trim().replace(/,?\s+(?:so|which means|meaning)\s.+?([.!?])?$/i, ".");
+  const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const subject = [parts.join(" "), parts[0]].filter(Boolean).map(escape).join("|");
+  if (!subject) return flat;
+  const rest = flat.replace(new RegExp(`^(?:${subject})(?:'s)?\\s+(?:is|was)\\s+(?:(?:a|an|the)\\s+)?`, "i"), "").replace(new RegExp(`^(?:${subject})\\s+(?=[a-z])`, "i"), "");
+  if (!rest || rest === flat) return flat;
+  return rest.replace(/^./, (letter) => letter.toUpperCase());
+}
+
 /** A keyword-match line is bookkeeping, not a reason a person would read. */
 function reasonFor(person: Record<string, unknown>): string {
   const reason = text(person.reason).trim();
   const bookkeeping = !reason || /^(matched:|no keyword overlap|model score)/i.test(reason);
-  return firstSentence(bookkeeping ? text(person.notes) : reason);
+  return tidyReason(text(person.name), firstSentence(bookkeeping ? text(person.notes) : reason));
 }
 
 function acts(value: unknown): Act[] {

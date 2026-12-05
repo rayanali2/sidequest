@@ -374,7 +374,8 @@ export function QuestRun() {
         <section className="verdict" data-show={(finale || status === "error") && Boolean(headline)} aria-live="polite">
           {headline && <h2 className="verdict-title" key={headline}>{headline}</h2>}
           {line && <p className="verdict-line" key={line}>“{line.replace(/^["“]|["”]$/g, "")}” {lineByAi && <StandIn />}</p>}
-          {closing && <p className="verdict-note" key={closing}>{closing} <StandIn /></p>}
+          {/* The agent's closing sentence is spoken and kept for screen readers; the faces and the split already show it. */}
+          {closing && <p className="sr-only" key={closing}>{closing} AI-written.</p>}
         </section>
 
         {finale && sent && !accepted && status === "running" && (sent.message || sent.vouch) && (
