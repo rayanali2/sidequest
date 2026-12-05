@@ -1,6 +1,6 @@
 # Same commands for everyone. Run `make help` for the list.
 .DEFAULT_GOAL := help
-.PHONY: help install backend web migrate test ios contract up down reset logs check-secrets
+.PHONY: help install backend web migrate test ios contract up down reset logs check-secrets lint fmt
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -39,5 +39,11 @@ test: ## Run backend tests
 ios: ## Regenerate the Xcode project from ios/project.yml
 	cd ios && xcodegen generate
 
-contract: ## Regenerate contract/openapi.yaml (wired up in SID-35)
-	@echo "Not wired up yet: SID-35 adds drf-spectacular and makes this write contract/openapi.yaml." && exit 1
+contract: ## Regenerate contract/openapi.yaml from the DRF code (commit the result)
+	cd backend && uv run python manage.py spectacular --file ../contract/openapi.yaml --validate --fail-on-warn
+
+lint: ## Lint + format-check the backend (ruff)
+	cd backend && uv run ruff check . && uv run ruff format --check .
+
+fmt: ## Auto-fix lint and formatting in the backend
+	cd backend && uv run ruff check --fix . && uv run ruff format .
