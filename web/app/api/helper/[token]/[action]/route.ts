@@ -1,8 +1,9 @@
 import { forward, linkToken } from "@/lib/django/links";
 
-const actions = new Set(["accept", "checkin"]);
+// Accept (`{"qualified": true, "available": true}`), decline, opt-out, check in (`{"pin": "123456"}`) and
+// confirm (`{"done": true}`): the Helper link API in contract/openapi.yaml. The signed token is the credential.
+const actions = new Set(["accept", "decline", "opt-out", "checkin", "confirm"]);
 
-/** TODO(backend-gaps #1): expected POST /api/helper/<token>/accept (no body) and /checkin ({"pin": "123456"}). */
 export async function POST(request: Request, { params }: { params: Promise<{ token: string; action: string }> }) {
   const { token, action } = await params;
   if (!linkToken.test(token) || !actions.has(action)) return new Response(null, { status: 400 });

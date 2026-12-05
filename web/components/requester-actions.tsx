@@ -1,0 +1,137 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { InviteQr } from "@/components/invite-qr";
+import "./requester-actions.css";
+
+/**
+ * The requester's two hands-on moments in a Django run (ONEAWAY_BACKEND=django). Both talk to the web
+ * server's own /api/quests/<id>/... routes, which hold the requester's credentials; in agent mode those
+ * routes answer 404 and both components render nothing.
+ */
+
+async function ask(questId: string, action: string, body?: unknown) {
+  const response = await fetch(`/api/quests/${questId}/${action}`, {
+    method: "POST",
+    headers: body ? { "Content-Type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+    cache: "no-store",
+  });
+  return { status: response.status, data: response.ok ? ((await response.json().catch(() => null)) as Record<string, unknown> | null) : null };
+}
+
+/** The link to hand the Scout. The one-button run only emails it, so the requester shows it here. */
+export function ScoutHandoff({ questId, scout, reachable }: { questId: string; scout?: string; reachable: boolean }) {
+  const [link, setLink] = useState("");
+  const [who, setWho] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!questId) return;
+    let live = true;
+    (async () => {
+      // A Scout is picked in the same request as the run, so this normally answers at once.
+      for (let attempt = 0; attempt < 6 && live; attempt++) {
+        const result = await ask(questId, "scout-link").catch(() => ({ status: 0, data: null }));
+        if (!live || result.status === 404) return;
+        const url = typeof result.data?.scout_link === "string" ? result.data.scout_link : "";
+        if (url) {
+          // The link may name another origin (PUBLIC_BASE_URL); this page's own origin always serves /s/<token>.
+          setLink(new URL(url, window.location.origin).pathname);
+          const name = (result.data?.scout as { display_name?: string } | undefined)?.display_name;
+          if (name) setWho(name);
+          return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+      }
+    })();
+    return () => { live = false; };
+  }, [questId]);
+
+  if (!link) return null;
+  const name = who || scout || "your Scout";
+  return (
+    <aside className="handoff" aria-label="Scout link">
+      <p className="handoff-title">Send this to {name}</p>
+      {reachable && <InviteQr href={link} label="QR code for the Scout link" caption="Scan to vouch" />}
+      <div className="handoff-row">
+        <a className="handoff-link" href={link} target="_blank" rel="noreferrer">{window.location.host}{link}</a>
+        <button
+          className="handoff-copy"
+          type="button"
+          onClick={() => navigator.clipboard?.writeText(new URL(link, window.location.origin).toString()).then(() => setCopied(true), () => undefined)}
+        >
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+/**
+ * Once the Helper has accepted: the PIN to read out (it lives about a minute, so it renews itself),
+ * then "It happened". The quest completes when the Helper confirms as well.
+ */
+export function RequesterCheckIn({ questId, helper, accepted, checkedIn, done }: { questId: string; helper: string; accepted: boolean; checkedIn: boolean; done: boolean }) {
+  const [pin, setPin] = useState("");
+  const [left, setLeft] = useState(0);
+  const [confirmed, setConfirmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const expires = useRef(0);
+
+  const renew = useCallback(async () => {
+    const result = await ask(questId, "checkin-code").catch(() => ({ status: 0, data: null }));
+    const code = typeof result.data?.pin === "string" ? result.data.pin : "";
+    if (!code) return;
+    const ttl = typeof result.data?.ttl_seconds === "number" ? result.data.ttl_seconds : 60;
+    expires.current = Date.now() + ttl * 1000;
+    setPin(code);
+    setLeft(ttl);
+  }, [questId]);
+
+  const showPin = Boolean(questId) && accepted && !checkedIn && !done;
+  useEffect(() => {
+    if (!showPin) return;
+    void renew();
+    const timer = setInterval(() => {
+      const remaining = Math.ceil((expires.current - Date.now()) / 1000);
+      setLeft(Math.max(0, remaining));
+      if (remaining <= 5) { expires.current = Date.now() + 60_000; void renew(); }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [showPin, renew]);
+
+  async function confirm() {
+    setBusy(true);
+    setFailed(false);
+    const result = await ask(questId, "confirm", { done: true }).catch(() => ({ status: 0, data: null }));
+    setBusy(false);
+    if (result.data) setConfirmed(true);
+    else setFailed(true);
+  }
+
+  if (showPin && pin) {
+    return (
+      <div className="pin-dock" aria-live="polite">
+        <p className="pin-code" aria-label={`PIN ${pin.split("").join(" ")}`}>{pin}</p>
+        <p className="checkin-note">Read it to {helper}. {left > 0 ? `Good for ${left}s.` : "Renewing."}</p>
+      </div>
+    );
+  }
+  if (questId && checkedIn && !done) {
+    return (
+      <div className="pin-dock" aria-live="polite">
+        {confirmed ? (
+          <p className="checkin-note">Waiting for {helper} to confirm.</p>
+        ) : (
+          <>
+            <button className="checkin-confirm" type="button" onClick={confirm} disabled={busy}>{busy ? "Confirming" : "It happened"}</button>
+            <p className="checkin-note">{failed ? "Didn’t go through. Tap again." : `${helper} checked in. Confirm once you have met.`}</p>
+          </>
+        )}
+      </div>
+    );
+  }
+  return null;
+}

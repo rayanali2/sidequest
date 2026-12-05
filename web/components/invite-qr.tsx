@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 /** A scannable code for the Helper link, shown only when a phone could reach this origin. */
-export function InviteQr({ href }: { href: string }) {
+export function InviteQr({ href, label = "QR code for the Helper link", caption = "Scan to answer" }: { href: string; label?: string; caption?: string }) {
   const [svg, setSvg] = useState("");
 
   useEffect(() => {
@@ -19,8 +19,8 @@ export function InviteQr({ href }: { href: string }) {
   if (!svg) return null;
   return (
     <figure className="invite-qr">
-      <div className="invite-qr-code" role="img" aria-label="QR code for the Helper link" dangerouslySetInnerHTML={{ __html: svg }} />
-      <figcaption>Scan to answer</figcaption>
+      <div className="invite-qr-code" role="img" aria-label={label} dangerouslySetInnerHTML={{ __html: svg }} />
+      <figcaption>{caption}</figcaption>
     </figure>
   );
 }

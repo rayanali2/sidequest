@@ -16,6 +16,7 @@ export interface DjangoEvent {
   id: number;
   type: string;
   actor?: string;
+  actor_kind?: string;
   summary?: string;
   data?: Record<string, unknown>;
 }
@@ -35,20 +36,37 @@ export interface QuestFacts {
 const ORDER = ["scouts", "helpers", "invite", "accept", "checkin", "reward"] as const;
 type Stage = (typeof ORDER)[number];
 
-/** "Rythm Panchal picked as Scout." -> "Rythm Panchal". Django does not send the name as a field yet. */
-export function scoutNameFrom(summary: string | undefined): string {
-  return /^(.+?) picked as Scout\.?$/.exec(summary ?? "")?.[1]?.trim() ?? "";
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+}
+
+function text(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+/**
+ * The Scout's name: `scout_picked.data.scout.display_name` since PR #25, and the summary
+ * ("Rythm Panchal picked as Scout.") for a log written before that.
+ */
+export function scoutNameFrom(event: Pick<DjangoEvent, "summary" | "data">): string {
+  return text(record(event.data?.scout).display_name) || (/^(.+?) picked as Scout\.?$/.exec(event.summary ?? "")?.[1]?.trim() ?? "");
 }
 
 export function createTranslator(facts: QuestFacts) {
   const done = new Set<Stage>();
   let seq = 0;
   let scout = "";
+  let helper = "";
+  let helperRole = "";
+  let helperCompany = "";
+  let standIn = false;
   let channel = "";
+  let method = "PIN";
   let finished = false;
 
   const scoutName = () => scout || "Your Scout";
-  // The screens use the first word of a name, so this reads "Helper said yes."
+  // The screens use the first word of a name, so this reads "Helper said yes." The Helper's name is
+  // the Scout's to share: Django sends it only on route_accepted, after the screen has asked them.
   const helperName = () => "Helper";
 
   function evidence(stage: Stage): Record<string, unknown> {
@@ -56,16 +74,16 @@ export function createTranslator(facts: QuestFacts) {
       case "scouts":
         return { chosen: { name: scoutName(), reason: "A friend who agreed to make introductions." }, ranked: [] };
       case "helpers":
-        return { chosen: { name: helperName(), reason: `${scoutName()} vouched for them.` }, ranked: [] };
+        return { chosen: { name: helperName(), role: helperRole, company: helperCompany, reason: `${scoutName()} vouched for them.` }, ranked: [] };
       case "invite":
         // Django keeps the Helper link with the Scout, so the requester has none to show.
         return { mode: "human", link: "", via: channel === "SEND_FOR_ME" ? "email" : "link", requester: facts.requester };
       case "accept":
-        return { actor: "human" };
+        return { actor: standIn ? "model" : "human" };
       case "checkin":
-        return {};
+        return { method };
       case "reward":
-        return { ...facts.split, simulated: true };
+        return { ...facts.split, simulated: true, scout_name: scout, helper_name: helper };
     }
   }
 
@@ -100,12 +118,20 @@ export function createTranslator(facts: QuestFacts) {
         case "scout_picked":
           // A second Scout after a decline does not restart the run: the screen shows the first one.
           if (!done.has("scouts")) {
-            scout = scoutNameFrom(event.summary);
+            scout = scoutNameFrom(event);
             reach("scouts", out);
           }
           break;
-        case "route_vouched":
+        case "route_vouched": {
+          const who = record(event.data?.helper);
+          helperRole = text(who.title);
+          helperCompany = text(who.company);
           reach("helpers", out);
+          break;
+        }
+        case "route_accepted":
+          helper = text(record(event.data?.helper).display_name) || helper;
+          standIn = event.actor_kind === "STAND_IN" || event.data?.stand_in === true || standIn;
           break;
         case "invite_sent":
           channel = String(event.data?.channel ?? "");
@@ -115,6 +141,7 @@ export function createTranslator(facts: QuestFacts) {
           reach("accept", out);
           break;
         case "quest_checked_in":
+          method = event.data?.method === "QR" ? "QR" : "PIN";
           reach("checkin", out);
           break;
         case "quest_completed":

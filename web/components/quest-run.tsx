@@ -13,6 +13,7 @@ import { ArrowUpRight, Redo } from "@/components/icons";
 import { InviteQr } from "@/components/invite-qr";
 import { Masthead } from "@/components/masthead";
 import { NetworkField, type NetworkFieldApi } from "@/components/network-field";
+import { RequesterCheckIn, ScoutHandoff } from "@/components/requester-actions";
 import { StandIn } from "@/components/stand-in";
 import { HumanRunStopped, onQuestId, streamAgent } from "@/lib/agent-stream";
 import type { Beat, FieldInput } from "@/lib/field";
@@ -126,7 +127,7 @@ export function QuestRun() {
   const active = status === "running" ? steps.find((step) => !events.some((event) => event.kind === step.kind)) : undefined;
   const helperHref = invite ? demoLink("/helper", submittedAsk, { token: invite, scout: scout?.name ?? "Scout", from: requester }) : "";
   const receiptHref = demoLink("/receipt", submittedAsk, {
-    ...(helper && scout ? { helper: helper.name, scout: scout.name } : {}),
+    ...(helper && scout ? { helper: reward?.helperName ?? helper.name, scout: reward?.scoutName ?? scout.name } : {}),
     ...(reward ? { helperPay: String(reward.helper), scoutPay: String(reward.scout) } : {}),
     ...(status === "complete" ? { took: String(seconds) } : {}),
   });
@@ -356,6 +357,12 @@ export function QuestRun() {
           <div className="pin-dock" aria-live="polite">
             <p className="pin-code" aria-label={`PIN ${sent.pin.split("").join(" ")}`}>{sent.pin}</p>
           </div>
+        )}
+
+        {/* Django runs: the Scout link to hand over, then the PIN and "It happened". Each renders nothing in agent mode. */}
+        {human && status === "running" && !sent && <ScoutHandoff questId={questId} scout={scout?.name} reachable={reachable} />}
+        {human && status === "running" && !sent?.pin && (
+          <RequesterCheckIn questId={questId} helper={firstName(reward?.helperName ?? helper?.name ?? "your Helper")} accepted={Boolean(accepted)} checkedIn={Boolean(checkedIn)} done={Boolean(reward)} />
         )}
 
         <nav className="finish" data-show={status === "complete" || status === "error"} aria-label="Next">

@@ -1,0 +1,9 @@
+/* The requester's Scout link and check-in moments (Django runs). Uses the page's own tokens. */
+.handoff { position: fixed; z-index: 4; left: var(--space-page, 1.25rem); right: var(--space-page, 1.25rem); bottom: 6.25rem; display: grid; gap: 0.5rem; justify-items: center; text-align: center; animation: reveal-rise 600ms var(--ease) both; }
+.handoff-title { margin: 0; font: 500 0.6875rem/1.4 var(--font-label); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted-foreground); }
+.handoff-row { display: flex; align-items: center; gap: 0.6rem; max-width: 100%; }
+.handoff-link { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 0.875rem/1.4 var(--font-label); color: var(--foreground); text-decoration: underline; text-underline-offset: 0.2em; }
+.handoff-copy, .checkin-confirm { appearance: none; cursor: pointer; font: 600 0.8125rem/1 var(--font-ui); padding: 0.55rem 0.9rem; border-radius: 999px; border: 1px solid var(--accent); background: transparent; color: var(--accent); }
+.checkin-confirm { font-size: 1rem; padding: 0.8rem 1.6rem; background: var(--accent); color: var(--background); }
+.checkin-confirm:disabled { opacity: 0.6; cursor: default; }
+.checkin-note { margin: 0.6rem 0 0; font: 500 0.875rem/1.4 var(--font-ui); color: var(--muted-foreground); text-align: center; }

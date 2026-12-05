@@ -175,7 +175,7 @@ export function createFrameMapper(): FrameMapper {
         return { event: { kind: "helper_accepted", helper, by: model ? "demo" : "phone", line: model ? text(payload.summary) || undefined : undefined } };
       }
       case "checkin":
-        return { event: { kind: "check_in_confirmed", method: "PIN" } };
+        return { event: { kind: "check_in_confirmed", method: evidence.method === "QR" ? "QR" : "PIN" } };
       case "reward": {
         const total = cents(evidence.total_cents);
         const helperPay = cents(evidence.helper_cents);
@@ -184,7 +184,14 @@ export function createFrameMapper(): FrameMapper {
           throw new Error("Invalid agent split");
         }
         rewarded = true;
-        return { event: { kind: "reward_split", total, helper: helperPay, scout: scoutPay, currency: "CAD" } };
+        return {
+          event: {
+            kind: "reward_split", total, helper: helperPay, scout: scoutPay, currency: "CAD",
+            // Django names both once the Helper has said yes; the agent's run keeps the names it already showed.
+            ...(text(evidence.helper_name) ? { helperName: text(evidence.helper_name) } : {}),
+            ...(text(evidence.scout_name) ? { scoutName: text(evidence.scout_name) } : {}),
+          },
+        };
       }
       case "expire":
         return { stopped: "expired" };
