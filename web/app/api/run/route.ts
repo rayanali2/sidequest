@@ -1,9 +1,18 @@
+import { backendMode } from "@/lib/backend";
+import { startDjangoRun } from "@/lib/django/follow";
 import { redactedStream } from "@/lib/redact";
 import { cleanAsk, demoReward } from "@/lib/quest";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
+  if (backendMode() === "django") {
+    try {
+      return await startDjangoRun(cleanAsk((await request.json()).ask), request);
+    } catch {
+      return new Response(null, { status: 502 });
+    }
+  }
   const base = process.env.ONEAWAY_AGENT_URL?.replace(/\/+$/, "");
   if (!base) return new Response(null, { status: 204 });
 

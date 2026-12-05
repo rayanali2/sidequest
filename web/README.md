@@ -25,6 +25,21 @@ The browser never sees the contact book. `lib/redact.ts` re-frames the agent str
 The UI falls back to the bundled run when the agent is unset, unavailable, or does not open the event stream within three seconds. If the stream breaks halfway through, the bundled run carries on from the same step with the names already found; the screen never restarts.
 Pacing: the agent holds after each person is named (`REVEAL_MS`), the screen shows each reveal for about 3.8 seconds, and a search always shows for at least 2.4 seconds even when a recorded answer is instant.
 
+## Django backend (`ONEAWAY_BACKEND=django`)
+
+`ONEAWAY_BACKEND` picks where the web server sends a run: `agent` (the default, described above) or `django`, the API in `backend/` (SID-110, SID-111). The browser, the run screen, the stage view and the receipt are the same either way. Only the three routes under `app/api/` switch, and the browser still talks only to its own origin, so Django needs no CORS.
+
+```sh
+make migrate seed && make backend             # Django on :8000, with the demo personas
+cd web && ONEAWAY_BACKEND=django npm run dev  # http://localhost:3000
+```
+
+- **Run.** `POST /api/run` creates a quest, presses the one button (`POST /api/quests/{id}/run`) and follows `GET /api/quests/{id}/events/stream`. The requester screen shows it with the "Live run" label. A person answers a Django run, so it is never replayed from the bundled run and the wait for the Scout is not cut off at the stage's search limit.
+- **Adapter.** `lib/django/translate.ts` turns Django events (`scout_picked`, `route_vouched`, `invite_sent`, `quest_accepted`, `quest_checked_in`, `quest_completed`, `quest_expired`, `quest_cancelled`) into the frames `createFrameMapper` already reads, in the screen's step order. It is deterministic, so a reconnect replays the log and skips frames the client has (`Last-Event-ID`). `lib/django/client.ts` is a client typed from `contract/openapi.yaml`; `npm run gen:api` regenerates `lib/django/schema.d.ts` after `make contract`.
+- **Quest ids.** Django uses UUIDs and the screens validate `q_` plus 16 hex digits, so the web id is the first 16 hex digits of the UUID. The server resolves it back from the account's latest quests, so `/stage/<id>` survives a web restart.
+- **Auth.** The web server holds the credentials; nothing reaches the browser. Set `ONEAWAY_DJANGO_BEARER` to a Supabase access token, or leave it empty to use Django's DEBUG-only `X-Dev-User: demo_rayan` from `make seed`. A per-user Supabase sign-in page is the rest of SID-110 and is not built.
+- **What Django does not send yet** is listed in [`submission/backend-gaps.md`](../submission/backend-gaps.md): the Helper accept, check-in and completion endpoints, the Scout link on the one-button run, and structured names on events. Until those land, a Django run stops at "Waiting for the Helper" on both screens. The adapter already maps the accept, check-in and completed events, so the run reaches the receipt as soon as Django writes them.
+
 ## Parts to lift
 
 - `app/globals.css` defines the palette, system typography, spacing, controls, relay and motion tokens.
