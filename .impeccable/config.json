@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "instrument sans",
+        "createdAt": "2026-12-05T21:13:06.756Z",
+        "reason": "Pre-existing design-system face (Newsreader + Instrument Sans), documented as the chosen type system in submission/design.md; not touched by this change"
+      }
+    ]
+  }
+}
