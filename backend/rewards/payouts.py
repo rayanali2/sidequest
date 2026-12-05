@@ -186,6 +186,7 @@ def share_view(row: LedgerEntry | None) -> dict | None:
         "role": row.recipient_role,
         "amount_cents": row.amount_cents,
         "currency": row.currency,
+        "simulated": True,  # Stripe test mode at most: never real money
         "status": row.status,
         "transfer_id": row.stripe_transfer_id or None,
         "label": f"{role} share: {money_text(row.amount_cents, row.currency)} · {state} · Stripe test mode",

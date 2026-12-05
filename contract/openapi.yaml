@@ -2819,6 +2819,9 @@ components:
           type: integer
         currency:
           type: string
+        simulated:
+          type: boolean
+          description: 'Always true: Stripe test mode, never real money'
         status:
           $ref: '#/components/schemas/ShareStatusEnum'
         transfer_id:
@@ -2833,6 +2836,7 @@ components:
       - currency
       - label
       - role
+      - simulated
       - status
       - transfer_id
     ShareStatusEnum:
