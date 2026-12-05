@@ -1,5 +1,6 @@
 import { ClaimReturn } from "@/components/claim-return";
 import { Masthead } from "@/components/masthead";
+import { StillField } from "@/components/still-field";
 
 export const metadata = { title: "OneAway · Stripe" };
 
@@ -12,6 +13,7 @@ export default async function StripeReturnPage({ searchParams }: { searchParams:
   const expired = (await searchParams).state === "refresh";
   return (
     <>
+      <StillField />
       <Masthead><span className="mode">Stripe test mode</span></Masthead>
       <main className="stub-shell" data-screen="stripe-return">
         <article className="stub" aria-labelledby="stripe-title">

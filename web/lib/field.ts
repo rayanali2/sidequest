@@ -135,13 +135,18 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
 
   // ---- the world --------------------------------------------------------
   const faces: Face[] = [];
-  const pool = Array.from({ length: compact ? 16 : 30 }, (_, i) => silhouetteSprite(spriteSize, 9173 + i * 131));
+  // Three tiers of strangers, near to far: the further a stranger stands, the less of them is left but light and dark.
+  const tiers = 3;
+  const perTier = compact ? 6 : 10;
+  const pool = Array.from({ length: tiers * perTier }, (_, i) => silhouetteSprite(spriteSize, 9173 + i * 131, Math.floor(i / perTier) / (tiers - 1)));
+  // Walking the tier by face number, so two faces side by side in the crowd never share an outline.
+  const stranger = (i: number, t: number) => pool[Math.min(tiers - 1, Math.floor(t * tiers)) * perTier + (i % perTier)];
   const rand = seeded(20251);
   for (let i = 0; i < count; i++) {
     const t = (i + rand()) / count;
     faces.push({
       id: `a${i}`,
-      sprite: pool[Math.floor(rand() * pool.length)],
+      sprite: (rand(), stranger(i, t)),
       ang: i * 2.399963 + rand() * 0.7,
       rad: 440 + Math.pow(rand(), 0.75) * 900,
       x: 0, y: 0,
@@ -345,7 +350,8 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
     const again = seeded(20251);
     ambient.forEach((face, i) => {
       const t = (i + again()) / count;
-      face.sprite = pool[Math.floor(again() * pool.length)];
+      again();
+      face.sprite = stranger(i, t);
       face.file = undefined;
       face.base = undefined;
       face.ang = i * 2.399963 + again() * 0.7;

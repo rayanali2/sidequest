@@ -104,7 +104,7 @@ html { background: var(--background); -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
   min-height: 100dvh;
-  background: var(--background);
+  /* No ground of its own: the page's one ground is the root's, so a layer at z-index -1 (the still field) shows through. */
   color: var(--foreground);
   font: 400 var(--text-base)/1.5 var(--font-ui);
   letter-spacing: var(--tracking-ui);
@@ -300,6 +300,8 @@ body > .masthead { position: relative; inset: auto; }
 .route-stop[data-reached="true"] + .route-stop[data-reached="true"]::after, .route-stop + .route-stop[data-reached="true"]::after { transform: scaleX(1); }
 .route-name { max-width: 100%; font: 500 var(--text-sm)/1.25 var(--font-ui); color: var(--muted-foreground); overflow-wrap: anywhere; transition: color var(--dur-3) var(--ease); }
 .route-stop[data-reached="true"] .route-name { color: var(--foreground); }
+/* The time a hop took, set on the line it crossed. */
+.route-hop { position: absolute; top: calc(var(--face) / 2); right: calc(50% + var(--face) * 0.62); width: calc(100% - var(--face) * 1.24); transform: translateY(calc(-100% - 0.3rem)); text-align: center; white-space: nowrap; color: var(--muted-foreground); font: 500 var(--text-xs)/1 var(--font-ui); font-variant-numeric: tabular-nums; }
 .route-note { font: 600 var(--text-base)/1.2 var(--font-ui); color: var(--accent); font-variant-numeric: tabular-nums; animation: reveal-rise var(--dur-3) var(--ease) both; }
 
 /* ---- the link pages: Helper, Scout, receipt --------------------------------------------------- */
@@ -311,15 +313,17 @@ body > .masthead { position: relative; inset: auto; }
   margin-inline: auto;
   padding-block: clamp(1.5rem, 7vh, 4.5rem) var(--space-8);
 }
-/* One soft light behind the faces, so the page has the field's depth without its motion. */
-.stub-shell::before {
+/* The page sits in the field: one still, out-of-focus frame of the wall's crowd (components/still-field.tsx), dimmed so the type reads. */
+.still-field { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: var(--background); }
+.still-field canvas { position: absolute; inset: -3%; width: 106%; height: 106%; filter: blur(7px); opacity: 0.85; }
+.still-field::after {
   content: "";
-  position: fixed;
-  z-index: -1;
-  inset: 0 0 auto 0;
-  height: 34rem;
-  background: radial-gradient(ellipse min(26rem, 78vw) 20rem at 50% 9rem, rgb(213 250 158 / 0.085), rgb(213 250 158 / 0));
-  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to bottom, rgb(10 11 9 / 0.7), rgb(10 11 9 / 0) 22%, rgb(10 11 9 / 0) 70%, rgb(10 11 9 / 0.82)),
+    radial-gradient(ellipse 120% 100% at 50% 50%, rgb(10 11 9 / 0.34) 38%, rgb(10 11 9 / 0.8)),
+    radial-gradient(ellipse min(34rem, 100%) 62% at 50% 46%, rgb(10 11 9 / 0.6), rgb(10 11 9 / 0));
 }
 .stub { display: grid; justify-items: stretch; gap: var(--space-5); }
 .stub > * { animation: reveal-rise var(--dur-3) var(--ease) both; }
@@ -334,6 +338,8 @@ body > .masthead { position: relative; inset: auto; }
   line-height: 1.02;
   overflow-wrap: anywhere;
 }
+/* The line under a headline that leads with a number: the same serif, quieter. */
+.stub-sub { display: block; margin-top: var(--space-3); color: var(--muted-foreground); font-size: clamp(1.5rem, 6.5vw, 2rem); line-height: 1.1; letter-spacing: var(--tracking-display); }
 .stub-title.ask { font-size: clamp(2.125rem, 9.5vw, 3.25rem); }
 .lede { margin-top: calc(var(--space-3) * -1); color: var(--muted-foreground); font-size: var(--text-lg); line-height: 1.35; text-wrap: balance; }
 /* The Scout's own words, in the same voice a quoted line has on the requester screen. */
@@ -513,9 +519,9 @@ body > .masthead { position: relative; inset: auto; }
   grid-template-rows: auto 1fr auto auto;
   gap: clamp(1.5rem, 3vw, 3rem);
   padding: clamp(1.25rem, 2.6vw, 2.75rem) var(--space-page) clamp(1.5rem, 3vw, 3rem);
-  background:
-    radial-gradient(ellipse 70% 55% at 50% 100%, rgb(213 250 158 / 0.07), rgb(213 250 158 / 0) 70%),
-    var(--background);
+  background: var(--background);
+  position: relative;
+  isolation: isolate;
   transition: background-color var(--dur-4) var(--ease);
 }
 .stage-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
