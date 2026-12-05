@@ -467,3 +467,7 @@ button:enabled { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .stage-headline, .stage-detail { animation: none; } .stage-route li::after, .stage-node { transition: none; } }
 
 @media (max-width: 47.99rem) { .invite-qr { display: none; } }
+
+.steps .line { display: flex; align-items: center; gap: 0.4rem; min-width: 0; }
+.steps .line > :first-child { min-width: 0; }
+.steps .line-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

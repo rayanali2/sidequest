@@ -4,7 +4,7 @@ Goal: prove the full trusted two-hop loop live inside the pitch's 105-second dem
 
 ## Current implementation references
 
-- `agent/README.md` and `agent/DEMO.md`: the agent service and the preset cast (Rayan → Nitya → Alicia Romero, edit `agent/demo/scenario.json`).
+- `agent/README.md` and `agent/DEMO.md`: the agent service and the preset cast (Rayan → Rythm Panchal → Runbo Li, CEO of Magic Hour; edit `agent/demo/scenario.json`).
 - `web/README.md`: the requester UI, Helper accept page, and receipt.
 - Both run on Node 22.13 or newer. Neither needs a database server; the agent uses a SQLite file.
 
@@ -38,10 +38,10 @@ Terminal 1, agent (listens on 0.0.0.0:8787, prints the Helper link and a QR code
 ```sh
 cd agent
 export OPENROUTER_API_KEY=...   # from your password manager, not from git
-PUBLIC_BASE_URL=http://LAN_IP:8787 SIM_DELAY_MS=15000 npm run demo
+PUBLIC_BASE_URL=http://LAN_IP:8787 SIM_DELAY_MS=30000 npm run demo
 ```
 
-`SIM_DELAY_MS=15000` gives a real phone 15 seconds to open the Helper link and tap Accept before the model plays the Helper. After a phone accept the model still simulates the PIN check-in, so the run always ends at the receipt.
+`SIM_DELAY_MS=30000` is the window a real phone has to scan the QR and tap yes before the model answers for the Helper. The window opens when the invite appears and closes the moment anyone accepts; a phone accept is followed by the simulated PIN check-in about 2.5 seconds later, a model accept by one after 4 seconds. A full run is about 45–50 seconds with the 30 second window, about 30 seconds with `SIM_DELAY_MS=15000`. `npm run demo` also plays one warm-up run at boot (its terminal QR is for that run, not the one you press); clear it with `npm run demo:reset`.
 
 Terminal 2, web UI (production build, reachable from phones):
 
@@ -50,9 +50,9 @@ cd web
 ONEAWAY_AGENT_URL=http://127.0.0.1:8787 npm run start -- --hostname 0.0.0.0
 ```
 
-Requester screen: `http://LAN_IP:3000`. Helper link opened by the phone is the one shown in the run's "Helper invite" row (it already points at `http://LAN_IP:3000/helper?...&token=...`), so open the requester on the LAN origin, not on `localhost`.
+Requester screen: `http://LAN_IP:3000`. The phone scans the QR that appears under **Invite** while the run waits for the Helper (it points at `http://LAN_IP:3000/helper?...&token=...`), so open the requester on the LAN origin, not on `localhost`; on `localhost` the QR is hidden. The **Helper link** in the header is the same link if the camera fails. **Stage view** in the header opens `/stage/<questId>` in large type for a second screen or projector; it follows the same quest and lights each hop only when its real event arrives.
 
-Seed/reset: there is no separate seed step. The scenario is `agent/demo/scenario.json`; every press of **Run quest** creates a fresh quest. To wipe state, stop the agent and delete `agent/data/oneaway.sqlite`, then restart it.
+Seed/reset: there is no separate seed step. The scenario is `agent/demo/scenario.json`; every press of **Run quest** creates a fresh quest. Between rehearsals run `cd agent && npm run demo:reset`: it clears every quest, event and ledger row and the fallback log, on the running agent or directly on the file. The web server does not need a restart.
 
 Health check: `curl http://LAN_IP:8787/health` returns `{"ok":true}`. `curl http://LAN_IP:8787/metrics` lists per-quest timings. `agent/data/demo.log` records every stage that fell back to the recorded fixture (for example `reason=grok timed out after 8000ms`).
 
@@ -63,7 +63,9 @@ Rehearsal-only checks:
 (cd agent && npm run dry-run)     # replay of the recorded fixture, every event marked replay
 ```
 
-What falls back, and what the UI shows: if the agent is stopped or does not open the event stream within 3 seconds, the web UI plays its bundled sample run (same Nitya → Alicia Romero cast). If a live OpenRouter or Grok stage takes more than 8 seconds, the agent uses `agent/fixtures/discovery.json` or the scenario script and carries on. Say so honestly if asked; `GET /quests/:id` and `data/demo.log` show it.
+What falls back, and what the UI shows: if the agent is stopped or does not open the event stream within 3 seconds, the web UI plays its bundled run (same cast, paced like a live run, about 40 seconds). If the agent dies halfway, the screen carries on from the same step instead of restarting. The agent probes OpenRouter once (1.5 seconds) before each run; if it is unreachable, every model stage uses `agent/fixtures/discovery.json` or the scenario script at once. A model or Grok stage that is reachable but slow gives up after 6 seconds. None of this is flagged on screen; say so honestly if asked. `GET /quests/:id` and `data/demo.log` show every fallback. Lines an AI wrote (Rythm's vouch, Runbo's accept when no phone answers) carry the small **AI** mark; a real phone accept does not.
+
+The browser only receives names, titles, reasons, the invite link, the contact channel, the vouch line and the split. Emails, phone numbers and PINs stay on the agent.
 
 Static visual fallback:
 
@@ -90,18 +92,18 @@ The scenario file is `agent/demo/scenario.json`. Its names are examples. Before 
 
 - Requester: Rayan
 - Demo operator/backup narrator: Jimmy
-- Scout (first degree): Nitya (example)
-- Helper (second degree, from Nitya's own contacts): Alicia Romero (example VC; email on file)
-- Quest ask: `I want an intro to a VC` (Toronto, this week)
+- Scout (first degree): Rythm Panchal (Rayan knows them; works at Magic Hour; role left editable in `scenario.json`)
+- Helper (second degree, from Rythm's own contacts): Runbo Li, CEO of Magic Hour (placeholder email on file; set a real one before sending a real invite)
+- Quest ask: `I want an intro to a CEO` (Toronto, this week)
 - Reward: `$20 CAD` test reward. Every ledger row is marked simulated, and no card is charged.
 - Split: `$16 Helper / $4 Scout` (80/20)
-- Success criterion: the receipt shows the Rayan → Nitya → Alicia Romero path and the split.
+- Success criterion: the receipt shows the Rayan → Rythm Panchal → Runbo Li path and the split.
 
 Tell judges when a participant is pre-arranged: “We pre-arranged willing participants for a live room demo, but the routing, link acceptance, check-in, and receipt are happening live.”
 
 ## Stage setup — 30 minutes before judging
 
-- [ ] Delete `agent/data/oneaway.sqlite` if you want a clean state, then start both services as above.
+- [ ] Start both services as above, then `cd agent && npm run demo:reset` for a clean state.
 - [ ] Start the agent and web UI with the commands above.
 - [ ] Open requester home in the primary browser window; zoom so text is readable from 2 meters.
 - [ ] Open health-check or hidden evidence view on Jimmy's device.
@@ -169,9 +171,9 @@ Tell judges when a participant is pre-arranged: “We pre-arranged willing parti
 
 Target: one person can reset in under a minute.
 
-1. Stop the agent (Ctrl-C in terminal 1) and delete `agent/data/oneaway.sqlite`.
-2. Confirm no duplicate active acceptance or pending settlement remains.
-3. Start the agent again with the Terminal 1 command. The web server does not need a restart.
+1. `cd agent && npm run demo:reset` (works with the agent running).
+2. The reset prints how many quests, events and ledger rows it cleared; the next run starts with none.
+3. Only restart the agent if you changed `scenario.json` or the environment. The web server does not need a restart.
 4. Hard-refresh requester UI; close extra tabs.
 5. Clear Scout and Helper browsers/messages back to their home screens.
 6. Confirm new signed links/tokens are generated, not reused expired ones.

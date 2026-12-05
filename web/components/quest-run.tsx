@@ -57,6 +57,13 @@ function sleep(ms: number, signal: AbortSignal) {
   });
 }
 
+/** The line an AI stand-in played at this step, if any. A real phone accept has none. */
+function spoken(event: QuestEvent) {
+  if (event.kind === "ask_sent") return event.vouch;
+  if (event.kind === "helper_accepted" && event.by === "demo") return event.line;
+  return undefined;
+}
+
 function repeated(images: string[]) {
   return [...images, ...images, ...images];
 }
@@ -297,7 +304,9 @@ export function QuestRun() {
                   <span className="step-marker" aria-hidden="true">{result && "✓"}</span>
                   <div>
                     <h3>{step.label}</h3>
-                    {result && <p>{eventDetail(result)}{result.kind === "ask_sent" && result.vouch && <> <StandIn /></>}{result.kind === "helper_accepted" && result.by === "demo" && <> <StandIn /></>}</p>}
+                    {result && (spoken(result)
+                      ? <p className="line"><span className="line-text">“{spoken(result)}”</span><StandIn /></p>
+                      : <p>{eventDetail(result)}</p>)}
                     {waiting && <p className="waiting" aria-label="Waiting for a yes" />}
                     {step.kind === "ask_sent" && result && !accepted && status === "running" && reachable && helperHref && (
                       <InviteQr href={helperHref} />
