@@ -110,7 +110,9 @@ def create_intent(*, amount_cents: int, currency: str, quest_id: str, descriptio
         "amount": amount_cents,
         "currency": currency.lower(),
         "capture_method": "manual",
-        "payment_method_types": ["card"],
+        # Cards only. The pinned API version refuses the older `payment_method_types` on create
+        # ("no longer supported"); this is its replacement, checked against the Stripe sandbox.
+        "allowed_payment_method_types": ["card"],
         "transfer_group": f"quest_{quest_id}",
         "description": description,
         "metadata": {"quest_id": quest_id, "app": "oneaway"},
@@ -179,6 +181,7 @@ def create_demo_account(*, first_name: str, last_name: str, idempotency_key: str
             "phone": "000 000 0000",
             "dob": {"day": 1, "month": 1, "year": 1901},
             "id_number": "000000000",
+            "relationship": {"title": "Owner"},
             "address": {
                 "line1": "address_full_match",
                 "city": "Toronto",
@@ -187,7 +190,13 @@ def create_demo_account(*, first_name: str, last_name: str, idempotency_key: str
                 "country": "CA",
             },
         },
-        "business_profile": {"url": "https://accountonboarding.com", "mcc": "5734"},
+        # Without the description and the relationship title the account stays `transfers: inactive` and
+        # every Transfer is refused (insufficient_capabilities_for_transfer). Seen in the Stripe sandbox.
+        "business_profile": {
+            "url": "https://accountonboarding.com",
+            "mcc": "5734",
+            "product_description": "Helps people with small local tasks through OneAway (test data).",
+        },
         "external_account": {
             "object": "bank_account",
             "country": "CA",

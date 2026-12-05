@@ -57,6 +57,9 @@ def nested(form: dict[str, str], prefix: str) -> dict:
 
 def handle(method: str, path: str, form: dict[str, str], origin: str) -> tuple[int, dict]:
     if method == "POST" and path == "/v1/payment_intents":
+        if any(key.startswith("payment_method_types") for key in form):
+            # What the real API answers on the version the backend pins.
+            return error(400, "", "The `payment_method_types` parameter is no longer supported.")
         intent = {
             "id": new_id("pi"),
             "object": "payment_intent",
