@@ -13,7 +13,8 @@
     "e2e:mobile": "node scripts/e2e-mobile.mjs",
     "e2e:django-mobile": "node scripts/e2e-django-mobile.mjs",
     "e2e:django-friends": "node scripts/e2e-django-friends.mjs",
-    "e2e:django-signin": "node scripts/e2e-django-signin.mjs"
+    "e2e:django-signin": "node scripts/e2e-django-signin.mjs",
+    "e2e:django-onboarding": "node scripts/e2e-django-onboarding.mjs"
   },
   "dependencies": {
     "clsx": "^2.1.1",
