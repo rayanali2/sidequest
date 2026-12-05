@@ -28,7 +28,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description As a Scout: one entry per confirmed friend. Missing rows mean both flags off. */
+        /** @description As a Scout: one entry per friend you said yes to (confirmed, or still waiting for them to confirm
+         *     you; nothing is routed until both confirmed). Missing rows mean both flags off. */
         get: operations["consents_list"];
         put?: never;
         post?: never;

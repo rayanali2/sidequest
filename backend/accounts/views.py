@@ -6,7 +6,6 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from accounts import services
-from accounts.models import Friendship
 from accounts.serializers import (
     ConsentSerializer,
     ConsentUpdateSerializer,
@@ -107,10 +106,13 @@ def remove_friend(request: Request, friendship_id: int) -> Response:
 @extend_schema(operation_id="consents_list", responses=ConsentSerializer(many=True))
 @api_view(["GET"])
 def consents(request: Request) -> Response:
-    """As a Scout: one entry per confirmed friend. Missing rows mean both flags off."""
+    """As a Scout: one entry per friend you said yes to (confirmed, or still waiting for them to confirm
+    you; nothing is routed until both confirmed). Missing rows mean both flags off."""
     rows = []
-    for friendship in services.my_friendships(request.user).filter(status=Friendship.Status.CONFIRMED):
-        rows.append(services.consent_for(request.user, services.other(friendship, request.user)))
+    for friendship in services.my_friendships(request.user):
+        friend = services.other(friendship, request.user)
+        if services.may_set_consent(request.user, friend):
+            rows.append(services.consent_for(request.user, friend))
     return Response(ConsentSerializer(rows, many=True).data)
 
 

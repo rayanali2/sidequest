@@ -96,6 +96,43 @@ class ConsentTests(ApiTestCase):
         )
         self.assertEqual(response.status_code, 403)
 
+    def test_consent_can_be_set_after_saying_yes_but_routes_nothing_until_both_confirm(self) -> None:
+        from contacts.models import Contact
+        from quests.routing import eligible_scouts
+
+        Contact.objects.create(owner=self.rythm, source="MANUAL", display_name="Someone")
+        token = friend_invite_token(self.rayan)
+        scout = self.as_user(self.rythm)
+        scout.post(f"/api/invites/friend/{token}/accept")
+        self.assertEqual([row["requester"]["id"] for row in scout.get("/api/consents").json()], [self.rayan.pk])
+        on = scout.patch(f"/api/consents/{self.rayan.pk}", {"routing_allowed": True}, content_type="application/json")
+        self.assertEqual(on.status_code, 200)
+        self.assertEqual(eligible_scouts(self.rayan), [])  # one yes is not a friendship
+        # The inviter has not said yes to anything: they cannot grant themselves the other side's consent.
+        inviter = self.as_user(self.rayan)
+        self.assertEqual(inviter.get("/api/consents").json(), [])
+        denied = inviter.patch(
+            f"/api/consents/{self.rythm.pk}", {"routing_allowed": True}, content_type="application/json"
+        )
+        self.assertEqual(denied.status_code, 403)
+        inviter.post(f"/api/friends/{Friendship.objects.get().pk}/confirm")
+        self.assertEqual(eligible_scouts(self.rayan), [self.rythm])
+
+    def test_removing_a_friend_clears_consent_both_ways(self) -> None:
+        self.befriend()
+        RoutingConsent.objects.create(
+            scout=self.rythm, requester=self.rayan, routing_allowed=True, mention_allowed=True
+        )
+        RoutingConsent.objects.create(scout=self.rayan, requester=self.rythm, routing_allowed=True)
+        self.as_user(self.rayan).delete(f"/api/friends/{Friendship.objects.get().pk}")
+        self.assertFalse(RoutingConsent.objects.exists())
+        # Friends again later: consent starts off, it is not quietly back.
+        token = friend_invite_token(self.rayan)
+        self.as_user(self.rythm).post(f"/api/invites/friend/{token}/accept")
+        self.as_user(self.rayan).post(f"/api/friends/{Friendship.objects.get().pk}/confirm")
+        row = self.as_user(self.rythm).get("/api/consents").json()[0]
+        self.assertEqual((row["routing_allowed"], row["mention_allowed"]), (False, False))
+
     def test_friends_list_shows_routing_flags_both_ways(self) -> None:
         self.befriend()
         RoutingConsent.objects.create(scout=self.rythm, requester=self.rayan, routing_allowed=True)
