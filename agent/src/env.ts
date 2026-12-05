@@ -31,12 +31,16 @@ export interface Env {
   grokBin: string;
   grokCli: boolean;
   stageTimeoutMs: number;
+  /** Budget for the Grok CLI, which starts a session and searches the web; it runs beside the visible run. */
+  grokTimeoutMs: number;
   recordTimeoutMs: number;
   octoparseEnabled: boolean;
   openRouterApiKey: string;
   openRouterBaseUrl: string;
   structureModel: string;
   rankModel: string;
+  /** Writes two short lines. A fast model without mandatory reasoning keeps it well inside the stage budget. */
+  draftModel: string;
   simDelayMs: number;
   simCheckinMs: number;
   revealMs: number;
@@ -98,12 +102,14 @@ export function loadEnv(overrides: Partial<Env> = {}): Env {
     grokBin: read("GROK_BIN") || "grok",
     grokCli: read("GROK_CLI") !== "0",
     stageTimeoutMs: Number(read("STAGE_TIMEOUT_MS") || "6000"),
+    grokTimeoutMs: Number(read("GROK_TIMEOUT_MS") || "30000"),
     recordTimeoutMs: Number(read("RECORD_TIMEOUT_MS") || "120000"),
     octoparseEnabled: read("OCTOPARSE_ENABLED") === "1",
     openRouterApiKey: read("OPENROUTER_API_KEY"),
     openRouterBaseUrl: (read("OPENROUTER_BASE_URL") || "https://openrouter.ai/api/v1").replace(/\/$/, ""),
     structureModel: read("OPENROUTER_STRUCTURE_MODEL") || "anthropic/claude-haiku-5.5",
     rankModel: read("OPENROUTER_RANK_MODEL") || "anthropic/claude-sonnet-5.5",
+    draftModel: read("OPENROUTER_DRAFT_MODEL") || read("OPENROUTER_STRUCTURE_MODEL") || "anthropic/claude-haiku-5.5",
     simDelayMs: Number(read("SIM_DELAY_MS") || "3000"),
     simCheckinMs: Number(read("SIM_CHECKIN_MS") || "4000"),
     revealMs: Number(read("REVEAL_MS") || "3400"),

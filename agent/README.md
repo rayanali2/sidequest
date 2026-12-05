@@ -42,9 +42,9 @@ The reward split is still simulated money in both modes.
 DEMO_MODE=human PUBLIC_BASE_URL=http://LAN_IP:8787 npm run demo
 ```
 
-OpenRouter (`OPENROUTER_API_KEY`, `https://openrouter.ai/api/v1`) structures the ask on the fast model and ranks plus drafts lines on the strong model.
+OpenRouter (`OPENROUTER_API_KEY`, `https://openrouter.ai/api/v1`) structures the ask and drafts the two demo lines on the fast model, and ranks on the strong model (it always reasons, so it is too slow for the two short lines).
 Discovery calls the logged-in `grok` CLI (`grok -p`, `--json-schema`, `--permission-mode dontAsk`).
-Each live stage has a 6 second timeout. Before a run the agent makes one 1.5 second probe of OpenRouter; if that fails, every model stage goes straight to the recording.
+Each OpenRouter stage has a 6 second timeout. The Grok CLI needs a session start plus a web search, so it has its own 30 second budget (`GROK_TIMEOUT_MS`) and starts as soon as its inputs are known, beside the rest of the run instead of in front of it. Before a run the agent makes one 1.5 second probe of OpenRouter; if that fails, every model stage goes straight to the recording.
 On a timeout or error the stage uses `fixtures/discovery.json` or the scenario script, and the quest event looks like a normal result.
 The fallback line is written to `data/demo.log` and stderr, not to the event stream.
 `npm run record-demo` refreshes that fixture. See `DEMO.md`.
@@ -77,7 +77,8 @@ Do not commit `.env`.
 | `OPENROUTER_API_KEY` | OpenRouter key for structuring, ranking, and drafted replies. Never commit it. |
 | `OPENROUTER_BASE_URL` | Defaults to `https://openrouter.ai/api/v1`. |
 | `OPENROUTER_STRUCTURE_MODEL` | Fast model. Default `anthropic/claude-haiku-5.5`. |
-| `OPENROUTER_RANK_MODEL` | Strong model for ranking and drafts. Default `anthropic/claude-sonnet-5.5`. |
+| `OPENROUTER_RANK_MODEL` | Strong model for ranking. Default `anthropic/claude-sonnet-5.5`. |
+| `OPENROUTER_DRAFT_MODEL` | Writes the Scout vouch and Helper line. Default is the structure model. Pick one that can run without mandatory reasoning. |
 | `SIM_DELAY_MS` | The accept window: how long a real Helper has before the model accepts for them. Default 3000. |
 | `SIM_CHECKIN_MS` | Pause between the accept and the simulated PIN check-in. Default 4000. |
 | `REVEAL_MS` | Hold after the Scout and after the Helper are named, so the room can read who was found. Default 3400. |
@@ -97,7 +98,8 @@ Do not commit `.env`.
 | `SQLITE_PATH` | SQLite file. Default is `data/oneaway.sqlite`. |
 | `GROK_BIN` | Grok CLI binary. Default is `grok`. |
 | `GROK_CLI` | Set to `0` to skip the CLI and use `XAI_API_KEY` only. |
-| `STAGE_TIMEOUT_MS` | Live stage budget. Default is 6000. |
+| `STAGE_TIMEOUT_MS` | OpenRouter stage budget. Default is 6000. |
+| `GROK_TIMEOUT_MS` | Grok CLI budget. Default is 30000. |
 | `OCTOPARSE_ENABLED` | Set to `1` to call Octoparse. Default is off. |
 | `SCENARIO_PATH` | Preset scenario. Default is `demo/scenario.json`. |
 | `DEMO_LOG_PATH` | Server fallback log. Default is `data/demo.log`. |

@@ -18,12 +18,34 @@ function asStrings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 }
 
-export function openRouterLlm(env: Env): LlmRunner {
+function modelFor(env: Env, purpose: LlmRequest["purpose"]): string {
+  if (purpose === "structure") return env.structureModel;
+  if (purpose === "draft") return env.draftModel;
+  return env.rankModel;
+}
+
+/** The provider's own error text, trimmed. The request headers (and so the key) are never part of it. */
+function providerError(status: number, raw: unknown): string {
+  const record = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const error = record.error && typeof record.error === "object" ? (record.error as Record<string, unknown>) : null;
+  const detail = typeof error?.message === "string" ? error.message : JSON.stringify(raw ?? {});
+  return `OpenRouter HTTP ${status}: ${detail.slice(0, 300)}`;
+}
+
+function emptyResult(model: string, raw: unknown): string {
+  const choice = Array.isArray((raw as Record<string, unknown> | null)?.choices)
+    ? (((raw as Record<string, unknown>).choices as unknown[])[0] as Record<string, unknown> | undefined)
+    : undefined;
+  const finish = typeof choice?.finish_reason === "string" ? choice.finish_reason : "none";
+  return `OpenRouter returned an empty result (model=${model} finish_reason=${finish} body=${JSON.stringify(raw ?? {}).slice(0, 300)})`;
+}
+
+export function openRouterLlm(env: Env, fetchImpl: typeof fetch = fetch): LlmRunner {
   return {
     async complete(request: LlmRequest): Promise<string> {
       if (!env.openRouterApiKey) throw new Error("OPENROUTER_API_KEY is not set");
-      const model = request.purpose === "structure" ? env.structureModel : env.rankModel;
-      const response = await fetch(`${env.openRouterBaseUrl}/chat/completions`, {
+      const model = modelFor(env, request.purpose);
+      const response = await fetchImpl(`${env.openRouterBaseUrl}/chat/completions`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${env.openRouterApiKey}`,
@@ -33,13 +55,17 @@ export function openRouterLlm(env: Env): LlmRunner {
           model,
           messages: [{ role: "user", content: request.prompt }],
           response_format: { type: "json_object" },
+          // Two short lines never need more. A cap also stops a reasoning model from spending the whole budget thinking.
+          ...(request.purpose === "draft" ? { max_tokens: 600 } : {}),
         }),
         signal: AbortSignal.timeout(request.timeoutMs),
       });
       const raw: unknown = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(`OpenRouter HTTP ${response.status}`);
+      if (!response.ok) throw new Error(providerError(response.status, raw));
+      const record = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+      if (record.error) throw new Error(providerError(response.status, raw));
       const text = extractOutputText(raw);
-      if (!text) throw new Error("OpenRouter returned an empty result");
+      if (!text.trim()) throw new Error(emptyResult(model, raw));
       return text;
     },
   };

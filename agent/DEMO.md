@@ -15,14 +15,14 @@ Rayan knows both, and Rythm works at Magic Hour. Rythm's role is blank and edita
 
 `npm run demo` validates the scenario and listens on `0.0.0.0`.
 It then runs the scenario with no approval step.
-These stages have an 6 second budget (`STAGE_TIMEOUT_MS`):
+The OpenRouter stages have a 6 second budget (`STAGE_TIMEOUT_MS`). The Grok stage has 30 seconds (`GROK_TIMEOUT_MS`) and runs beside the visible run, so a slow search never delays it:
 
 - Structure the ask with OpenRouter (`OPENROUTER_STRUCTURE_MODEL`, default `anthropic/claude-haiku-5.5`).
 - Rank the scenario contacts with OpenRouter (`OPENROUTER_RANK_MODEL`, default `anthropic/claude-sonnet-5.5`). The Scout is the contact whose `x_handle` is `scout_x_handle`.
 - Hop one ranks the requester's onboarded contacts and picks the Scout.
 - Hop two ranks that Scout's own contacts and picks the Helper.
 - Grok enriches the Helper's public profile, web search on.
-- Draft Rythm's vouch and Runbo's accept line with the rank model.
+- Draft Rythm's vouch and Runbo's accept line with the draft model (`OPENROUTER_DRAFT_MODEL`, default the structure model).
 
 The helper link uses the LAN address, and the terminal prints that URL as a QR code.
 Then the process waits `SIM_DELAY_MS` (default 3 seconds; the stage runbook uses 30). The wait ends the moment a phone accepts.
@@ -38,6 +38,8 @@ A phone that accepts during the first wait keeps the quest. The model still chec
 A live model or Grok call that times out or throws uses that file, or the `script` lines in the scenario, and continues.
 The quest event does not say that a fallback happened.
 stderr and `data/demo.log` get a line like `fallback stage=discover reason=...`.
+A stage that works live logs `live stage=draft ms=2404` instead, so a clean run has no `fallback` line.
+The Grok result can land after the invite: it is added to the quest as a `discover` event when it arrives.
 
 The Helper in this demo is the scenario's Helper (Runbo Li), not a person invented from an empty search.
 Grok's own candidate list is still stored on the discover event.
