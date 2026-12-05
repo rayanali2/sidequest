@@ -12,6 +12,7 @@ scripts/fake-delivery-shim/ points those two URLs here when FAKE_DELIVERY_BASE i
 the backend is untouched. This server keeps what it was sent in memory:
 
     GET    /outbox          every message so far, oldest first: {"messages": [{id, channel, to, subject, text}]}
+                            (a browser, which asks for text/html, gets a readable inbox instead; ?format=json forces JSON)
     DELETE /outbox          forget them
     POST   /emails          what Resend's API takes  -> {"id": "re_fake..."}
     POST   /2010-04-01/Accounts/<sid>/Messages.json   what Twilio's takes (form) -> {"sid": "SM..."}
@@ -31,6 +32,107 @@ from urllib.parse import parse_qsl
 LOCK = threading.Lock()
 COUNT = itertools.count(1)
 MESSAGES: list[dict] = []
+
+
+# The inbox a person reads in a browser: newest first, updated every second and a half, each OneAway link
+# as a button to open it or copy it (Runbo's link goes in a different browser from Rythm's). Built with
+# textContent only, so a message can't inject markup.
+PAGE = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outbox</title>
+<style>
+:root { color-scheme: light dark; --bg: #f6f6f3; --card: #fff; --ink: #1b1b18; --muted: #6b6b63; --line: #e3e3dc;
+  --accent: #2f6b2f; --accent-ink: #fff; --sms: #e7f0e2; --sms-ink: #2f5b22; --email: #e5ecf5; --email-ink: #2b4a75; --new: #fff6d6; }
+@media (prefers-color-scheme: dark) { :root { --bg: #111210; --card: #1b1c19; --ink: #ecece6; --muted: #9a9a90; --line: #2c2d29;
+  --accent: #cfe89a; --accent-ink: #162010; --sms: #22301c; --sms-ink: #bfe0a6; --email: #1d2733; --email-ink: #a9c4e8; --new: #2e2a17; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 26px; margin: 0 0 4px; }
+.lede { color: var(--muted); margin: 0 0 20px; }
+.empty { border: 1px dashed var(--line); border-radius: 12px; padding: 28px; text-align: center; color: var(--muted); }
+article { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin: 0 0 12px; transition: background 1.5s; }
+article.fresh { background: var(--new); }
+header { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; margin-bottom: 8px; }
+.badge { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 10px; }
+.SMS { background: var(--sms); color: var(--sms-ink); }
+.EMAIL { background: var(--email); color: var(--email-ink); }
+.to { font-weight: 600; overflow-wrap: anywhere; }
+.num { margin-left: auto; color: var(--muted); font-size: 13px; }
+.subject { font-weight: 600; margin: 0 0 6px; }
+.text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; color: var(--ink); }
+.text a { color: inherit; }
+.links { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.link { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.link a.open { background: var(--accent); color: var(--accent-ink); text-decoration: none; font-weight: 600; border-radius: 8px; padding: 8px 14px; }
+.link button { font: inherit; background: none; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+.link code { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+</style></head>
+<body><main>
+<h1>Outbox</h1>
+<p class="lede">Every text and email this local stack sent. Nothing left this Mac. Newest first, updates by itself.</p>
+<div id="list"><p class="empty">Nothing sent yet.</p></div>
+</main>
+<script>
+const KINDS = { s: "Scout link", h: "Helper link", c: "Check-in", invite: "Friend invite", stripe: "Stripe" };
+const seen = new Set();
+let first = true;
+function kind(url) {
+  try { const part = new URL(url).pathname.split("/")[1]; return KINDS[part] || "Link"; } catch { return "Link"; }
+}
+function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+function render(messages) {
+  const list = document.getElementById("list");
+  if (!messages.length) { list.replaceChildren(el("p", "empty", "Nothing sent yet.")); return; }
+  const cards = messages.slice().reverse().map((m) => {
+    const card = el("article");
+    if (!first && !seen.has(m.id)) card.className = "fresh";
+    const head = el("header");
+    head.append(el("span", "badge " + m.channel, m.channel === "SMS" ? "Text" : "Email"), el("span", "to", "to " + m.to), el("span", "num", "#" + m.id));
+    card.append(head);
+    if (m.subject) card.append(el("p", "subject", m.subject));
+    const body = el("p", "text");
+    const urls = [];
+    for (const piece of m.text.split(/(https?:\\/\\/\\S+)/)) {
+      if (/^https?:\\/\\//.test(piece)) {
+        const url = piece.replace(/[).,]+$/, "");
+        urls.push(url);
+        const a = el("a", null, url); a.href = url; a.target = "_blank"; a.rel = "noopener";
+        body.append(a, piece.slice(url.length));
+      } else body.append(piece);
+    }
+    card.append(body);
+    if (urls.length) {
+      const links = el("div", "links");
+      for (const url of urls) {
+        const row = el("div", "link");
+        const open = el("a", "open", "Open " + kind(url)); open.href = url; open.target = "_blank"; open.rel = "noopener";
+        const copy = el("button", null, "Copy link");
+        copy.type = "button";
+        copy.onclick = async () => { try { await navigator.clipboard.writeText(url); copy.textContent = "Copied"; } catch { copy.textContent = "Copy failed"; } setTimeout(() => (copy.textContent = "Copy link"), 1500); };
+        row.append(open, copy, el("code", null, url));
+        links.append(row);
+      }
+      card.append(links);
+    }
+    return card;
+  });
+  list.replaceChildren(...cards);
+  messages.forEach((m) => seen.add(m.id));
+  first = false;
+}
+let last = "";
+async function poll() {
+  try {
+    const raw = await (await fetch("/outbox?format=json", { cache: "no-store" })).text();
+    if (raw !== last) { last = raw; render(JSON.parse(raw).messages); }
+  } catch { /* the stack stopped; keep what is on screen */ }
+}
+poll();
+setInterval(poll, 1500);
+</script>
+</body></html>
+"""
 
 
 def store(channel: str, to: str, subject: str, text: str) -> dict:
@@ -58,7 +160,15 @@ class Handler(BaseHTTPRequestHandler):
         return self.rfile.read(int(self.headers.get("Content-Length") or 0))
 
     def do_GET(self):
-        if self.path == "/outbox":
+        path, _, query = self.path.partition("?")
+        if path == "/outbox":
+            if "text/html" in (self.headers.get("Accept") or "") and "format=json" not in query:
+                raw = PAGE.encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                return self.wfile.write(raw)
             with LOCK:
                 return self.reply(200, {"messages": list(MESSAGES)})
         if self.path == "/health":
