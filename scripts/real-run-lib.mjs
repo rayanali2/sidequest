@@ -67,8 +67,10 @@ export async function bootRealStack({ log = console.log } = {}) {
       DATABASE_URL: `sqlite:///${path.join(scratch, "db.sqlite3")}`,
       LINK_SIGNING_SECRET: "local-rehearsal-only",
       PUBLIC_BASE_URL: webOrigin,
-      // Recorded model answers, no search: the ranking is the same on every machine.
-      QUESTMASTER_FIXTURES: "true",
+      // No model and no search: every AI step uses its rule or template, built from the quest's own facts, so the
+      // ranking is the same on every machine. (The recorded answers in questmaster/fixtures/ describe one fixed ask,
+      // "…at Stan HQ today", and would put that place and time into every message.)
+      QUESTMASTER_FIXTURES: "false",
       // Resend and Twilio, but pointed at the local sink by the shim: the text goes where a phone would get it.
       FAKE_DELIVERY_BASE: sink,
       PYTHONPATH: path.join(repoRoot, "scripts", "fake-delivery-shim"),

@@ -132,6 +132,19 @@ class SmsInTheLoopTests(TestCase):
         named = emails.helper_sms(route, "L", stand_in=True)
         self.assertTrue(named.startswith("AI stand-in for Rythm: Rythm Panchal (a friend of Rayan) referred you"))
 
+    def test_the_ask_ends_with_one_stop_whether_or_not_it_had_one(self) -> None:
+        Route.objects.filter(pk=self.route.pk).update(helper_contact=self.runbo, vouch="fits")
+        for ask, shown in [
+            ("A 5-minute intro chat, at Stan HQ today.", "at Stan HQ today. "),
+            ("A 5-minute intro chat, at Stan HQ today", "at Stan HQ today. "),
+            ("Who knows a founder?", "a founder? "),
+        ]:
+            Quest.objects.filter(pk=self.quest.pk).update(ask=ask, structured=None)
+            route = Route.objects.select_related("quest__requester", "scout", "helper_contact").get(pk=self.route.pk)
+            for text in (emails.scout_sms(route.quest, "L"), emails.helper_sms(route, "L")):
+                self.assertIn(shown, text)
+                self.assertNotRegex(text, r"[.?!]\.")
+
     def test_a_long_ask_is_cut_but_the_link_never_is(self) -> None:
         Quest.objects.filter(pk=self.quest.pk).update(ask="word " * 100, structured=None)
         quest = Quest.objects.select_related("requester").get(pk=self.quest.pk)

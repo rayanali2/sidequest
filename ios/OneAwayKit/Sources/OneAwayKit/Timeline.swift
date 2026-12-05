@@ -43,6 +43,17 @@ public struct Timeline: Equatable, Sendable {
         return nil
     }
 
+    /// The Scout's part is done: they sent the invite on to a Helper (or the Helper already said yes, and a
+    /// reschedule only asks the Helper again). A Helper's no, an escalation or a new Scout makes it theirs again.
+    public var scoutIsDone: Bool {
+        let routing: Set<String> = [
+            "scout_picked", "dispatched", "route_pending", "route_vouched", "route_forwarded",
+            "route_accepted", "route_declined", "route_escalated", "route_expired",
+        ]
+        guard let last = events.last(where: { routing.contains($0.type) }) else { return false }
+        return last.type == "route_forwarded" || last.type == "route_accepted"
+    }
+
     public var rows: [TimelineRow] {
         events.compactMap { event in
             guard let (title, weight) = Timeline.label(for: event) else { return nil }

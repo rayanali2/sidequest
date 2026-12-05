@@ -64,7 +64,12 @@ final class RequesterFlowTests: XCTestCase {
         let suggested = (card["suggested_helpers"] as! [[String: Any]])[0]
         let vouched = try Backend.post("scout/\(scout)/vouch", ["contact_id": suggested["contact_id"]!, "vouch": "Knows this cold"]) as! [String: Any]
         let helper = (vouched["helper_link"] as! String).components(separatedBy: "/").last!
+        // Until the Scout sends it on, the Requester can send them their link; after that the button is gone.
+        let scoutButton = app.buttons["Send Rythm Panchal their link"]
+        XCTAssertTrue(scoutButton.waitForExistence(timeout: 10))
         _ = try Backend.post("scout/\(scout)/forward", ["channel": "COPY"])
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: scoutButton)
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 10), .completed, "the Scout's link is still offered after they sent it on")
         _ = try Backend.post("helper/\(helper)/accept", ["qualified": true, "available": true])
 
         // The timeline shows it happened, and the meetup appears with the Helper's name.

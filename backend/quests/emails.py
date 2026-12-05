@@ -128,6 +128,12 @@ def _short(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
+def _sentence(text: str) -> str:
+    """End with exactly one stop: "…today." stays as it is, "…today" gets a period, never "…today.."."""
+    text = text.rstrip()
+    return text if text.endswith((".", "!", "?", "…")) else f"{text}."
+
+
 def _short_share(quest: Quest, role: str) -> str:
     from quests.scout import reward_view
 
@@ -140,7 +146,7 @@ def _short_share(quest: Quest, role: str) -> str:
 def scout_sms(quest: Quest, link: str) -> str:
     requester = _first(quest.requester.display_name, "A friend")
     ask = _short((quest.structured or {}).get("structured_ask") or quest.ask, 90)
-    return f"{requester} needs a quick favor: {ask}.{_short_share(quest, 'SCOUT')} Pick someone and vouch: {link}"
+    return f"{requester} needs a quick favor: {_sentence(ask)}{_short_share(quest, 'SCOUT')} Pick someone and vouch: {link}"
 
 
 def helper_sms(route: Route, link: str, *, stand_in: bool = False) -> str:
@@ -152,6 +158,6 @@ def helper_sms(route: Route, link: str, *, stand_in: bool = False) -> str:
     ask = _short((quest.structured or {}).get("structured_ask") or quest.ask, 90)
     prefix = f"AI stand-in for {stand_in_for(route)}: " if stand_in else ""
     return (
-        f"{prefix}{referrer[0].upper()}{referrer[1:]} referred you for {requester}'s request: {ask}."
+        f"{prefix}{referrer[0].upper()}{referrer[1:]} referred you for {requester}'s request: {_sentence(ask)}"
         f"{_short_share(quest, 'HELPER')} Details, accept or opt out: {link}"
     )

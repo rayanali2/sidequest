@@ -34,9 +34,10 @@ backend: ## Run the Django backend over ASGI on :8000
 	cd backend && uv run uvicorn config.asgi:application --reload --port 8000
 
 # Every outside-service key from .env set empty: nothing reaches Stripe, email, SMS, search or a model.
+# No recorded answers either: each AI step uses its rule or template, so the text matches the quest that was typed.
 OFFLINE = STRIPE_SECRET_KEY= STRIPE_PUBLISHABLE_KEY= STRIPE_WEBHOOK_SECRET= OPENROUTER_API_KEY= EXA_API_KEY= \
 	BRAVE_SEARCH_API_KEY= RESEND_API_KEY= TWILIO_ACCOUNT_SID= TWILIO_AUTH_TOKEN= TWILIO_API_KEY_SID= \
-	TWILIO_API_KEY_SECRET= QUESTMASTER_FIXTURES=true
+	TWILIO_API_KEY_SECRET= QUESTMASTER_FIXTURES=false
 
 backend-offline: ## The backend with every outside-service key blanked, for browser tests and demos that must not send or charge anything
 	cd backend && $(OFFLINE) uv run uvicorn config.asgi:application --port 8000

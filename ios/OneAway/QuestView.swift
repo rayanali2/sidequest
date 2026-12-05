@@ -33,7 +33,8 @@ struct QuestView: View {
             if model.status == .created {
                 startSection
             }
-            if let link = model.scoutLink, model.status == .scouting || model.status == .vouched {
+            // Only while the Scout still has a step: once they sent the invite on, their link has nothing left to do.
+            if let link = model.scoutLink, model.status == .scouting || model.status == .vouched, !model.timeline.scoutIsDone {
                 Section {
                     ShareLink(item: link.scoutLink) {
                         Text("Send \(link.scout.displayName) their link")
