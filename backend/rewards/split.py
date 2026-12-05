@@ -16,6 +16,11 @@ class SplitError(ValueError):
     pass
 
 
+def money_text(cents: int, currency: str) -> str:
+    """e.g. 2000, "CAD" -> "$20.00 CAD"."""
+    return f"${cents / 100:,.2f} {currency}"
+
+
 @dataclass(frozen=True)
 class Split:
     total_cents: int

@@ -69,6 +69,11 @@ class Quest(models.Model):
     scout_ranking = models.JSONField(null=True, blank=True, help_text="Ordered Scout ids from ranking")
     payment_intent_id = models.CharField(max_length=64, blank=True)
     payment_status = models.CharField(max_length=20, choices=PaymentStatus.choices, default=PaymentStatus.NONE)
+    payment_charge_id = models.CharField(max_length=64, blank=True, help_text="Ties the reward Transfers to the charge")
+    payment_error = models.CharField(max_length=200, blank=True, help_text="Last decline reason, for the Requester")
+    payment_retry_at = models.DateTimeField(
+        null=True, blank=True, help_text="When the worker should retry an unfinished capture/release"
+    )
     idempotency_key = models.CharField(max_length=64, null=True, blank=True, unique=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

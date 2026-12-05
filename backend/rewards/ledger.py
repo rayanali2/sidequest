@@ -21,15 +21,11 @@ from quests.event_types import EventType
 from quests.events import record_event
 from quests.models import Event, Quest, Route
 from rewards.models import LedgerEntry
-from rewards.split import SplitError, check_allocation, split_reward
+from rewards.split import SplitError, check_allocation, money_text, split_reward
 
 logger = logging.getLogger(__name__)
 
 QS = Quest.Status
-
-
-def _money(cents: int, currency: str) -> str:
-    return f"${cents / 100:,.2f} {currency}"
 
 
 def _assert_distinct(quest: Quest, route: Route) -> None:
@@ -99,8 +95,8 @@ def allocate(quest_id) -> list[LedgerEntry]:
             actor="system",
             actor_kind=Event.ActorKind.SYSTEM,
             summary=(
-                f"Reward split (simulated): {_money(split.helper_cents, split.currency)} to {helper_name}, "
-                f"{_money(split.scout_cents, split.currency)} to {scout_name}."
+                f"Reward split (simulated): {money_text(split.helper_cents, split.currency)} to {helper_name}, "
+                f"{money_text(split.scout_cents, split.currency)} to {scout_name}."
             ),
             data={
                 "cash": True,

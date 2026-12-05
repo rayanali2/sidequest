@@ -38,6 +38,39 @@ class SplitSerializer(serializers.Serializer):
     simulated = serializers.BooleanField(help_text="Always true: Stripe test mode, never real money")
 
 
+class PaymentSerializer(serializers.Serializer):
+    """Stripe test-mode payment state for a cash quest (SID-137/138). Separate from quest status."""
+
+    required = serializers.BooleanField(
+        help_text="A card hold is needed before dispatch (cash quest, Stripe on). False: skip the card step"
+    )
+    status = serializers.ChoiceField(choices=Quest.PaymentStatus.choices)
+    test_mode = serializers.BooleanField(help_text="Always true: Stripe test mode, never real money")
+    amount_cents = serializers.IntegerField()
+    currency = serializers.CharField()
+    intent_id = serializers.CharField(allow_null=True, help_text="Stripe test-mode PaymentIntent id, for the receipt")
+    error = serializers.CharField(allow_null=True, help_text="Why the last card was declined")
+    message = serializers.CharField(help_text="One line for the Requester's screen")
+    label = serializers.CharField()
+
+
+class RequesterPaymentSerializer(PaymentSerializer):
+    client_secret = serializers.CharField(
+        allow_null=True,
+        help_text="For PaymentSheet (iOS) / Payment Element (web) while the card is still needed; null otherwise",
+    )
+    publishable_key = serializers.CharField(allow_null=True, help_text="pk_test_... (public by design)")
+
+
+class PaymentRequestSerializer(serializers.Serializer):
+    test_card = serializers.RegexField(
+        r"^pm_card_[A-Za-z0-9_]+$",
+        required=False,
+        help_text="Confirm on the server with a Stripe test PaymentMethod (pm_card_visa, pm_card_bypassPending, "
+        "pm_card_chargeDeclined). Leave out to confirm on the device with the client secret",
+    )
+
+
 class QuestCreateSerializer(serializers.Serializer):
     """The one-button form (§3B). Amounts are integer cents; the client converts dollars once."""
 
@@ -124,13 +157,14 @@ class QuestSerializer(serializers.ModelSerializer):
     deadline = serializers.SerializerMethodField(
         help_text="The step being waited on and when it times out ({step, due_at}), for a countdown"
     )
+    payment = serializers.SerializerMethodField(help_text="Stripe test-mode card hold, charge or release")
 
     class Meta:
         model = Quest
         fields = [
             "id", "ask", "criteria", "success_condition", "mode", "location", "call_link", "window_start",
             "window_end", "duration_minutes", "reward_type", "perk", "reward_cents", "currency", "helper_share_pct",
-            "status", "payment_status", "split", "structured", "meetup", "deadline", "stand_in_enabled",
+            "status", "payment_status", "payment", "split", "structured", "meetup", "deadline", "stand_in_enabled",
             "viewer_token", "created_at",
         ]  # fmt: skip
         read_only_fields = fields
@@ -155,6 +189,12 @@ class QuestSerializer(serializers.ModelSerializer):
         from quests.deadlines import current
 
         return current(quest)
+
+    @extend_schema_field(PaymentSerializer)
+    def get_payment(self, quest: Quest) -> dict:
+        from rewards.payments import view
+
+        return view(quest)
 
     def get_viewer_token(self, quest: Quest) -> str:
         from quests.access import viewer_token

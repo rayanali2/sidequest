@@ -28,10 +28,12 @@ from quests.serializers import (
     ConfirmRequest,
     ConfirmResult,
     ManualScoutPickSerializer,
+    PaymentRequestSerializer,
     QuestCreateSerializer,
     QuestEventPage,
     QuestEventSerializer,
     QuestSerializer,
+    RequesterPaymentSerializer,
     ScoutDispatchSerializer,
     SplitSerializer,
 )
@@ -239,7 +241,8 @@ def quest_pick_scout(request: Request, quest_id: uuid.UUID) -> Response:
     request=None,
     responses={202: QuestSerializer, 200: QuestSerializer},
     description="The one button: rank Scouts and dispatch to the best one, in the background. Watch the live "
-    "timeline. Safe to call twice (200 with the current state, no second run).",
+    "timeline. Safe to call twice (200 with the current state, no second run). A cash quest with Stripe on "
+    "needs its bounty held first: 402 PAYMENT_REQUIRED (see /payment) or 402 PAYMENT_DECLINED.",
 )
 @api_view(["POST"])
 def quest_run(request: Request, quest_id: uuid.UUID) -> Response:
@@ -249,6 +252,34 @@ def quest_run(request: Request, quest_id: uuid.UUID) -> Response:
     started = start_run(quest)
     quest.refresh_from_db()
     return Response(QuestSerializer(quest).data, status=status.HTTP_202_ACCEPTED if started else status.HTTP_200_OK)
+
+
+@extend_schema(
+    operation_id="quest_payment",
+    methods=["GET"],
+    request=None,
+    responses=RequesterPaymentSerializer,
+    description="The bounty's Stripe test-mode state, read back from Stripe while the card is still needed.",
+)
+@extend_schema(
+    operation_id="quest_payment_prepare",
+    methods=["POST"],
+    request=PaymentRequestSerializer,
+    responses=RequesterPaymentSerializer,
+    description="Hold the bounty: creates the PaymentIntent (manual capture, once per quest) and returns its "
+    "client secret for PaymentSheet / Payment Element. With `test_card`, the server confirms it instead. "
+    "A decline comes back as status FAILED with the reason; then call /run once status is AUTHORIZED.",
+)
+@api_view(["GET", "POST"])
+def quest_payment(request: Request, quest_id: uuid.UUID) -> Response:
+    from rewards.payments import requester_view
+
+    quest = get_object_or_404(Quest, pk=quest_id, requester=request.user)
+    if request.method == "GET":
+        return Response(requester_view(quest, create=False))
+    serializer = PaymentRequestSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    return Response(requester_view(quest, create=True, test_card=serializer.validated_data.get("test_card")))
 
 
 CheckinCode = inline_serializer(

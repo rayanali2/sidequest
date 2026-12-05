@@ -52,3 +52,14 @@ class LedgerEntry(models.Model):
 
     def __str__(self) -> str:
         return f"{self.recipient_role} {self.amount_cents} {self.currency} ({self.status})"
+
+
+class StripeEvent(models.Model):
+    """Webhook deliveries already handled (SID-142). Stripe may send one event twice or out of order."""
+
+    event_id = models.CharField(max_length=80, unique=True)
+    type = models.CharField(max_length=80)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"{self.type} {self.event_id}"
