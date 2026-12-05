@@ -13,6 +13,7 @@ from typing import Any
 from django.db import transaction
 from django.dispatch import Signal
 
+from quests.event_types import EventType
 from quests.models import Event, Quest
 
 # Sent after the surrounding transaction commits, with `event=<Event>`. The SSE stream and
@@ -60,6 +61,8 @@ def record_event(
     data: dict[str, Any] | None = None,
 ) -> Event:
     """Write one sanitized Event and announce it once the transaction commits."""
+    if type not in EventType.values:
+        raise ValueError(f"Unknown event type {type!r}; add it to quests.event_types.EventType.")
     event = Event.objects.create(
         quest=quest,
         actor=sanitize_text(actor)[:120],

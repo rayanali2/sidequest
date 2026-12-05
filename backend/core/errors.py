@@ -14,6 +14,8 @@ import logging
 from enum import StrEnum
 from typing import Any
 
+from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+from django.http import Http404
 from rest_framework import exceptions, status
 from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
@@ -104,6 +106,11 @@ def error_body(code: ErrorCode | str, message: str, fields: dict[str, Any] | Non
 def _code_for(exc: Exception) -> ErrorCode:
     if isinstance(exc, ApiError):
         return exc.error_code
+    # Django's own exceptions, which DRF converts to NotFound / PermissionDenied responses.
+    if isinstance(exc, Http404):
+        return ErrorCode.NOT_FOUND
+    if isinstance(exc, DjangoPermissionDenied):
+        return ErrorCode.PERMISSION_DENIED
     for cls, code in _DRF_CODES.items():
         if isinstance(exc, cls):
             return code

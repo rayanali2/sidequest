@@ -115,6 +115,14 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "accounts.User"
 
+# Signs Scout/Helper/viewer links. Falls back to SECRET_KEY in dev only.
+LINK_SIGNING_SECRET = os.environ.get("LINK_SIGNING_SECRET") or SECRET_KEY
+
+# Server-Sent Events (SID-47): DB poll interval, heartbeat, and max stream lifetime (seconds).
+SSE_POLL_SECONDS = float(os.environ.get("SSE_POLL_SECONDS", "0.5"))
+SSE_HEARTBEAT_SECONDS = float(os.environ.get("SSE_HEARTBEAT_SECONDS", "15"))
+SSE_MAX_SECONDS = float(os.environ.get("SSE_MAX_SECONDS", "1800"))
+
 # Contact identifiers are HMAC-hashed for the cross-Scout do-not-contact list.
 CONTACT_HASH_SECRET = os.environ.get("CONTACT_HASH_SECRET") or SECRET_KEY
 DEFAULT_PHONE_REGION = os.environ.get("DEFAULT_PHONE_REGION", "CA")
@@ -133,6 +141,12 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
     "SORT_OPERATIONS": True,
+    # Stable enum names so generated clients don't rename them between runs.
+    "ENUM_NAME_OVERRIDES": {
+        "QuestStatusEnum": "quests.models.Quest.Status",
+        "EventTypeEnum": "quests.event_types.EventType",
+        "ActorKindEnum": "quests.models.Event.ActorKind",
+    },
     "POSTPROCESSING_HOOKS": [
         "drf_spectacular.hooks.postprocess_schema_enums",
         "core.schema.add_error_envelope",

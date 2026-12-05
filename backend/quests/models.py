@@ -63,6 +63,7 @@ class Quest(models.Model):
     expiry = models.DateTimeField(null=True, blank=True)
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.CREATED, db_index=True)
     stand_in_enabled = models.BooleanField(default=False)
+    is_test = models.BooleanField(default=False, help_text="Seeded/rehearsal data; excluded from /metrics by default")
     structured = models.JSONField(null=True, blank=True, help_text="QuestMaster structuring/screening output")
     scout_ranking = models.JSONField(null=True, blank=True, help_text="Ordered Scout ids from ranking")
     payment_intent_id = models.CharField(max_length=64, blank=True)
