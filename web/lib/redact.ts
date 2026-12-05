@@ -39,9 +39,13 @@ export function redactStep(raw: unknown): unknown | null {
       };
     case "invite": {
       const split = record(evidence.split);
+      const human = evidence.mode === "human";
       return {
         ...base,
         evidence: {
+          mode: human ? "human" : "simulated",
+          // Only a real phone needs the PIN, so the requester can read it out. A stand-in run never shows one.
+          pin: human ? str(evidence.pin, 8) : "",
           link: str(evidence.link, 700),
           via: str(evidence.via, 20),
           requester: str(evidence.requester, 80),
@@ -69,6 +73,7 @@ export function redactStep(raw: unknown): unknown | null {
       };
     case "error":
     case "cancel":
+    case "expire":
       return { ...base, evidence: {} };
     default:
       return null;
@@ -90,7 +95,11 @@ export function redactedStream(body: ReadableStream<Uint8Array>): ReadableStream
       if (line.startsWith("id:")) id = line.slice(3).trim();
       if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
     }
-    if (!data.length) return;
+    // A comment-only frame is the agent's heartbeat. Pass it on so a dead link shows up as silence.
+    if (!data.length) {
+      if (frame.split(/\r?\n/).some((line) => line.startsWith(": ping"))) controller.enqueue(encoder.encode(": ping\n\n"));
+      return;
+    }
     let parsed: unknown;
     try { parsed = JSON.parse(data.join("\n")); } catch { return; }
     let out: unknown = null;

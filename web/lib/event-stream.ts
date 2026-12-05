@@ -1,4 +1,6 @@
 export interface EventFrame {
+  /** The SSE id, when the frame carried one. A reconnect sends the last one back. */
+  id?: string;
   event: string;
   data: unknown;
 }
@@ -10,15 +12,19 @@ export async function* readEventStream(body: ReadableStream<Uint8Array>): AsyncG
 
   function parse(frame: string): EventFrame | undefined {
     let event = "message";
+    let id: string | undefined;
+    let beat = false;
     const data: string[] = [];
 
     for (const line of frame.split(/\r?\n/)) {
       if (line.startsWith("event:")) event = line.slice(6).trim();
+      if (line.startsWith("id:")) id = line.slice(3).trim();
       if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
+      if (line.startsWith(": ping")) beat = true;
     }
 
-    if (!data.length) return;
-    return { event, data: JSON.parse(data.join("\n")) };
+    if (!data.length) return beat ? { event: "ping", data: null } : undefined;
+    return { id, event, data: JSON.parse(data.join("\n")) };
   }
 
   try {

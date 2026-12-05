@@ -336,6 +336,24 @@ button:enabled { cursor: pointer; }
 .invite-qr-code svg { display: block; width: 100%; height: 100%; }
 .invite-qr figcaption { font: 500 0.6875rem/1.4 var(--font-label); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted-foreground); }
 
+.pin-form { display: grid; gap: 0.6rem; width: 100%; }
+.pin-input {
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid var(--control-edge);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--foreground);
+  font: 700 1.5rem/1 var(--font-label);
+  letter-spacing: 0.4em;
+  text-align: center;
+}
+.pin-input:focus { outline: none; border-color: var(--accent); }
+.pin-input::placeholder { letter-spacing: 0.1em; font-size: 0.875rem; font-weight: 500; color: var(--muted-foreground); }
+.pin-code { margin: 0.55rem 0 0.2rem; font: 700 2rem/1 var(--font-label); letter-spacing: 0.3em; color: var(--accent); animation: reveal-rise 600ms var(--ease) both; }
+.steps .pin-code { margin-top: 0.4rem; }
+
 .candidate-showcase { min-width: 0; border-top: 1px solid var(--control-edge); }
 .candidate-showcase p { font-size: 0.6875rem; letter-spacing: 0.08em; }
 .candidate-showcase .opacity-50 { opacity: 0.83; }
@@ -403,7 +421,7 @@ button:enabled { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   :root { --motion: 0ms; }
   .candidate-showcase * { transition-duration: 0ms; }
-  .reveal *, .done, .invite-qr, .steps .waiting { animation: none !important; }
+  .reveal *, .done, .invite-qr, .pin-code, .steps .waiting { animation: none !important; }
 }
 
 .stand-in {

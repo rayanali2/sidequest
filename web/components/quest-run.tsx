@@ -8,12 +8,13 @@ import { Reveal } from "@/components/reveal";
 import { Route } from "@/components/route";
 import Endless from "@/components/ui/endless";
 import TeamShowcase from "@/components/ui/team-showcase";
-import { onQuestId, streamAgent } from "@/lib/agent-stream";
+import { HumanRunStopped, onQuestId, streamAgent } from "@/lib/agent-stream";
 import { StandIn } from "@/components/stand-in";
 import { candidateArt } from "@/lib/candidate-art";
 import {
   type Candidate,
   cleanAsk,
+  type DemoMode,
   demoCandidates,
   demoHelpers,
   demoLink,
@@ -79,6 +80,8 @@ export function QuestRun() {
   const [seconds, setSeconds] = useState(0);
   const [reachable, setReachable] = useState(false);
   const [questId, setQuestId] = useState("");
+  const [agentMode, setAgentMode] = useState<DemoMode>("simulated");
+  const [stopped, setStopped] = useState<HumanRunStopped["reason"] | "">("");
   const controller = useRef<AbortController | null>(null);
   const relay = useRef<HTMLElement>(null);
 
@@ -91,6 +94,10 @@ export function QuestRun() {
     });
     // A phone cannot open a loopback address, so only offer the code on a LAN or hosted origin.
     setReachable(!["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname));
+    fetch("/api/mode", { cache: "no-store" })
+      .then((response) => response.json())
+      .then((body: { mode?: unknown }) => setAgentMode(body.mode === "human" ? "human" : "simulated"))
+      .catch(() => undefined);
     onQuestId((id) => setQuestId(/^q_[0-9a-f]{16}$/.test(id) ? id : ""));
     return () => {
       onQuestId(undefined);
@@ -102,11 +109,15 @@ export function QuestRun() {
   const helperEvent = events.find((event) => event.kind === "helpers_ranked");
   const sent = events.find((event) => event.kind === "ask_sent");
   const accepted = events.find((event) => event.kind === "helper_accepted");
+  const checkedIn = events.find((event) => event.kind === "check_in_confirmed");
   const reward = events.find((event) => event.kind === "reward_split");
   const invite = sent?.invite;
   const scout = scoutEvent?.candidates[0]?.name;
   const helper = helperEvent?.candidates[0]?.name;
   const requester = sent?.requester || "Rayan";
+  // Human mode: only a real phone accepts and checks in, so the requester reads out the PIN.
+  const human = (sent?.mode ?? agentMode) === "human";
+  const modeLabel = human ? "Live run" : "Simulated demo";
   const foundCandidates = [...(scoutEvent?.candidates ?? []), ...(helperEvent?.candidates ?? [])]
     .sort((first, second) => first.rank - second.rank);
 
@@ -143,6 +154,7 @@ export function QuestRun() {
     setEvents([]);
     setRevealed(null);
     setQuestId("");
+    setStopped("");
     setSubmittedAsk(request);
     setStatus("running");
     window.scrollTo(0, 0);
@@ -190,6 +202,11 @@ export function QuestRun() {
         await play(streamAgent);
       } catch (error) {
         if (runController.signal.aborted) return;
+        // A human run is never replayed from the bundle. It ends here, and the screen says why.
+        if (error instanceof HumanRunStopped) {
+          setStopped(error.reason);
+          throw error;
+        }
         console.warn("OneAway: live stream stopped, continuing with the bundled run.", error);
         // Carry on from the same place with the bundled run, so the stage never restarts.
         await play(streamDemo);
@@ -229,7 +246,7 @@ export function QuestRun() {
             Helper link <span aria-hidden="true">↗</span>
           </Link>
         )}
-        {scene !== "relay" && <span className="meta">Simulated demo</span>}
+        {scene !== "relay" && <span className="meta">{modeLabel}</span>}
       </Masthead>
 
       <p className="sr-only" role="status">{message}</p>
@@ -246,7 +263,7 @@ export function QuestRun() {
 
       <main className="wrap runway">
         <section className="intro" aria-labelledby="title">
-          <p className="kicker"><span className="signal" aria-hidden="true" /> Simulated demo</p>
+          <p className="kicker"><span className="signal" aria-hidden="true" /> {modeLabel}</p>
           <h1 className="display" id="title">You’re closer<br /><span>than you think.</span></h1>
 
           <form className="quest-form" onSubmit={run}>
@@ -275,7 +292,11 @@ export function QuestRun() {
                 </button>
               </div>
             </div>
-            {status === "error" && <p className="helper-text" role="alert">That run was interrupted. Run it again.</p>}
+            {status === "error" && (
+              <p className="helper-text" role="alert">
+                {stopped === "expired" ? "No one answered in time. Run it again." : "That run was interrupted. Run it again."}
+              </p>
+            )}
           </form>
         </section>
 
@@ -298,7 +319,7 @@ export function QuestRun() {
             {steps.map((step) => {
               const result = events.find((event) => event.kind === step.kind);
               const current = active?.kind === step.kind;
-              const waiting = current && step.kind === "helper_accepted";
+              const waiting = current && (step.kind === "helper_accepted" || (human && step.kind === "check_in_confirmed"));
               return (
                 <li key={step.kind} data-step={step.kind} data-done={Boolean(result)} aria-current={current ? "step" : undefined}>
                   <span className="step-marker" aria-hidden="true">{result && "✓"}</span>
@@ -307,9 +328,12 @@ export function QuestRun() {
                     {result && (spoken(result)
                       ? <p className="line"><span className="line-text">“{spoken(result)}”</span><StandIn /></p>
                       : <p>{eventDetail(result)}</p>)}
-                    {waiting && <p className="waiting" aria-label="Waiting for a yes" />}
+                    {waiting && <p className="waiting" aria-label={step.kind === "helper_accepted" ? "Waiting for a yes" : "Waiting for the PIN"} />}
                     {step.kind === "ask_sent" && result && !accepted && status === "running" && reachable && helperHref && (
                       <InviteQr href={helperHref} />
+                    )}
+                    {step.kind === "check_in_confirmed" && !result && human && accepted && !checkedIn && sent?.pin && status === "running" && (
+                      <p className="pin-code" aria-label={`PIN ${sent.pin.split("").join(" ")}`}>{sent.pin}</p>
                     )}
                   </div>
                 </li>

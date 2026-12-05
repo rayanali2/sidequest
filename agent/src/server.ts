@@ -107,7 +107,7 @@ async function handle(
   const url = new URL(req.url ?? "/", env.publicBaseUrl);
   const path = url.pathname;
   if (req.method === "GET" && path === "/health") {
-    send(res, 200, { ok: true });
+    send(res, 200, { ok: true, mode: env.demoMode });
     return;
   }
   if (req.method === "GET" && path === "/metrics") {
@@ -248,7 +248,7 @@ async function handle(
         send(res, result.http, { error: result.error });
         return;
       }
-      send(res, 200, questResource(db, result.quest, env.publicBaseUrl));
+      send(res, 200, { ...questResource(db, result.quest, env.publicBaseUrl), mode: env.demoMode });
       return;
     }
     res.writeHead(303, { Location: `/invite/${token}`, ...cors() });
@@ -279,7 +279,7 @@ async function handle(
         send(res, result.http, { error: result.error });
         return;
       }
-      send(res, 200, questResource(db, result.quest, env.publicBaseUrl));
+      send(res, 200, { ...questResource(db, result.quest, env.publicBaseUrl), mode: env.demoMode });
       return;
     }
     res.writeHead(303, { Location: `/invite/${token}`, ...cors() });
@@ -302,6 +302,8 @@ function streamEvents(req: IncomingMessage, res: ServerResponse, db: DatabaseSyn
     "X-Accel-Buffering": "no",
     ...cors(),
   });
+  // A browser that loses the connection waits this long before it asks again.
+  res.write("retry: 1500\n\n");
   const rawHeader = req.headers["last-event-id"];
   const header = Array.isArray(rawHeader) ? rawHeader[0] : rawHeader;
   let cursor = header && /^\d+$/.test(header) ? Number(header) : 0;
