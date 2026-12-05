@@ -7,7 +7,6 @@ import "@/components/ai/ai-native.css";
 import { Mark } from "@/components/icons";
 import { Route } from "@/components/route";
 import { StandIn } from "@/components/stand-in";
-import { TestMoney } from "@/components/test-money";
 import { createFrameMapper } from "@/lib/agent-stream";
 import { readEventStream } from "@/lib/event-stream";
 import { money, type QuestEvent, steps } from "@/lib/quest";
@@ -86,9 +85,9 @@ export function StageView({ questId }: { questId: string }) {
   else if (scout) { headline = scout.name; detail = scout.evidence || scout.detail; }
 
   const reached = [true, Boolean(scout), Boolean(helper)];
-  // A share an AI stand-in answered for is not given, and says so; every amount says it is test money.
+  // A share an AI stand-in answered for is not given, and says so.
   const share = (role: "HELPER" | "SCOUT", cents: number) =>
-    reward?.withheld?.includes(role) ? <>No share <StandIn /></> : <>{money(cents)}<TestMoney /></>;
+    reward?.withheld?.includes(role) ? <>No share <StandIn /></> : <>{money(cents)}</>;
   const lit = steps.map((step) => events.some((event) => event.kind === step.kind));
 
   return (

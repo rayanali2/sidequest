@@ -26,7 +26,7 @@ Before filming, create one clean real run. Do not use fictional sample data in t
 
 ## Pre-show / pre-filming checklist
 
-- [ ] Run `npm run smoke` once on the filming machine and record the result: `[[FILL: result, seconds, date/time]]`.
+- [ ] Run `npm run smoke` once on the filming machine and record the result: Dev laptop, 2026-12-05 19:12 UTC: passed 8/8 in 26.7 s. Still to do on the filming machine: `[[FILL: result, seconds, date/time on the filming machine]]`..
 - [ ] Open the Helper page, and for Django the Scout and `/c/<code>` pages, once on a real iPhone in the browser that will be used: `[[FILL: phone/browser/result]]`.
 - [ ] Set Auto-Lock to Never on the Helper phone and any Scout/QR phone used. The in-page keep-awake fallback is not proven on real iPhone Safari.
 - [ ] Test venue Wi-Fi for client isolation. If phone → laptop fails, use the hotspot and restart the agent with the hotspot LAN IP: `[[FILL: network decision]]`.

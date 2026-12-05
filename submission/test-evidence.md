@@ -129,3 +129,29 @@ Branch `fm/sq-ci-guard`, on `main` at `5e9a8b4` (#56 and #58 merged), macOS, Chr
 **New CI job `agent-demo`** (`.github/workflows/ci.yml`, runs on pull requests and on main, existing jobs unchanged). It runs `npm ci` in `agent/` and `web/`, `npm test` in `agent/`, `npm run build` in `web/`, then `npm run smoke` in `web/`. The smoke boots its own agent (`DEMO_MODE=human`) and the web build, blanks every API key, uses the recorded fixtures, and drives three browser contexts (requester, Helper, Scout) through ask, invite, yes, PIN and receipt. It uses the Google Chrome already on `ubuntu-latest` via `playwright-core`, so no browser is downloaded. npm and `.next/cache` are cached. No secrets are used. It does not run `e2e:mobile` or the Django stack (the `backend` and `compose` jobs cover Django).
 
 The first CI run of `agent-demo` failed where the laptop did not: on Node 22 two Stripe tests ("hung Stripe is cut off by the timeout budget" and the one after it) were cancelled with "event loop has already resolved", because `AbortSignal.timeout()` is unref'd and nothing else kept the loop alive while the mocked fetch hung. The laptop runs Node 26, where this does not happen. Fixed in `agent/test/stripe.test.ts` only (a ref'd timer held during that test); no agent source changed.
+
+## Simulated stage run and screenshot refresh (2026-12-05)
+
+Branch `fm/sq-shots`, on `main` at `6d7bccd`. macOS, headless Chrome through `playwright-core` (audio muted), production web build on the LAN address, `ONEAWAY_BACKEND=agent`. **This is a simulated run:** `DEMO_MODE=simulated`, `SIM_DELAY_MS=30000` as in the runbook, `SIM_CHECKIN_MS` at its default (4 s). AI models play the Scout Rythm Panchal and the Helper Runbo Li, so the run completes by itself; nobody answered on a phone for the main run. Live OpenRouter and Grok (no `fallback` line in the agent log), Stripe test mode with Connect on.
+
+Numbers for the one solo run (quest `q_bed866e701467ab1`, nothing else running at the time):
+
+| Step | Measured |
+| --- | --- |
+| Ask sent to Scout named | 9.4 s |
+| Ask sent to Helper's yes (includes the 30 s stand-in wait) | 48.0 s |
+| Ask sent to quest completed | 52.0 s |
+| Structure the ask (Haiku) | 1.7 s |
+| Rank contacts, two hops (Sonnet) | 1.2 s mean per call |
+| Look up the Helper (Grok) | 6.7 s |
+| Write the invite (Haiku) | 2.7 s |
+| Stripe PaymentIntent (test mode, 2000 CAD) | 6.7 s |
+| Stripe Transfers ($16 Helper, $4 Scout) | 1.6 s |
+| Closing summary (Haiku) | 2.6 s |
+| Model calls / tool calls / model time | 5 / 4 / 9.5 s |
+
+Stripe test ids from that run: PaymentIntent `pi_3UjOKGI4GNe34CQm0V92wFUg`, Transfers `tr_3UjOKGI4GNe34CQm0Y02H6mC` (Helper) and `tr_3UjOKGI4GNe34CQm0HzzKW7d` (Scout). Test mode, no real money. Receipt screenshots show the ids of the run that was captured at that width.
+
+Checks on the same code: `npm run smoke` 8/8 in 26.7 s (human mode, a different run), `npm run e2e:mobile` 11/11, `npm test` 12/12, `tsc --noEmit` clean. `e2e:django` was not run (no Django stack was started; the shared CSS change is a header width and the composer, stage and voice changes are agent-run screens).
+
+Screenshots, all in `web/screenshots/` at 1920, 1280 and 390 (`-1920`, `-1280`, `-390`): `requester` (ask typed), `search` (routing through faces), `reveal-scout`, `reveal-helper`, `invite` (Helper asked, QR on desktop), `helper` (the Helper's phone page), `helper-accepted` (a second quest where the phone taps yes), `accepted` (stand-in yes), `checkin` (the half second of "Checking in."), `complete` (split on the faces), `receipt` (Stripe test ids), `stage`, `loop`. The `django-*` and `links-*` files are older and untouched.

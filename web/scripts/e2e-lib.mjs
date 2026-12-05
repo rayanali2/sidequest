@@ -139,7 +139,7 @@ export async function launch() {
   const attempts = [{ channel: "chrome" }, {}];
   let last;
   for (const options of attempts) {
-    try { return await chromium.launch({ headless: true, ...options }); } catch (error) { last = error; }
+    try { return await chromium.launch({ headless: true, args: ["--mute-audio"], ...options }); } catch (error) { last = error; }
   }
   throw new Error("No Chrome or Chromium to drive. Install Google Chrome, or run `npx playwright-core install chromium`.\n" + last?.message);
 }

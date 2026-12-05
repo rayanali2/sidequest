@@ -66,6 +66,10 @@ export function firstSentence(value: string, limit = 96): string {
   const end = flat.search(/[.!?](\s|$)/);
   const sentence = end > 0 ? flat.slice(0, end + 1) : flat;
   if (sentence.length <= limit) return sentence;
+  // Prefer ending on a whole clause over a trailing "…" that cuts a thought in half.
+  const head = sentence.slice(0, limit);
+  const clause = Math.max(head.lastIndexOf(","), head.lastIndexOf(";"), head.lastIndexOf(":"));
+  if (clause >= limit * 0.45) return head.slice(0, clause) + ".";
   return sentence.slice(0, limit - 1).replace(/[\s,;:]+\S*$/, "") + "…";
 }
 
