@@ -14,7 +14,7 @@ What works today, end to end through the web: create a quest, the one button, `s
 
 ## Needed for the screens to name people
 
-4. **Structured Scout and Helper on events.** `scout_picked` carries `data: {position, suggested}` and the name only in `summary` ("Rythm Panchal picked as Scout."), which the adapter parses with a regex. `route_vouched` names nobody, so the Helper shows as "Rythm's contact". Please add:
+4. **Structured Scout and Helper on events.** `scout_picked` carries `data: {position, suggested}` and the name only in `summary` ("Rythm Panchal picked as Scout."), which the adapter parses with a regex. `route_vouched` names nobody, so the Helper shows as "Helper". Please add:
    - `scout_picked.data.scout = {id, display_name, photo_url}` and, if cheap, the top few ranked Scouts with a one-line `reason` (the reveal shows the runner-up too).
    - `route_vouched.data.helper = {display_name, title, company}`, gated by the Scout's `mention_allowed`, with the one-line vouch text. Never the email or phone.
 5. **Stand-in flag on events.** `invite_sent` and `quest_accepted` should say whether a person or a stand-in acted (`actor_kind` is on the event, but the adapter cannot tell from the web side whether to show the "AI stand-in" badge without it; today it treats every run as a person).

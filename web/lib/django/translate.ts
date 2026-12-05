@@ -48,7 +48,8 @@ export function createTranslator(facts: QuestFacts) {
   let finished = false;
 
   const scoutName = () => scout || "Your Scout";
-  const helperName = () => `${scoutName().split(/\s+/)[0]}'s contact`;
+  // The screens use the first word of a name, so this reads "Helper said yes."
+  const helperName = () => "Helper";
 
   function evidence(stage: Stage): Record<string, unknown> {
     switch (stage) {
