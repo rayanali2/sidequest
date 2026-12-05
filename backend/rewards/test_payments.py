@@ -136,12 +136,13 @@ class FakeStripe:
                 raise gateway.Unavailable("Stripe is unavailable right now.")
             return deepcopy(self.intents[intent_id])
 
-    def capture_intent(self, intent_id, *, idempotency_key):
+    def capture_intent(self, intent_id, *, idempotency_key, amount_cents=None):
         def work():
             intent = self.intents[intent_id]
             if intent["status"] != "requires_capture":
                 raise gateway.Conflict("unexpected state", code="payment_intent_unexpected_state")
             intent["status"] = "succeeded"
+            intent["amount_received"] = amount_cents if amount_cents is not None else intent["amount"]
             return intent
 
         return self._keyed("capture", idempotency_key, work)

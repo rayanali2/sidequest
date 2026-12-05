@@ -226,6 +226,7 @@ class StepDeadline(models.Model):
         SCOUT = "SCOUT"
         HELPER = "HELPER"
         CHECKIN = "CHECKIN"
+        NO_SHOW = "NO_SHOW"  # check-in still hasn't happened well after the meetup time: the quest expires
 
     quest = models.ForeignKey(Quest, on_delete=models.CASCADE, related_name="deadlines")
     route = models.ForeignKey(Route, on_delete=models.CASCADE, null=True, blank=True, related_name="deadlines")

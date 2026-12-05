@@ -36,7 +36,10 @@ public enum PaymentStatus: String, UnknownCaseDecodable {
 
 public enum ShareStatus: String, UnknownCaseDecodable {
     case pending = "PENDING", allocated = "ALLOCATED", unclaimed = "UNCLAIMED", transferred = "TRANSFERRED"
-    case failed = "FAILED", reversed = "REVERSED", void = "VOID", unknown
+    case failed = "FAILED", reversed = "REVERSED", void = "VOID"
+    /// An AI stand-in answered for this person, so the share isn't given (and isn't charged).
+    case withheld = "WITHHELD"
+    case unknown
 }
 
 public enum ActorKind: String, UnknownCaseDecodable {
@@ -48,5 +51,8 @@ public enum FriendshipStatus: String, UnknownCaseDecodable {
 }
 
 public enum DeadlineStep: String, UnknownCaseDecodable {
-    case scout = "SCOUT", helper = "HELPER", checkin = "CHECKIN", unknown
+    case scout = "SCOUT", helper = "HELPER", checkin = "CHECKIN"
+    /// Nobody has checked in; the quest expires at the deadline unless someone does.
+    case noShow = "NO_SHOW"
+    case unknown
 }

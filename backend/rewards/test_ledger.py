@@ -4,8 +4,9 @@ from unittest import mock, skipUnless
 from django.db import connection
 from django.test import TestCase, TransactionTestCase, override_settings
 
+from accounts.models import User
 from core.errors import InvalidTransition
-from quests import checkin
+from quests import checkin, helper, scout
 from quests.dispatch import move_to_next_scout
 from quests.models import Event, Quest, Route
 from quests.state import transition
@@ -22,6 +23,75 @@ def complete(t) -> None:
     checkin.checkin_with_pin(token, pin)
     checkin.confirm(t.quest.pk, role="REQUESTER", done=True, actor="Rayan")
     checkin.helper_confirm(token, done=True)
+
+
+@override_settings(**QUIET)
+class StandInShareTests(TestCase):
+    """A step an AI stand-in handled earns no share; a person who then acts themselves earns it."""
+
+    def setUp(self) -> None:
+        build_world(self, stand_in_enabled=True)
+
+    def stand_in_vouch(self) -> str:
+        result = scout.vouch(
+            self.route, contact_id=self.runbo.pk, new_person=None, text="Runbo fits", actor_kind="STAND_IN"
+        )
+        scout.forward(self.route, channel="COPY", stand_in=True)
+        return result["helper_link"].rsplit("/", 1)[-1]
+
+    def finish(self, token: str) -> None:
+        checkin.checkin_with_pin(token, checkin.issue_code(Quest.objects.get(pk=self.quest.pk))["pin"])
+        checkin.confirm(self.quest.pk, role="REQUESTER", done=True, actor="Rayan")
+        checkin.helper_confirm(token, done=True)
+
+    def statuses(self) -> dict[str, str]:
+        return dict(LedgerEntry.objects.filter(quest=self.quest).values_list("recipient_role", "status"))
+
+    def test_the_scouts_share_is_withheld_when_a_stand_in_vouched(self) -> None:
+        token = self.stand_in_vouch()
+        accept(token)
+        self.finish(token)
+        self.assertEqual(self.statuses(), {"HELPER": "ALLOCATED", "SCOUT": "WITHHELD"})
+        self.assertEqual(ledger.payable_cents(self.quest.pk), 1600)
+        event = Event.objects.get(type="reward_allocated")
+        self.assertEqual(
+            event.summary,
+            "Reward split (simulated): $16.00 CAD to Runbo. Rythm's $4.00 CAD isn't given or charged: "
+            "an AI stand-in answered for them.",
+        )
+        self.assertEqual((event.data["withheld"], event.data["charged_cents"]), (["SCOUT"], 1600))
+
+    def test_a_scout_who_replaces_the_stand_ins_vouch_earns_the_share(self) -> None:
+        self.stand_in_vouch()
+        token = scout.vouch(self.route, contact_id=self.runbo.pk, new_person=None, text="Runbo, truly")["helper_link"]
+        token = token.rsplit("/", 1)[-1]
+        accept(token)
+        self.finish(token)
+        self.assertEqual(self.statuses(), {"HELPER": "ALLOCATED", "SCOUT": "ALLOCATED"})
+        self.assertEqual(ledger.payable_cents(self.quest.pk), 2000)
+
+    def test_a_helper_who_shows_up_after_a_stand_ins_yes_earns_the_share(self) -> None:
+        token = pick(self, self.runbo)
+        helper.accept_helper(token, actor_kind="STAND_IN")
+        self.assertEqual(helper.helper_step_by(Route.objects.get(pk=self.route.pk)), "STAND_IN")
+        self.finish(token)  # check-in and confirm are theirs
+        route = Route.objects.get(pk=self.route.pk)
+        self.assertEqual(helper.helper_step_by(route), "HUMAN")
+        takeover = Event.objects.get(type="takeover")
+        self.assertEqual(
+            (takeover.data["step"], takeover.summary),
+            ("HELPER", "Runbo showed up themselves after the AI stand-in's yes."),
+        )
+        self.assertEqual(self.statuses(), {"HELPER": "ALLOCATED", "SCOUT": "ALLOCATED"})
+
+    def test_nothing_is_owed_when_nothing_can_be_allocated(self) -> None:
+        token = pick(self, self.runbo)
+        accept(token)
+        self.assertEqual(ledger.payable_cents(self.quest.pk), 0)  # not completed yet
+        with mock.patch("rewards.ledger.settle"):
+            self.finish(token)
+        User.objects.filter(pk=self.rythm.pk).update(email="rayan@example.com")  # self-reward: refused
+        self.assertEqual(ledger.payable_cents(self.quest.pk), 0)
 
 
 @override_settings(**QUIET)

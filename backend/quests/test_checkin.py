@@ -202,8 +202,10 @@ class StructuredEventTests(TestCase):
         self.assertEqual([r["display_name"] for r in picked["ranked"]], ["Rythm Panchal", "Jimmy"])
         token = pick(self, self.runbo)
         vouched = Event.objects.get(type="route_vouched").data
-        self.assertEqual(vouched["helper"], {"title": "CEO"})  # no name before the Helper agrees
-        self.assertNotIn("Runbo", str(vouched))
+        # The Requester sees who is being asked as soon as the Scout vouches; never contact details.
+        self.assertEqual(vouched["helper"], {"display_name": "Runbo Li", "title": "CEO", "company": None})
+        self.assertNotIn("vouch", vouched)  # the vouch's words follow when the Helper says yes
+        self.assertEqual(Event.objects.get(type="route_vouched").summary, "Rythm Panchal vouched for Runbo Li.")
         accept(token)
         accepted = Event.objects.get(type="route_accepted").data
         self.assertEqual(accepted["helper"]["display_name"], "Runbo Li")

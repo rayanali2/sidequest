@@ -21,6 +21,7 @@ class LedgerEntry(models.Model):
         TRANSFERRED = "TRANSFERRED"
         FAILED = "FAILED"  # the Transfer failed; retried with the same idempotency key
         REVERSED = "REVERSED"  # reversed in Stripe after it was sent
+        WITHHELD = "WITHHELD"  # an AI stand-in answered for this person, so no share is given or charged
         VOID = "VOID"
 
     quest = models.ForeignKey("quests.Quest", on_delete=models.CASCADE, related_name="ledger_entries")

@@ -89,7 +89,8 @@ def _settled(quest_id: uuid.UUID) -> bool:
 def quest_receipt(request: Request, quest_id: uuid.UUID) -> Response:
     """The receipt: the real path (Requester → Scout → Helper), the vouch, the evidence, the outcome and the
     split, with every AI stand-in step marked. Open any time; before completion it shows where things stand.
-    Never anyone's email, phone or profile URL. The Helper's name and the vouch appear once they accepted."""
+    Never anyone's email, phone or profile URL. The Helper is named from the Scout's vouch on; the vouch's
+    words appear once they accepted."""
     from quests.receipt import build
 
     quest = get_object_or_404(Quest.objects.select_related("requester"), pk=quest_id)

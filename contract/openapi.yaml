@@ -988,7 +988,8 @@ paths:
       description: |-
         The receipt: the real path (Requester → Scout → Helper), the vouch, the evidence, the outcome and the
         split, with every AI stand-in step marked. Open any time; before completion it shows where things stand.
-        Never anyone's email, phone or profile URL. The Helper's name and the vouch appear once they accepted.
+        Never anyone's email, phone or profile URL. The Helper is named from the Scout's vouch on; the vouch's
+        words appear once they accepted.
       parameters:
       - in: path
         name: quest_id
@@ -1659,7 +1660,15 @@ components:
       type: object
       properties:
         step:
-          $ref: '#/components/schemas/StepEnum'
+          allOf:
+          - $ref: '#/components/schemas/StepEnum'
+          description: |-
+            NO_SHOW: the quest expires at due_at unless someone checks in
+
+            * `SCOUT` - SCOUT
+            * `HELPER` - HELPER
+            * `CHECKIN` - CHECKIN
+            * `NO_SHOW` - NO_SHOW
         due_at:
           type: string
           format: date-time
@@ -2747,6 +2756,9 @@ components:
         stand_in_answered_first:
           type: boolean
           description: A stand-in answered first, then the person answered themselves
+        accepted:
+          type: boolean
+          description: False while they've been asked but haven't answered
         title:
           type: string
           nullable: true
@@ -2763,6 +2775,7 @@ components:
           nullable: true
           description: Who chose this Helper, in words
       required:
+      - accepted
       - by_stand_in
       - choice
       - choice_label
@@ -2806,7 +2819,7 @@ components:
           allOf:
           - $ref: '#/components/schemas/ReceiptHelper'
           nullable: true
-          description: Only once this Helper accepted
+          description: From the Scout's vouch on; see `accepted`
         reroutes:
           type: integer
           description: Scouts tried before this one
@@ -3149,6 +3162,7 @@ components:
       - TRANSFERRED
       - FAILED
       - REVERSED
+      - WITHHELD
       - VOID
       type: string
       description: |-
@@ -3158,6 +3172,7 @@ components:
         * `TRANSFERRED` - Transferred
         * `FAILED` - Failed
         * `REVERSED` - Reversed
+        * `WITHHELD` - Withheld
         * `VOID` - Void
     SourceEnum:
       enum:
@@ -3201,11 +3216,13 @@ components:
       - SCOUT
       - HELPER
       - CHECKIN
+      - NO_SHOW
       type: string
       description: |-
         * `SCOUT` - SCOUT
         * `HELPER` - HELPER
         * `CHECKIN` - CHECKIN
+        * `NO_SHOW` - NO_SHOW
     VouchRequestRequest:
       type: object
       properties:

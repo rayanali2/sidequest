@@ -128,8 +128,11 @@ def retrieve_intent(intent_id: str) -> dict:
     return _call(client().v1.payment_intents.retrieve, intent_id)
 
 
-def capture_intent(intent_id: str, *, idempotency_key: str) -> dict:
-    return _call(client().v1.payment_intents.capture, intent_id, None, _opts(idempotency_key))
+def capture_intent(intent_id: str, *, idempotency_key: str, amount_cents: int | None = None) -> dict:
+    """Charge the hold. With `amount_cents` below the held amount, Stripe charges that much and
+    releases the rest."""
+    params = {"amount_to_capture": amount_cents} if amount_cents is not None else None
+    return _call(client().v1.payment_intents.capture, intent_id, params, _opts(idempotency_key))
 
 
 def cancel_intent(intent_id: str, *, idempotency_key: str) -> dict:

@@ -178,6 +178,7 @@ def share_view(row: LedgerEntry | None) -> dict | None:
         LS.TRANSFERRED: "sent",
         LS.FAILED: "retrying",
         LS.REVERSED: "reversed",
+        LS.WITHHELD: "not given, an AI stand-in answered",
         LS.VOID: "not paid",
     }
     role = "Helper" if row.recipient_role == LedgerEntry.Role.HELPER else "Scout"

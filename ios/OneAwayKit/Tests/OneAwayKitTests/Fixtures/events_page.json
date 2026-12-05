@@ -9,10 +9,10 @@
     "to": "SCOUTING"
    },
    "id": 1,
-   "quest": "2939a96e-ac44-4688-b35a-cad16c5279b9",
+   "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "",
    "summary": "Quest moved from CREATED to SCOUTING.",
-   "timestamp": "2026-12-05T16:24:15.858585Z",
+   "timestamp": "2026-12-05T17:16:55.522843Z",
    "type": "quest_scouting"
   },
   {
@@ -41,10 +41,10 @@
     "suggested": 2
    },
    "id": 2,
-   "quest": "2939a96e-ac44-4688-b35a-cad16c5279b9",
-   "reference": "d8628975-53ec-4606-8918-fcce1a2c360b",
+   "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
+   "reference": "521e94e8-4e45-4285-9559-f6297c587403",
    "summary": "Rythm Panchal picked as Scout.",
-   "timestamp": "2026-12-05T16:24:15.858806Z",
+   "timestamp": "2026-12-05T17:16:55.523073Z",
    "type": "scout_picked"
   },
   {
@@ -62,10 +62,10 @@
     "message_id": null
    },
    "id": 3,
-   "quest": "2939a96e-ac44-4688-b35a-cad16c5279b9",
-   "reference": "d8628975-53ec-4606-8918-fcce1a2c360b",
+   "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
+   "reference": "521e94e8-4e45-4285-9559-f6297c587403",
    "summary": "Sent to Rythm Panchal by link.",
-   "timestamp": "2026-12-05T16:24:15.859082Z",
+   "timestamp": "2026-12-05T17:16:55.523404Z",
    "type": "dispatched"
   },
   {
@@ -79,10 +79,10 @@
     "prompt_version": "1"
    },
    "id": 8,
-   "quest": "2939a96e-ac44-4688-b35a-cad16c5279b9",
+   "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "",
    "summary": "vouch_check \u2192 unavailable",
-   "timestamp": "2026-12-05T16:24:15.873962Z",
+   "timestamp": "2026-12-05T17:16:55.541632Z",
    "type": "ai_call"
   },
   {
@@ -93,10 +93,10 @@
     "reason": "unavailable"
    },
    "id": 9,
-   "quest": "2939a96e-ac44-4688-b35a-cad16c5279b9",
+   "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "",
    "summary": "vouch_check used its rule-based fallback (unavailable).",
-   "timestamp": "2026-12-05T16:24:15.874273Z",
+   "timestamp": "2026-12-05T17:16:55.542047Z",
    "type": "ai_fallback_used"
   },
   {
@@ -107,10 +107,10 @@
     "fits": true
    },
    "id": 10,
-   "quest": "2939a96e-ac44-4688-b35a-cad16c5279b9",
-   "reference": "d8628975-53ec-4606-8918-fcce1a2c360b",
+   "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
+   "reference": "521e94e8-4e45-4285-9559-f6297c587403",
    "summary": "Vouch checked against the ask.",
-   "timestamp": "2026-12-05T16:24:15.874351Z",
+   "timestamp": "2026-12-05T17:16:55.542160Z",
    "type": "vouch_checked"
   },
   {
@@ -119,6 +119,8 @@
    "data": {
     "from": "PENDING",
     "helper": {
+     "company": null,
+     "display_name": "Runbo Li",
      "title": "CEO"
     },
     "helper_choice": "SUGGESTED",
@@ -127,10 +129,10 @@
     "to": "VOUCHED"
    },
    "id": 11,
-   "quest": "2939a96e-ac44-4688-b35a-cad16c5279b9",
-   "reference": "d8628975-53ec-4606-8918-fcce1a2c360b",
-   "summary": "Rythm Panchal vouched for a Helper.",
-   "timestamp": "2026-12-05T16:24:15.875456Z",
+   "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
+   "reference": "521e94e8-4e45-4285-9559-f6297c587403",
+   "summary": "Rythm Panchal vouched for Runbo Li.",
+   "timestamp": "2026-12-05T17:16:55.543457Z",
    "type": "route_vouched"
   },
   {
@@ -141,10 +143,10 @@
     "to": "VOUCHED"
    },
    "id": 12,
-   "quest": "2939a96e-ac44-4688-b35a-cad16c5279b9",
+   "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "",
    "summary": "Quest moved from SCOUTING to VOUCHED.",
-   "timestamp": "2026-12-05T16:24:15.875769Z",
+   "timestamp": "2026-12-05T17:16:55.543792Z",
    "type": "quest_vouched"
   },
   {
@@ -158,10 +160,10 @@
     "to": "FORWARDED"
    },
    "id": 13,
-   "quest": "2939a96e-ac44-4688-b35a-cad16c5279b9",
-   "reference": "d8628975-53ec-4606-8918-fcce1a2c360b",
+   "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
+   "reference": "521e94e8-4e45-4285-9559-f6297c587403",
    "summary": "Forwarded to the Helper.",
-   "timestamp": "2026-12-05T16:24:15.876825Z",
+   "timestamp": "2026-12-05T17:16:55.545001Z",
    "type": "route_forwarded"
   },
   {
@@ -174,10 +176,10 @@
     "stand_in": false
    },
    "id": 14,
-   "quest": "2939a96e-ac44-4688-b35a-cad16c5279b9",
-   "reference": "d8628975-53ec-4606-8918-fcce1a2c360b",
+   "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
+   "reference": "521e94e8-4e45-4285-9559-f6297c587403",
    "summary": "Scout shared the Helper link.",
-   "timestamp": "2026-12-05T16:24:15.876909Z",
+   "timestamp": "2026-12-05T17:16:55.545095Z",
    "type": "invite_sent"
   },
   {
@@ -196,10 +198,10 @@
     "vouch": "Runbo Li fits"
    },
    "id": 15,
-   "quest": "2939a96e-ac44-4688-b35a-cad16c5279b9",
-   "reference": "d8628975-53ec-4606-8918-fcce1a2c360b",
+   "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
+   "reference": "521e94e8-4e45-4285-9559-f6297c587403",
    "summary": "Runbo accepted.",
-   "timestamp": "2026-12-05T16:24:15.879527Z",
+   "timestamp": "2026-12-05T17:16:55.547885Z",
    "type": "route_accepted"
   },
   {
@@ -211,10 +213,10 @@
     "to": "ACCEPTED"
    },
    "id": 16,
-   "quest": "2939a96e-ac44-4688-b35a-cad16c5279b9",
+   "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "",
    "summary": "Runbo is in.",
-   "timestamp": "2026-12-05T16:24:15.879805Z",
+   "timestamp": "2026-12-05T17:16:55.548189Z",
    "type": "quest_accepted"
   },
   {
@@ -228,10 +230,10 @@
     "prompt_version": "1"
    },
    "id": 17,
-   "quest": "2939a96e-ac44-4688-b35a-cad16c5279b9",
+   "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "",
    "summary": "meetup_brief \u2192 unavailable",
-   "timestamp": "2026-12-05T16:24:15.881649Z",
+   "timestamp": "2026-12-05T17:16:55.550930Z",
    "type": "ai_call"
   },
   {
@@ -242,10 +244,10 @@
     "reason": "unavailable"
    },
    "id": 18,
-   "quest": "2939a96e-ac44-4688-b35a-cad16c5279b9",
+   "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "",
    "summary": "meetup_brief used its rule-based fallback (unavailable).",
-   "timestamp": "2026-12-05T16:24:15.881942Z",
+   "timestamp": "2026-12-05T17:16:55.551260Z",
    "type": "ai_fallback_used"
   },
   {
@@ -254,13 +256,13 @@
    "data": {
     "landmark": "the main entrance at Stan HQ",
     "source": "template",
-    "time": "5:24 PM"
+    "time": "6:16 PM"
    },
    "id": 19,
-   "quest": "2939a96e-ac44-4688-b35a-cad16c5279b9",
+   "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "",
    "summary": "Meetup brief ready.",
-   "timestamp": "2026-12-05T16:24:15.882649Z",
+   "timestamp": "2026-12-05T17:16:55.551635Z",
    "type": "meetup_brief"
   },
   {
@@ -272,10 +274,10 @@
     "to": "CHECKED_IN"
    },
    "id": 20,
-   "quest": "2939a96e-ac44-4688-b35a-cad16c5279b9",
+   "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "",
    "summary": "Runbo checked in.",
-   "timestamp": "2026-12-05T16:24:15.888258Z",
+   "timestamp": "2026-12-05T17:16:55.558132Z",
    "type": "quest_checked_in"
   },
   {
@@ -286,10 +288,10 @@
     "role": "HELPER"
    },
    "id": 21,
-   "quest": "2939a96e-ac44-4688-b35a-cad16c5279b9",
+   "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "",
    "summary": "Runbo confirmed it happened.",
-   "timestamp": "2026-12-05T16:24:15.889404Z",
+   "timestamp": "2026-12-05T17:16:55.559595Z",
    "type": "confirmed"
   },
   {
@@ -300,10 +302,10 @@
     "role": "REQUESTER"
    },
    "id": 22,
-   "quest": "2939a96e-ac44-4688-b35a-cad16c5279b9",
+   "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "",
    "summary": "Rayan confirmed it happened.",
-   "timestamp": "2026-12-05T16:24:15.890503Z",
+   "timestamp": "2026-12-05T17:16:55.560838Z",
    "type": "confirmed"
   },
   {
@@ -314,10 +316,10 @@
     "to": "COMPLETED"
    },
    "id": 23,
-   "quest": "2939a96e-ac44-4688-b35a-cad16c5279b9",
+   "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "",
    "summary": "Both confirmed.",
-   "timestamp": "2026-12-05T16:24:15.890779Z",
+   "timestamp": "2026-12-05T17:16:55.561142Z",
    "type": "quest_completed"
   },
   {
@@ -325,18 +327,20 @@
    "actor_kind": "SYSTEM",
    "data": {
     "cash": true,
+    "charged_cents": 2000,
     "currency": "CAD",
     "helper_cents": 1600,
     "scout_cents": 400,
     "simulated": true,
     "stand_in": false,
-    "total_cents": 2000
+    "total_cents": 2000,
+    "withheld": []
    },
    "id": 24,
-   "quest": "2939a96e-ac44-4688-b35a-cad16c5279b9",
+   "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "",
    "summary": "Reward split (simulated): $16.00 CAD to Runbo, $4.00 CAD to Rythm.",
-   "timestamp": "2026-12-05T16:24:15.892385Z",
+   "timestamp": "2026-12-05T17:16:55.564542Z",
    "type": "reward_allocated"
   },
   {
@@ -350,10 +354,10 @@
     "prompt_version": "2"
    },
    "id": 25,
-   "quest": "2939a96e-ac44-4688-b35a-cad16c5279b9",
+   "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "",
    "summary": "outcome_summary \u2192 unavailable",
-   "timestamp": "2026-12-05T16:24:15.895482Z",
+   "timestamp": "2026-12-05T17:16:55.573161Z",
    "type": "ai_call"
   },
   {
@@ -364,10 +368,10 @@
     "reason": "unavailable"
    },
    "id": 26,
-   "quest": "2939a96e-ac44-4688-b35a-cad16c5279b9",
+   "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "",
    "summary": "outcome_summary used its rule-based fallback (unavailable).",
-   "timestamp": "2026-12-05T16:24:15.895749Z",
+   "timestamp": "2026-12-05T17:16:55.573510Z",
    "type": "ai_fallback_used"
   },
   {
@@ -377,10 +381,10 @@
     "source": "template"
    },
    "id": 27,
-   "quest": "2939a96e-ac44-4688-b35a-cad16c5279b9",
+   "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "",
    "summary": "Rayan asked, Rythm vouched for Runbo, and both confirmed it happened in 1 min. $16.00 CAD Helper / $4.00 CAD Scout (simulated).",
-   "timestamp": "2026-12-05T16:24:15.895915Z",
+   "timestamp": "2026-12-05T17:16:55.573721Z",
    "type": "outcome_summary"
   }
  ],

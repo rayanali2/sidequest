@@ -124,6 +124,7 @@ private struct PathRow: View {
         let work = [step.title, step.company].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
         if !work.isEmpty { parts.append(work) }
         if let label = step.choiceLabel { parts.append(label) }
+        if step.accepted == false { parts.append("Asked, hasn't answered yet") }
         if step.byStandIn { parts.append("An AI stand-in answered for them") }
         if step.standInAnsweredFirst { parts.append("An AI stand-in answered first; then they answered themselves") }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")

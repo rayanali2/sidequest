@@ -52,13 +52,16 @@ class ReceiptTests(TestCase):
         secrets = contact_strings(self.runbo, self.priya) | {"rythm@example.com", "https://example.com/runbo"}
         assert_no_contact_details(self, body, secrets, "receipt")
 
-    def test_before_anyone_accepts_the_helper_and_vouch_stay_hidden(self) -> None:
+    def test_before_the_helper_answers_they_are_named_but_the_vouch_waits(self) -> None:
+        self.assertIsNone(self.receipt()["path"]["helper"])  # nobody asked yet
         pick(self, self.runbo)
         body = self.receipt()
         self.assertEqual(body["outcome"]["label"], "In progress")
-        self.assertIsNone(body["path"]["helper"])
+        helper = body["path"]["helper"]
+        self.assertEqual((helper["display_name"], helper["title"], helper["accepted"]), ("Runbo Li", "CEO", False))
         self.assertIsNone(body["vouch"])
-        self.assertNotIn("Runbo", str(body))
+        self.assertTrue(body["summary"]["text"].startswith("Rayan asked and Rythm vouched for Runbo. Waiting for"))
+        assert_no_contact_details(self, body, contact_strings(self.runbo, self.priya), "receipt before accept")
         self.assertFalse(body["reward"]["allocated"])
         self.assertIn("Released only when both people confirm: $16.00 CAD to the Helper", body["reward"]["message"])
 
@@ -116,10 +119,23 @@ class ReceiptStandInTests(TestCase):
         checkin.confirm(self.quest.pk, role="REQUESTER", done=True, actor="Rayan")
         checkin.helper_confirm(token, done=True)
         body = receipt.build(Quest.objects.get(pk=self.quest.pk))
-        self.assertTrue(body["path"]["scout"]["by_stand_in"] and body["path"]["helper"]["by_stand_in"])
-        self.assertTrue(body["vouch"]["by_stand_in"] and body["stand_in_used"])
+        scout_step, helper_step = body["path"]["scout"], body["path"]["helper"]
+        self.assertTrue(scout_step["by_stand_in"] and body["vouch"]["by_stand_in"] and body["stand_in_used"])
+        # The Helper showed up (check-in and confirm are theirs), so the stand-in's yes was taken over.
+        self.assertEqual((helper_step["by_stand_in"], helper_step["stand_in_answered_first"]), (False, True))
         self.assertIn("An AI stand-in answered for the Scout, Rythm.", body["summary"]["text"])
-        self.assertIn("An AI stand-in answered for the Helper, Runbo.", body["summary"]["text"])
+        self.assertIn("An AI stand-in answered for the Helper first", body["summary"]["text"])
+        # No share for the step a stand-in handled: the Helper earns theirs, the Scout's isn't given.
+        reward = body["reward"]
+        self.assertEqual(
+            {s["role"]: s["status"] for s in reward["shares"]}, {"HELPER": "ALLOCATED", "SCOUT": "WITHHELD"}
+        )
+        self.assertEqual(
+            reward["message"],
+            "$16.00 CAD Helper (simulated). The Scout's $4.00 CAD isn't given or charged: "
+            "an AI stand-in answered for them.",
+        )
+        self.assertIn("not given, an AI stand-in answered", reward["shares"][1]["label"])
 
     def test_takeover_shows_the_person_and_notes_the_stand_in_went_first(self) -> None:
         self.stand_in_vouch()

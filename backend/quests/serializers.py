@@ -151,6 +151,7 @@ class ReceiptPersonSerializer(serializers.Serializer):
 
 
 class ReceiptHelperSerializer(ReceiptPersonSerializer):
+    accepted = serializers.BooleanField(help_text="False while they've been asked but haven't answered")
     title = serializers.CharField(allow_null=True)
     company = serializers.CharField(allow_null=True)
     choice = serializers.ChoiceField(choices=Route.HelperChoice.choices, allow_null=True)
@@ -160,7 +161,7 @@ class ReceiptHelperSerializer(ReceiptPersonSerializer):
 class ReceiptPathSerializer(serializers.Serializer):
     requester = serializers.DictField(help_text="{display_name}")
     scout = ReceiptPersonSerializer(allow_null=True)
-    helper = ReceiptHelperSerializer(allow_null=True, help_text="Only once this Helper accepted")
+    helper = ReceiptHelperSerializer(allow_null=True, help_text="From the Scout's vouch on; see `accepted`")
     reroutes = serializers.IntegerField(help_text="Scouts tried before this one")
     note = serializers.CharField(allow_null=True, help_text='e.g. "After 1 reroute."')
 
@@ -215,7 +216,10 @@ class ReceiptSerializer(serializers.Serializer):
 
 
 class DeadlineSerializer(serializers.Serializer):
-    step = serializers.ChoiceField(choices=["SCOUT", "HELPER", "CHECKIN"])
+    step = serializers.ChoiceField(
+        choices=["SCOUT", "HELPER", "CHECKIN", "NO_SHOW"],
+        help_text="NO_SHOW: the quest expires at due_at unless someone checks in",
+    )
     due_at = serializers.DateTimeField()
 
 

@@ -63,6 +63,19 @@ def _tell(quest: Quest, route: Route | None, *, scout_text: str, helper_text: st
     )
 
 
+def _end(locked: Quest, to_status: str, *, actor: str, actor_kind: str, reason: str, route_reason: str) -> None:
+    """Inside the quest lock: end the quest and close everything that hangs off it. Open routes expire,
+    every Scout/Helper link stops working and outstanding check-in codes die. The transition itself
+    voids reward rows and releases any card hold."""
+    transition(locked.pk, to_status, actor=actor, actor_kind=actor_kind, reason=reason)
+    for open_route in Route.objects.filter(quest=locked, status__in=Route.ACTIVE_STATUSES):
+        transition_route(
+            open_route.pk, RS.EXPIRED, actor="system", actor_kind=Event.ActorKind.SYSTEM, reason=route_reason
+        )
+    Invite.objects.filter(route__quest=locked, revoked_at__isnull=True).update(revoked_at=timezone.now())
+    Completion.objects.filter(quest=locked).update(**_CLEAR_CODE)
+
+
 def cancel(quest: Quest, *, actor: str) -> Quest:
     requester = quest.requester.display_name or "The Requester"
     with transaction.atomic():
@@ -75,19 +88,14 @@ def cancel(quest: Quest, *, actor: str) -> Quest:
             raise InvalidTransition("This quest has already ended.")
         route = _active_route(locked)
         helper_knows = route is not None and route.status in HELPER_INVOLVED
-        transition(
-            locked.pk,
+        _end(
+            locked,
             QS.CANCELLED,
             actor=actor,
             actor_kind=Event.ActorKind.HUMAN,
             reason=f"{first_name(actor)} cancelled the quest.",
+            route_reason="Quest cancelled.",
         )
-        for open_route in Route.objects.filter(quest=locked, status__in=Route.ACTIVE_STATUSES):
-            transition_route(
-                open_route.pk, RS.EXPIRED, actor="system", actor_kind=Event.ActorKind.SYSTEM, reason="Quest cancelled."
-            )
-        Invite.objects.filter(route__quest=locked, revoked_at__isnull=True).update(revoked_at=timezone.now())
-        Completion.objects.filter(quest=locked).update(**_CLEAR_CODE)
     _tell(
         locked,
         route,
@@ -98,6 +106,67 @@ def cancel(quest: Quest, *, actor: str) -> Quest:
         else None,
     )
     return Quest.objects.get(pk=quest.pk)
+
+
+def nudge_checkin(quest_id) -> None:
+    """The check-in timeout passed with nobody checked in: one reminder to the Requester and the Helper."""
+    quest = Quest.objects.select_related("requester").get(pk=quest_id)
+    route = _active_route(quest)
+    if quest.status != QS.ACCEPTED or route is None or route.helper_contact is None:
+        return
+    requester = first_name(quest.requester.display_name or "The Requester")
+    helper = route.helper_contact
+    subject = "Still on? Check-in hasn't happened yet"
+    told = []
+    to_requester = (
+        f"Hi {requester}, you and {first_name(helper.display_name)} haven't checked in yet for: {quest.ask}\n"
+        "Open the quest to show a fresh check-in code, or reschedule or cancel."
+    )
+    if send_email(quest.requester.email, subject, to_requester).sent:
+        told.append("REQUESTER")
+    if not Suppression.is_suppressed(helper.identifier_hashes()):
+        to_helper = (
+            f"Hi {first_name(helper.display_name)}, you and {requester} haven't checked in yet for: {quest.ask}\n"
+            f"When you meet, open your link and enter {requester}'s PIN or scan their code."
+        )
+        if send_email(helper.email, subject, to_helper).sent:
+            told.append("HELPER")
+    record_event(
+        quest=quest,
+        type=EventType.NOTIFIED,
+        actor="system",
+        actor_kind=Event.ActorKind.SYSTEM,
+        reference=str(route.pk),
+        summary="Reminded both people to check in.",
+        data={"told": told, "about": "checkin"},
+    )
+
+
+def expire_no_show(quest_id) -> bool:
+    """Still no check-in well after the meetup time: the quest expires. Nothing is charged and no reward
+    goes out. A quest that checked in, was rescheduled or ended meanwhile is left alone."""
+    with transaction.atomic():
+        locked = Quest.objects.select_for_update().select_related("requester").get(pk=quest_id)
+        if locked.status != QS.ACCEPTED:
+            return False
+        route = _active_route(locked)
+        _end(
+            locked,
+            QS.EXPIRED,
+            actor="system",
+            actor_kind=Event.ActorKind.SYSTEM,
+            reason="Nobody checked in, so the quest expired.",
+            route_reason="Quest expired: nobody checked in.",
+        )
+    requester = locked.requester.display_name or "The Requester"
+    _tell(
+        locked,
+        route,
+        subject="A quest expired: nobody checked in",
+        scout_text=f"{requester}'s quest expired because the meetup's check-in never happened: {locked.ask}",
+        helper_text=f"The quest with {requester} expired because nobody checked in: {locked.ask}\nNothing more to do.",
+    )
+    return True
 
 
 def reschedule(quest: Quest, *, actor: str, changes: dict) -> Quest:
