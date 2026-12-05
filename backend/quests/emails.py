@@ -146,7 +146,10 @@ def _short_share(quest: Quest, role: str) -> str:
 def scout_sms(quest: Quest, link: str) -> str:
     requester = _first(quest.requester.display_name, "A friend")
     ask = _short((quest.structured or {}).get("structured_ask") or quest.ask, 90)
-    return f"{requester} needs a quick favor: {_sentence(ask)}{_short_share(quest, 'SCOUT')} Pick someone and vouch: {link}"
+    return (
+        f"{requester} needs a quick favor: {_sentence(ask)}"
+        f"{_short_share(quest, 'SCOUT')} Pick someone and vouch: {link}"
+    )
 
 
 def helper_sms(route: Route, link: str, *, stand_in: bool = False) -> str:
