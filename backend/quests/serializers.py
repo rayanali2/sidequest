@@ -26,3 +26,85 @@ class QuestEventPage(serializers.Serializer):
     last_id = serializers.IntegerField(help_text="Pass back as `after` to get only newer events")
     quest_status = serializers.ChoiceField(choices=Quest.Status.choices)
     done = serializers.BooleanField(help_text="Quest is in a final state; no more events will come")
+
+
+class SplitSerializer(serializers.Serializer):
+    total_cents = serializers.IntegerField()
+    helper_cents = serializers.IntegerField()
+    scout_cents = serializers.IntegerField()
+    currency = serializers.CharField()
+    helper_share_pct = serializers.IntegerField()
+    simulated = serializers.BooleanField(help_text="Always true: Stripe test mode, never real money")
+
+
+class QuestCreateSerializer(serializers.Serializer):
+    """The one-button form (§3B). Amounts are integer cents; the client converts dollars once."""
+
+    ask = serializers.CharField(max_length=1000)
+    criteria = serializers.CharField(
+        required=False, allow_blank=True, max_length=1000, help_text="Helper qualifications"
+    )
+    success_condition = serializers.CharField(required=False, allow_blank=True, max_length=500)
+    mode = serializers.ChoiceField(choices=Quest.Mode.choices, default=Quest.Mode.IRL)
+    location = serializers.CharField(required=False, allow_blank=True, max_length=200)
+    call_link = serializers.URLField(required=False, allow_blank=True)
+    window_start = serializers.DateTimeField(required=False, allow_null=True)
+    window_end = serializers.DateTimeField(required=False, allow_null=True)
+    duration_minutes = serializers.IntegerField(min_value=1, max_value=240, default=5)
+    reward_type = serializers.ChoiceField(choices=Quest.RewardType.choices, default=Quest.RewardType.FREE)
+    perk = serializers.CharField(required=False, allow_blank=True, max_length=200)
+    reward_cents = serializers.IntegerField(min_value=0, max_value=100_000, default=0)
+    currency = serializers.RegexField(r"^[A-Za-z]{3}$", default="CAD")
+    idempotency_key = serializers.CharField(required=False, allow_blank=True, max_length=64)
+
+    def validate(self, data: dict) -> dict:
+        from django.utils import timezone
+
+        errors: dict[str, list[str]] = {}
+        reward_type = data["reward_type"]
+        if reward_type == Quest.RewardType.CASH and data["reward_cents"] <= 0:
+            errors["reward_cents"] = ["A cash reward needs an amount."]
+        if reward_type != Quest.RewardType.CASH and data["reward_cents"]:
+            errors["reward_cents"] = ["Only cash rewards have an amount."]
+        if reward_type == Quest.RewardType.PERK and not data.get("perk"):
+            errors["perk"] = ["Describe the perk."]
+        start, end = data.get("window_start"), data.get("window_end")
+        if start and end and end <= start:
+            errors["window_end"] = ["The time window must end after it starts."]
+        if end and end <= timezone.now():
+            errors["window_end"] = ["The time window has already passed."]
+        if errors:
+            raise serializers.ValidationError(errors)
+        data["currency"] = data["currency"].upper()
+        return data
+
+
+class QuestSerializer(serializers.ModelSerializer):
+    """What the Requester sees. Never includes routes, contacts or anyone's email/phone."""
+
+    split = serializers.SerializerMethodField()
+    structured = serializers.SerializerMethodField()
+    viewer_token = serializers.SerializerMethodField(help_text="Signed token for the live timeline (?token=)")
+
+    class Meta:
+        model = Quest
+        fields = [
+            "id", "ask", "criteria", "success_condition", "mode", "location", "call_link", "window_start",
+            "window_end", "duration_minutes", "reward_type", "perk", "reward_cents", "currency", "helper_share_pct",
+            "status", "payment_status", "split", "structured", "viewer_token", "created_at",
+        ]  # fmt: skip
+        read_only_fields = fields
+
+    def get_split(self, quest: Quest) -> SplitSerializer:
+        from rewards.split import split_reward
+
+        return split_reward(quest.reward_cents, quest.currency, quest.helper_share_pct).as_dict()
+
+    def get_structured(self, quest: Quest) -> dict:
+        data = quest.structured or {}
+        return {key: data.get(key) for key in ("structured_ask", "qualifications", "tags")}
+
+    def get_viewer_token(self, quest: Quest) -> str:
+        from quests.access import viewer_token
+
+        return viewer_token(quest)
