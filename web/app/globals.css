@@ -414,7 +414,10 @@ body > .masthead { position: relative; inset: auto; }
 .pick-name { font-weight: 600; line-height: 1.25; }
 .pick-title { color: var(--muted-foreground); font-size: var(--text-sm); line-height: 1.25; }
 .pick-name:only-of-type, .pick-name:last-child { grid-row: span 2; }
-.quiet-row { display: flex; justify-content: center; gap: var(--space-6); }
+/* Picking someone other than the suggestions: a search of the Scout's own contacts, or a name typed in. */
+.pick-other { display: grid; gap: var(--space-2); width: 100%; animation: reveal-rise var(--dur-3) var(--ease) both; }
+.pick-other .helper-text { margin: 0; }
+.quiet-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 var(--space-6); }
 .quiet { min-height: 2.75rem; color: var(--muted-foreground); font-size: var(--text-sm); text-decoration: underline; text-decoration-color: var(--control-edge); text-underline-offset: 0.3em; transition: color var(--dur-1) var(--ease), text-decoration-color var(--dur-1) var(--ease); }
 .quiet:enabled:hover { color: var(--foreground); text-decoration-color: var(--foreground); }
 .quiet:disabled { opacity: 0.5; }

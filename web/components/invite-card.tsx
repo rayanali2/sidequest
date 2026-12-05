@@ -129,7 +129,7 @@ export function Closed({ title, hint, children }: { title: string; hint?: string
 }
 
 /** Both sides confirmed: the whole route lit, and what the Helper earned. */
-export function Thanks({ requester, scout, share, line }: { requester?: string; scout?: string; share?: string; line: string }) {
+export function Thanks({ requester, scout, share, line, children }: { requester?: string; scout?: string; share?: string; line: string; children?: ReactNode }) {
   return (
     <article className="stub">
       <Route
@@ -143,6 +143,7 @@ export function Thanks({ requester, scout, share, line }: { requester?: string; 
       <h1 className="display stub-title ask">Thank you.</h1>
       <p className="lede">{line}</p>
       {share && <dl className="stub-detail"><div><dt>Your share</dt><dd className="amount">{share}<TestMoney /></dd></div></dl>}
+      {children}
     </article>
   );
 }

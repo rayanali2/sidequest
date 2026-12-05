@@ -225,7 +225,12 @@ def claim(quest: Quest, route: Route, *, start: bool) -> dict:
     account = refresh(PayoutAccount.objects.filter(person_hash=person_key_contact(contact)).first())
     if account is not None and account.transfers_ready:
         if row.status in PAYABLE:
-            pay_waiting(account.person_hash)  # ready but not paid yet (e.g. no webhook): pay now
+            # Ready but not paid yet (e.g. no webhook). This share is sent here, in the request, so the
+            # answer the Helper is looking at says what happened; the rest of their shares follow in the
+            # background. A share that fails is marked for the retry worker as usual.
+            if quest.payment_status == Quest.PaymentStatus.CAPTURED:
+                _pay(quest, row.pk)
+            pay_waiting(account.person_hash)
             row.refresh_from_db()
         return _claim_view(row, account)
     if start and row.status in PAYABLE:

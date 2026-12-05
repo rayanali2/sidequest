@@ -75,6 +75,9 @@ export function createTranslator(facts: QuestFacts) {
   let summarised = false;
   let held = false;
   let charged = false;
+  let released = false;
+  // Shares Stripe is done with for now: sent, or waiting until their person connects.
+  const settled = new Set<string>();
   let intent = "";
   const transfers: Record<string, string> = {};
   // What was actually given: a share an AI stand-in answered for is withheld (not given, not charged).
@@ -140,9 +143,15 @@ export function createTranslator(facts: QuestFacts) {
     finished = true;
   }
 
-  /** With no card hold there is nothing after the closing sentence, so the run need not wait for Django's `end`. */
+  /**
+   * Ends the run as soon as nothing more is due, without waiting for Django's `end`: with no card hold that
+   * is the closing sentence; with one, the charge (or release) and each paid share either sent or left
+   * waiting for its person to connect Stripe.
+   */
   function finishIfSettled(out: StepFrame[]) {
-    if (completed && done.has("reward") && summarised && !held) finish(out);
+    if (!completed || !done.has("reward") || !summarised) return;
+    const owed = [paid && paid.helper_cents > 0 && "HELPER", paid && paid.scout_cents > 0 && "SCOUT"].filter(Boolean) as string[];
+    if (!held || released || (charged && owed.every((role) => settled.has(role)))) finish(out);
   }
 
   function stop(stage: "expire" | "cancel" | "error", status: string, out: StepFrame[]) {
@@ -251,10 +260,18 @@ export function createTranslator(facts: QuestFacts) {
         case "payment_captured":
           charged = true;
           intent = text(event.data?.intent) || intent;
+          finishIfSettled(out);
           break;
-        case "reward_transferred": {
+        case "payment_released":
+          released = true;
+          finishIfSettled(out);
+          break;
+        case "reward_transferred":
+        case "reward_unclaimed": {
           const role = text(event.data?.role);
-          if (role) transfers[role] = text(event.data?.transfer);
+          if (role && event.type === "reward_transferred") transfers[role] = text(event.data?.transfer);
+          if (role) settled.add(role);
+          finishIfSettled(out);
           break;
         }
         case "quest_expired":

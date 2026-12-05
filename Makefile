@@ -1,6 +1,6 @@
 # Same commands for everyone. Run `make help` for the list.
 .DEFAULT_GOAL := help
-.PHONY: help install backend timeouts enrich eval web migrate test ios ios-test ios-ui contract up down reset logs compose-smoke check-secrets lint fmt seed reseed smoke
+.PHONY: help install backend timeouts enrich eval web migrate test ios ios-test ios-ui contract up down reset logs compose-smoke fake-stripe check-secrets lint fmt seed reseed smoke
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -38,6 +38,9 @@ web: ## Run the Next.js dev server on :3000
 
 timeouts: ## Fire Scout/Helper/check-in timeouts every second (run next to `make backend`)
 	cd backend && uv run python manage.py run_timeouts
+
+fake-stripe: ## A local stand-in for Stripe's API on :12111, to run the hold, claim and Transfers with no Stripe account
+	python3 scripts/fake-stripe.py 12111
 
 eval: ## Score ranking on the labeled eval set (MODE=fallback|scripted|live; live needs OPENROUTER_API_KEY)
 	cd backend && uv run python manage.py eval_ranking --mode $(or $(MODE),fallback)

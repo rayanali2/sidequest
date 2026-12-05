@@ -246,6 +246,18 @@ class ClaimTests(PayoutsBase):
         self.client.get(f"/api/helper/{self.token}/claim")
         self.assertEqual(len(self.stripe.transfers), 1)
 
+    def test_the_claim_answer_already_says_sent_when_background_work_has_not_run(self) -> None:
+        complete(self, self.token)
+        self.client.post(f"/api/helper/{self.token}/claim")
+        self.stripe.finish_onboarding(PayoutAccount.objects.get().stripe_account_id)
+        # In production the other Stripe work runs on a worker thread; the Helper's own share must not
+        # wait for it, or the page they came back to says "unclaimed" with nothing left to tap.
+        with mock.patch("rewards.payments.kick"):
+            done = self.client.get(f"/api/helper/{self.token}/claim").json()
+        self.assertEqual((done["share"]["status"], done["can_claim"]), ("TRANSFERRED", False))
+        self.assertIn("sent", done["share"]["label"])
+        self.assertEqual(len(self.stripe.transfers), 1)
+
     def test_only_the_winning_link_can_claim(self) -> None:
         complete(self, self.token)
         Invite.objects.filter(route=self.route, role="HELPER").update(revoked_at=timezone.now())

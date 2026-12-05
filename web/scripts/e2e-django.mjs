@@ -150,6 +150,25 @@ try {
   check("no AI stand-in mark on a run people answered", (await requester.locator(".stand-in").count()) === 0);
   check("the Helper's thank-you marks the share as test money", /test money/i.test(await helper.locator("body").innerText()));
 
+  // With Stripe on (test keys, or scripts/fake-stripe.py), the Helper claims the share from the same link.
+  const claim = helper.getByRole("button", { name: /Claim your reward/ });
+  if (await claim.waitFor({ timeout: 8000 }).then(() => true, () => false)) {
+    check("before claiming, the share is shown as unclaimed", /unclaimed/i.test(await helper.locator("body").innerText()));
+    await claim.tap();
+    await helper.waitForURL(/\/stripe\/return\?state=done/, { timeout: 30000 });
+    clock.lap("Helper back from Stripe onboarding");
+    await helper.getByRole("link", { name: /Back to your reward/ }).tap();
+    await helper.getByText(/Helper share: .* · sent/).waitFor({ timeout: 30000 });
+    clock.lap("Helper's share sent");
+    check("after claiming, no claim button is left", (await helper.getByRole("button", { name: /Claim|Finish claiming/ }).count()) === 0);
+    await requester.reload({ waitUntil: "networkidle" });
+    check("receipt shows the Helper's Stripe test transfer", /Helper transfer \(Stripe test\)\s*tr_/.test(await requester.locator("body").innerText()));
+  } else if (/Helper share: .* · sent/.test(await helper.locator("body").innerText())) {
+    console.log("SKIP  Helper claim (this Helper already connected Stripe: the share was sent without a claim)");
+  } else {
+    console.log("SKIP  Helper claim (Stripe is off on this stack)");
+  }
+
   console.log("\ntimings:\n" + table(clock.laps));
   console.log(`\nDJANGO RUN PASS: ${checks.length} checks, ${(clock.total() / 1000).toFixed(1)} s`);
 } catch (error) {
