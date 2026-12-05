@@ -2090,6 +2090,10 @@ components:
           format: email
           readOnly: true
           title: Email address
+        phone:
+          type: string
+          description: Optional. Your Scout links are texted here when possible
+          maxLength: 32
         photo_url:
           oneOf:
           - type: string
@@ -2210,6 +2214,10 @@ components:
         display_name:
           type: string
           maxLength: 120
+        phone:
+          type: string
+          description: Optional. Your Scout links are texted here when possible
+          maxLength: 32
         photo_url:
           oneOf:
           - type: string

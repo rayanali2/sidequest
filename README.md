@@ -75,6 +75,8 @@ Google Chrome must be installed. See `submission/demo-runbook.md` for the stage 
 
 **The live timeline stays open after the last step.** The reward split, the Stripe charge and Transfers, and the summary are written just after a quest ends, so the stream sends `end` (and polling says `done`) only once nothing new has arrived for `SSE_END_GRACE_SECONDS` (8).
 
+**One message per person: a text if possible, else an email, else the copy link.** The Scout link and the Helper invite go by SMS when Twilio is set up and the number is in `TWILIO_VERIFIED_NUMBERS` (a trial account can only text verified numbers; `*` means any). Otherwise, or if the text fails, they go by email. If nothing can be sent, the sender's screen keeps the copy link. Texts follow the same wording rules as the emails: they name the referrer (the Scout only if they allowed it), say "Stripe test mode" next to any amount, and say when an AI stand-in sent them. The link comes last so it's never cut. Tapping "Send for me" twice within a minute sends once. Every attempt is recorded on the timeline without the address or number.
+
 **Consent and opt-outs are re-checked, not cached.** Moving to the next Scout re-checks that the friend still allows routing. "Send for me" and every later email (cancel, reschedule) re-check the do-not-contact list. An AI stand-in's message names the Scout only if the Scout allowed being named. The ranking agent may search the web only about a contact whose Scout allowed lookups, and only with that contact's name or company in the query.
 
 **Bounds**: a Scout can try `MAX_HELPERS_PER_SCOUT` Helpers (2), a quest tries `MAX_SCOUTS_PER_QUEST` Scouts (3), then it expires with an honest "no one fits" message.

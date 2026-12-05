@@ -8,6 +8,8 @@ honour the do-not-contact list, and never expose the Helper's contact details to
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
@@ -15,7 +17,7 @@ from rest_framework.exceptions import ValidationError
 from contacts import identity
 from contacts.models import Contact, Suppression
 from core.errors import InvalidTransition
-from core.messaging import send_email, send_sms
+from core.messaging import deliver
 from questmaster.fallbacks import vouch_check_fallback, with_fallback
 from questmaster.llm import data_block
 from quests import emails
@@ -28,6 +30,7 @@ from quests.tokens import invite_url, mint_invite
 from rewards.split import split_reward
 
 OPEN_FOR_SCOUT = (Route.Status.PENDING, Route.Status.VOUCHED)
+RESEND_GAP = timedelta(seconds=60)  # "Send for me" twice within this is one message, not two
 
 
 def reward_view(quest: Quest, role: str) -> dict:
@@ -339,14 +342,28 @@ def forward(route: Route, *, channel: str, stand_in: bool = False) -> dict:
         helper = route.helper_contact
         if Suppression.is_suppressed(helper.identifier_hashes()):  # opted out after the vouch
             raise InvalidTransition("That person can't be invited for this quest.")
+        just_sent = Invite.objects.filter(
+            route=route,
+            role=Invite.Role.HELPER,
+            contact=helper,
+            channel__in=(Invite.Channel.EMAIL, Invite.Channel.SMS),
+            revoked_at__isnull=True,
+            created_at__gte=timezone.now() - RESEND_GAP,
+        ).exists()
+        if just_sent:  # a double tap or a retried request: one message is enough
+            return {"status": "FORWARDED"}
         invite, raw = mint_invite(route, Invite.Role.HELPER, Invite.Channel.EMAIL)
         link = invite_url(Invite.Role.HELPER, raw)
         email = emails.helper_invite(route, link, invite.expires_at, stand_in=stand_in)
-        result = send_email(
-            helper.email, email.subject, email.text, email.html, idempotency_key=f"helper-invite:{invite.pk}"
+        result, attempts = deliver(
+            phone=helper.phone,
+            sms_text=emails.helper_sms(route, link, stand_in=stand_in),
+            email_to=helper.email,
+            subject=email.subject,
+            text=email.text,
+            html=email.html,
+            idempotency_key=f"helper-invite:{invite.pk}",
         )
-        if not result.sent and helper.phone:
-            result = send_sms(helper.phone, f"{email.subject}: {link}")
         sent = result.sent
         if not sent:
             invite.revoked_at = timezone.now()  # never delivered; the copy link still works
@@ -358,9 +375,17 @@ def forward(route: Route, *, channel: str, stand_in: bool = False) -> dict:
                 actor_kind="SYSTEM",
                 reference=str(route.pk),
                 summary="Couldn't send the Helper invite; the Scout can copy the link instead.",
-                data={"channel": result.channel, "reason": result.reason or None, "stand_in": stand_in},
+                data={
+                    "channel": result.channel,
+                    "reason": result.reason or None,
+                    "attempts": attempts,
+                    "stand_in": stand_in,
+                },
             )
             return {"status": "NOT_SENT", "message": "We couldn't send it. Copy the link and send it yourself."}
+        if result.channel == "SMS":
+            invite.channel = Invite.Channel.SMS
+            invite.save(update_fields=["channel"])
     transition_route(
         route.pk,
         Route.Status.FORWARDED,
@@ -378,7 +403,12 @@ def forward(route: Route, *, channel: str, stand_in: bool = False) -> dict:
         actor_kind="SYSTEM",
         reference=str(route.pk),
         summary="Helper invite sent." if sent else "Scout shared the Helper link.",
-        data={"channel": channel, "stand_in": stand_in, "email_id": (result.provider_id or None) if sent else None},
+        data={
+            "channel": channel,
+            "stand_in": stand_in,
+            "sent_by": result.channel if sent else None,
+            "message_id": (result.provider_id or None) if sent else None,
+        },
     )
     return {"status": "FORWARDED"}
 

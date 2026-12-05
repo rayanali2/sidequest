@@ -7,13 +7,15 @@ from django.db import transaction
 
 from accounts.models import User
 from core.errors import InvalidTransition
-from core.messaging import send_email
+from core.messaging import deliver
 from quests import deadlines, emails
 from quests.event_types import EventType
 from quests.events import record_event
 from quests.models import Event, Invite, Quest, Route
 from quests.state import transition, transition_route
 from quests.tokens import invite_url, mint_invite
+
+_HOW = {"SMS": "text", "EMAIL": "email"}
 
 
 def open_route(
@@ -51,18 +53,27 @@ def open_route(
             },
         )
     email = emails.scout_email(quest, scout, link, invite.expires_at)
-    result = send_email(scout.email, email.subject, email.text, email.html, idempotency_key=f"scout-email:{invite.pk}")
+    result, attempts = deliver(
+        phone=scout.phone,
+        sms_text=emails.scout_sms(quest, link),
+        email_to=scout.email,
+        subject=email.subject,
+        text=email.text,
+        html=email.html,
+        idempotency_key=f"scout-email:{invite.pk}",
+    )
     record_event(
         quest=quest,
         type=EventType.DISPATCHED,
         actor="system",
         actor_kind=Event.ActorKind.SYSTEM,
         reference=str(route.pk),
-        summary=f"Sent to {scout.display_name or 'the Scout'} by {'email' if result.sent else 'link'}.",
+        summary=f"Sent to {scout.display_name or 'the Scout'} by {_HOW[result.channel] if result.sent else 'link'}.",
         data={
-            "channel": "EMAIL" if result.sent else "LINK",
-            "email_reason": result.reason or None,
-            "email_id": result.provider_id or None,
+            "channel": result.channel if result.sent else "LINK",
+            "attempts": attempts,
+            "email_reason": next((a["reason"] for a in attempts if a["channel"] == "EMAIL"), None),
+            "message_id": result.provider_id or None,
         },
     )
     return route, link

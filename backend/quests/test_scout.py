@@ -73,7 +73,7 @@ class ScoutFlowTests(TestCase):
         self.quest.refresh_from_db()
         self.assertEqual(self.quest.status, Quest.Status.VOUCHED)
 
-        with mock.patch("quests.scout.send_email", return_value=SendResult(True, "EMAIL")) as send:
+        with mock.patch("core.messaging.send_email", return_value=SendResult(True, "EMAIL")) as send:
             forwarded = self.client.post(
                 self.url("/forward"), {"channel": "SEND_FOR_ME"}, content_type="application/json"
             ).json()
@@ -92,7 +92,7 @@ class ScoutFlowTests(TestCase):
         self.client.post(
             self.url("/vouch"), {"contact_id": self.runbo.pk, "vouch": "Great founder"}, content_type="application/json"
         )
-        with mock.patch("quests.scout.send_email", return_value=SendResult(True, "EMAIL")) as send:
+        with mock.patch("core.messaging.send_email", return_value=SendResult(True, "EMAIL")) as send:
             self.client.post(self.url("/forward"), {"channel": "SEND_FOR_ME"}, content_type="application/json")
         self.assertIn("Rythm (a friend of Rayan)", send.call_args.args[2])
 

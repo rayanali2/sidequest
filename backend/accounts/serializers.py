@@ -2,6 +2,7 @@ from rest_framework import serializers
 
 from accounts.models import Friendship, RoutingConsent, User
 from accounts.services import consent_for, other, side
+from contacts.identity import normalize_phone
 
 
 class PublicUserSerializer(serializers.ModelSerializer):
@@ -20,8 +21,17 @@ class MeSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["id", "display_name", "email", "photo_url", "enrichment_allowed", "has_payout_account"]
+        fields = ["id", "display_name", "email", "phone", "photo_url", "enrichment_allowed", "has_payout_account"]
         read_only_fields = ["id", "email", "has_payout_account"]
+        extra_kwargs = {"phone": {"help_text": "Optional. Your Scout links are texted here when possible"}}
+
+    def validate_phone(self, value: str) -> str:
+        if not value.strip():
+            return ""
+        normalized = normalize_phone(value)
+        if not normalized:
+            raise serializers.ValidationError("Enter a valid phone number, with the country code if outside Canada.")
+        return normalized
 
     def get_has_payout_account(self, user: User) -> bool:
         from rewards.payouts import account_for_user

@@ -60,14 +60,12 @@ class EmailTemplateTests(TestCase):
     def test_failed_helper_send_is_recorded_and_falls_back_to_the_link(self) -> None:
         scout.vouch(self.route, contact_id=self.runbo.pk, new_person=None, text="Runbo fits")
         failed = SendResult(False, "EMAIL", reason="http_500")
-        with (
-            mock.patch("quests.scout.send_email", return_value=failed),
-            mock.patch("quests.scout.send_sms", return_value=SendResult(False, "SMS", reason="not_configured")),
-        ):
+        with mock.patch("core.messaging.send_email", return_value=failed):
             result = scout.forward(self.route, channel="SEND_FOR_ME")
         self.assertEqual(result["status"], "NOT_SENT")
         event = Event.objects.get(type="send_failed")
-        self.assertEqual(event.data["reason"], "not_configured")
+        self.assertEqual(event.data["reason"], "http_500")
+        self.assertEqual(event.data["attempts"], [{"channel": "EMAIL", "reason": "http_500"}])
         self.assertNotIn("runbo@example.com", event.summary + str(event.data))
 
 
