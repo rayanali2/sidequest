@@ -230,3 +230,20 @@ def quest_pick_scout(request: Request, quest_id: uuid.UUID) -> Response:
     route, link = manual_pick(quest, scout, request.user)
     body = {"route_id": route.pk, "scout": {"id": scout.pk, "display_name": scout.display_name}, "scout_link": link}
     return Response(body, status=status.HTTP_201_CREATED)
+
+
+@extend_schema(
+    operation_id="quest_run",
+    request=None,
+    responses={202: QuestSerializer, 200: QuestSerializer},
+    description="The one button: rank Scouts and dispatch to the best one, in the background. Watch the live "
+    "timeline. Safe to call twice (200 with the current state, no second run).",
+)
+@api_view(["POST"])
+def quest_run(request: Request, quest_id: uuid.UUID) -> Response:
+    from quests.run import start_run
+
+    quest = get_object_or_404(Quest, pk=quest_id, requester=request.user)
+    started = start_run(quest)
+    quest.refresh_from_db()
+    return Response(QuestSerializer(quest).data, status=status.HTTP_202_ACCEPTED if started else status.HTTP_200_OK)

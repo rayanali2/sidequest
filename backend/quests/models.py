@@ -64,6 +64,7 @@ class Quest(models.Model):
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.CREATED, db_index=True)
     stand_in_enabled = models.BooleanField(default=False)
     is_test = models.BooleanField(default=False, help_text="Seeded/rehearsal data; excluded from /metrics by default")
+    run_started_at = models.DateTimeField(null=True, blank=True, help_text="Set once by the one-button run (guard)")
     structured = models.JSONField(null=True, blank=True, help_text="QuestMaster structuring/screening output")
     scout_ranking = models.JSONField(null=True, blank=True, help_text="Ordered Scout ids from ranking")
     payment_intent_id = models.CharField(max_length=64, blank=True)

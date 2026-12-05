@@ -563,6 +563,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/QuestEventPage'
           description: ''
+  /api/quests/{quest_id}/run:
+    post:
+      operationId: quest_run
+      description: 'The one button: rank Scouts and dispatch to the best one, in the
+        background. Watch the live timeline. Safe to call twice (200 with the current
+        state, no second run).'
+      parameters:
+      - in: path
+        name: quest_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - quests
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quest'
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quest'
+          description: ''
   /api/quests/{quest_id}/scout:
     post:
       operationId: quest_pick_scout

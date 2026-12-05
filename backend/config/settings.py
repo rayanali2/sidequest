@@ -123,6 +123,14 @@ LINK_SIGNING_SECRET = os.environ.get("LINK_SIGNING_SECRET") or SECRET_KEY
 OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
 OPENROUTER_FAST_MODEL = os.environ.get("OPENROUTER_FAST_MODEL", "anthropic/claude-haiku-5.5")
 OPENROUTER_STRONG_MODEL = os.environ.get("OPENROUTER_STRONG_MODEL", "anthropic/claude-sonnet-5.5")
+# Web search for the ranking agent / enrichment (SID-146). Set one; without a key web tools report "off".
+EXA_API_KEY = os.environ.get("EXA_API_KEY", "")
+BRAVE_SEARCH_API_KEY = os.environ.get("BRAVE_SEARCH_API_KEY", "")
+# Ranking agent budget (SID-71): soft tool-call limit, hard caps, wall-clock seconds.
+RANK_AGENT_TOOL_CALLS = int(os.environ.get("RANK_AGENT_TOOL_CALLS", "8"))
+RANK_AGENT_TIMEOUT = float(os.environ.get("RANK_AGENT_TIMEOUT", "45"))
+# Run the one-button loop inline (tests) instead of in a background thread.
+QUEST_RUN_INLINE = env_bool("QUEST_RUN_INLINE", default=False)
 # Replay recorded outputs from questmaster/fixtures/ instead of calling the network (offline dev / demo backup).
 QUESTMASTER_FIXTURES = env_bool("QUESTMASTER_FIXTURES", default=False)
 
