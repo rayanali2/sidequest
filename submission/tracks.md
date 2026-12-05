@@ -1,6 +1,6 @@
 # OneAway — HackAI tracks and submission matrix
 
-_Last checked: Sat Dec 5, 2026. Direct Devpost fetches were Cloudflare-blocked in this environment, so the quotations below are from the indexed official Devpost rules/overview and the official HackAI site. Re-open the links in a normal browser before submission and confirm the current text._
+_Last checked: Sat Dec 5, 2026. Direct Devpost fetches were Cloudflare-blocked in this environment. The official HackAI site was fetched successfully, and the official Devpost rules/overview text below is from indexed search-result copies. Re-open the links in a normal browser before submission and confirm the current text._
 
 ## Sources
 
@@ -11,7 +11,7 @@ _Last checked: Sat Dec 5, 2026. Direct Devpost fetches were Cloudflare-blocked i
 
 ## Hard deadlines and format
 
-From the [official rules](https://hackai-toronto.devpost.com/rules):
+From the indexed [official rules](https://hackai-toronto.devpost.com/rules):
 
 > - “Hacking starts: midnight on Fri Dec 4 (12:00am Sat Dec 5)”
 > - “Submissions close: Sun Dec 6, 5:00pm”
@@ -21,9 +21,11 @@ From the [official rules](https://hackai-toronto.devpost.com/rules):
 
 All times are Eastern Time. “Stan's clock is the official clock for the Hackathon.”
 
+Current team operating deadlines are earlier than the official hard deadline: video by **1:00pm**, Devpost by **3:00pm**, final Build-In-Public post before **4:00pm**, hard submission deadline **5:00pm ET**.
+
 ## Eligibility facts
 
-From the [official rules](https://hackai-toronto.devpost.com/rules):
+From the indexed [official rules](https://hackai-toronto.devpost.com/rules):
 
 > - “Open to accepted applicants only.”
 > - “You must live in Canada or the United States.”
@@ -34,7 +36,7 @@ From the [official rules](https://hackai-toronto.devpost.com/rules):
 
 ## Required submission checklist
 
-The [official rules](https://hackai-toronto.devpost.com/rules) say every Devpost submission is due by **Sun Dec 6, 5:00pm ET** and requires:
+The indexed [official rules](https://hackai-toronto.devpost.com/rules) say every Devpost submission is due by **Sun Dec 6, 5:00pm ET** and requires:
 
 > - “A project name and short description”
 > - “A horizontal video explaining the project and showing it working, 2 minutes max, on YouTube (unlisted is fine), Instagram, LinkedIn or X”
@@ -51,7 +53,7 @@ Also required or material:
 - “Projects are judged on a live demo, so build something that runs.”
 - “Any language, framework, platform, API or AI tool is fine, including projects built mostly or entirely with AI tools. List everything you used in ‘Built with’.”
 
-Compliance promises from the [official rules](https://hackai-toronto.devpost.com/rules):
+Compliance promises from the indexed [official rules](https://hackai-toronto.devpost.com/rules):
 
 > - “Your project is your team's own work, made during the Hackathon”
 > - “You have the right to use all code, data, content, APIs and AI tools in it, and you follow their licenses and terms”
@@ -62,7 +64,7 @@ Publicity/confidentiality note from the rules: “Your submission, repo and demo
 
 ## Judging criteria
 
-From the [official rules](https://hackai-toronto.devpost.com/rules):
+From the indexed [official rules](https://hackai-toronto.devpost.com/rules):
 
 > “Judges score every project on:
 > - Works live (35%)
@@ -72,20 +74,20 @@ From the [official rules](https://hackai-toronto.devpost.com/rules):
 
 Tie-break: “If there is a tie, the team with the higher ‘Works live’ score wins.” Judges' decisions are final, and Stan does not have to award a prize if there are not enough eligible submissions.
 
-## Prize matrix
+## Prize matrix and OneAway fit
 
-| Prize/track | Amount | Exact requirement found | OneAway qualification assessment |
+| Prize/track | Amount | Exact requirement found | How OneAway addresses it / qualification assessment |
 |---|---:|---|---|
-| **1st Place** | **$15,000 CAD** | The [official rules](https://hackai-toronto.devpost.com/rules) prize table lists “1st place — $15,000 CAD.” No separate rubric beyond the judging criteria above was verified. | **Yes, if the mandatory submission is complete.** Strong theme fit: OneAway routes a real-world ask through a trusted first-degree Scout to a second-degree Helper, then verifies a real outcome. The live demo should foreground the one-button ask, real phones, QR/PIN check-in, and reward receipt because “Works live” is 35%. |
-| **Build-In-Public** | **$5,000 CAD** | The [official rules](https://hackai-toronto.devpost.com/rules) say: “The Build-In-Public prize goes to the team that best documents and shares its build in public during the Hackathon, as judged by Stan. The team's final post has to be published before judging starts at 5:00pm on Sun Dec 6.” | **Yes, potentially.** No platform, hashtag, post-count, engagement threshold, or separate entry field was verified. Qualification depends on actually publishing a truthful public build log before 5:00pm ET. Use `build-in-public.md`; do not invent milestones. |
-| **Most AI Native** | **$1,000 CAD** | The indexed [official rules](https://hackai-toronto.devpost.com/rules) list this prize and say: “Most AI Native, Best For Creators and Best For Community awards each go to the project Stan judges strongest in that category.” | **Yes, potentially, but incidental.** OneAway can show AI-native formulation, Scout ranking, Grok-assisted Helper discovery, vouch assessment, and outcome summarization. Exact category definition beyond “strongest in that category” was not verified. |
-| **Best For Creators** | **$1,000 CAD** | The [official rules](https://hackai-toronto.devpost.com/rules) say the award goes to “the project Stan judges strongest in that category.” | **Yes, potentially, but incidental.** Creators often need introductions, feedback, resources, and IRL help through their networks. No creator-specific requirement or opt-in was verified; do not claim eligibility beyond the general submission. |
-| **Best For Community** | **$1,000 CAD** | The [official rules](https://hackai-toronto.devpost.com/rules) say the award goes to “the project Stan judges strongest in that category.” | **Yes, potentially, but incidental.** OneAway operationalizes community trust and mutual aid with a concrete outcome. No community-specific requirement or opt-in was verified. |
-| **Best Design** | **$1,000 CAD on overview/site** | **Conflict not resolved.** The [Devpost overview](https://hackai-toronto.devpost.com/) and [official event site](https://hackai.ca/) say the three $1,000 tracks are “Best Design, Best for Community and Best for Creators.” The indexed official rules instead list **Most AI Native**, Best For Creators, and Best For Community. | **Unverified.** Treat design as a judging advantage regardless. Ask the organizer which track list is current and whether Best Design exists, is replaced by Most AI Native, or is an additional/renamed prize. Do not claim a Best Design track in submission copy until verified. |
+| **1st Place** | **$15,000 CAD** | The indexed [official rules](https://hackai-toronto.devpost.com/rules) prize table lists “1st place — $15,000 CAD.” No separate rubric beyond the judging criteria above was verified. | **Yes, if the mandatory submission is complete.** Strong theme fit: OneAway routes a typed-or-spoken real-world ask through a trusted first-degree Scout to a second-degree Helper, then verifies a real outcome. The live demo should foreground type-or-voice entry, the face route, real phones, check-in, receipt, and exact human/AI-stand-in disclosure because “Works live” is 35%. |
+| **Build-In-Public** | **$5,000 CAD** | The indexed [official rules](https://hackai-toronto.devpost.com/rules) say: “The Build-In-Public prize goes to the team that best documents and shares its build in public during the Hackathon, as judged by Stan. The team's final post has to be published before judging starts at 5:00pm on Sun Dec 6.” | **Yes, potentially.** No platform, hashtag, post-count, engagement threshold, or separate entry field was verified. Qualification depends on actually publishing a truthful public build log before 5:00pm ET. Use `build-in-public.md`; do not invent milestones, and route drafts through Stanley with human approval. |
+| **Most AI Native** | **$1,000 CAD in indexed rules** | The indexed [official rules](https://hackai-toronto.devpost.com/rules) list “Most AI Native,” “Best For Creators,” and “Best For Community” as the three $1,000 awards and say each goes to “the project Stan judges strongest in that category.” | **Strong fit if this is the controlling track list.** OneAway is agentic rather than chat-first: Claude Haiku structures typed/spoken asks, Claude Sonnet ranks Scouts and Helpers, Grok can add public context, ElevenLabs/browser speech gives the agent a voice, and `/loop/<questId>` exposes plan → act → observe cells with real tools, timings, and live/recorded status. Deterministic code still owns tokens, state, expiry, acceptance, check-in, completion, and rewards; AI stand-ins are labeled rather than hidden. Do not claim track eligibility beyond the general submission until the track conflict is resolved. |
+| **Best Design** | **$1,000 CAD on overview/site; absent from indexed rules prize table** | **Conflict not resolved.** The [Devpost overview](https://hackai-toronto.devpost.com/) search result and the fetched [official event site](https://hackai.ca/) say the three $1,000 tracks are “Best Design, Best for Community and Best for Creators.” The indexed official rules prize table instead lists **Most AI Native**, Best For Creators, and Best For Community. | **Strong design evidence, but track existence unverified.** OneAway can show `/design`, the type-and-motion token system, Newsreader/Instrument Sans, one face treatment for photos and monograms, the continuous field-of-faces route across run/stage/receipt/phone pages, before/after screenshots, large-room stage and loop typography, reduced-motion behavior, and 60fps headless-Chrome measurements. Treat design as a judging advantage regardless. Ask the organizer whether Best Design exists, is replaced by Most AI Native, or is an additional/renamed prize before claiming it. |
+| **Best For Creators** | **$1,000 CAD** | The indexed [official rules](https://hackai-toronto.devpost.com/rules) say the award goes to “the project Stan judges strongest in that category.” The fetched [official event site](https://hackai.ca/) also lists Best for Creators. | **Yes, potentially, but do not overclaim validation.** Creator use cases are concrete: getting a prototype tested, finding a videographer/editor/collaborator, asking for a warm introduction, borrowing equipment, or getting five honest minutes through a trusted mutual connection. OneAway gives creators a specific ask, a consent-based route, zero-install participation, and a visible completion/reward receipt. No creator-specific requirement or opt-in was verified, and no creator pilot result exists yet; frame this as fit, not proven traction. |
+| **Best For Community** | **$1,000 CAD** | The indexed [official rules](https://hackai-toronto.devpost.com/rules) say the award goes to “the project Stan judges strongest in that category.” The fetched [official event site](https://hackai.ca/) also lists Best for Community. | **Yes, potentially.** OneAway operationalizes community trust: campuses, events, builder groups, creator communities, and neighborhoods already contain latent mutual aid, and OneAway routes that trust into small completed outcomes without exposing the Scout's contact book to the requester. The privacy and consent model is community-relevant. No community pilot result exists yet; frame this as fit, not adoption. |
 
 ## Prize-payment facts worth knowing
 
-From the [official rules](https://hackai-toronto.devpost.com/rules):
+From the indexed [official rules](https://hackai-toronto.devpost.com/rules):
 
 - “Prizes are paid in Canadian dollars by bank transfer.”
 - “Team prizes are split equally among team members, unless every team member tells Stan in writing how they want it split.”
@@ -96,14 +98,41 @@ From the [official rules](https://hackai-toronto.devpost.com/rules):
 
 Mapped to the weights:
 
-1. **Works live — 35%:** one real ask, one button, actual Scout phone, actual Helper phone, zero-install accept, real check-in, visible receipt. Sandbox money must be labeled simulated.
+1. **Works live — 35%:** one real typed-or-spoken ask, one action, field-of-faces routing, actual Helper phone, zero-install accept, PIN/QR check-in as appropriate to the chosen stack, visible receipt, exact human/AI-stand-in disclosure. `npm run smoke` is the one-command rehearsal gate; real iPhone Safari, venue network/client isolation, hotspot, and Auto-Lock remain pre-show checks.
 2. **Fits the theme — 30%:** say plainly: OneAway reaches a person you do not know through someone you already do know, then closes the loop in real life.
-3. **Keeps going — 20%:** show a credible Monday path: contact permissions, safety controls, payment compliance, repeat outcomes, and communities/creators as initial networks.
-4. **Simplicity/creativity/design — 15%:** one ask, one button, one route, one receipt. Keep the UI legible and avoid explaining implementation before the human outcome.
+3. **Keeps going — 20%:** show a credible Monday path: contact permissions, safety controls, payment compliance, Stripe Connect review, repeat outcomes, and communities/creators as initial networks.
+4. **Simplicity/creativity/design — 15%:** one ask, one action, one route, one receipt. Keep the main UI legible and use `/loop/<questId>` as the second-screen evidence view rather than crowding the run screen.
+
+## Track-specific proof to have ready
+
+### Most AI Native
+
+- Show `/loop/<questId>` on a second screen while the main run stays simple.
+- Point out the ranked shortlist, reasons, tool marks, live/recorded marks, and `/metrics` latency data.
+- Explain that AI assists judgment but does not control trust state.
+- Name AI stand-ins aloud when they answer.
+- Do not claim live model latency without keys/evidence; recorded fallbacks are marked and logged.
+
+### Best Design, if it exists
+
+- Show `/design` or selected before/after frames only if time allows.
+- Use the visual demo itself as the evidence: faces, continuity, type, motion, stage readability, loop readability, receipt.
+- Mention reduced motion and mobile hardening only if asked; do not spend pitch time on design tokens.
+
+### Best For Creators
+
+- Use creator-relevant examples in the close: prototype feedback, collaborator discovery, local production help, warm introductions.
+- Do not say creators validated the product unless a creator actually used it and approved the claim.
+
+### Best For Community
+
+- Emphasize consent, privacy, zero-install participation, and mutual aid turned into concrete outcomes.
+- Suggest pilots in campuses, events, builder groups, creator communities, and neighborhoods.
+- Do not claim existing community adoption.
 
 ## Unverified items to confirm with organizers
 
-- Whether **Best Design** or **Most AI Native** is the current third track name, or whether the overview is stale.
+- Whether **Best Design** or **Most AI Native** is the current third track name, or whether the overview/site is stale.
 - Whether any prize requires a separate Devpost opt-in, extra question, hashtag, platform, tagging, or public-post URL submission. No such requirement was found in the accessible indexed rules.
 - Whether prizes can stack. No stacking rule was found in the accessible indexed rules.
 - Exact submission process for Build-In-Public evidence. The only verified hard requirement is that the final post be published before judging starts at 5:00pm ET.

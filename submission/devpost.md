@@ -1,6 +1,6 @@
 # OneAway — Devpost draft
 
-_Internal note — do not paste this paragraph into Devpost._ Fill every `[[FILL...]]` blank with evidence from a real test before pasting. Delete bracketed verification notes only after confirming them against the final build. Do not replace blanks with invented numbers, quotes, or outcomes. Before pasting, confirm which Scout and Helper steps were human and which were AI stand-ins, then state that breakdown exactly.
+_Internal note — do not paste this paragraph into Devpost._ Fill every remaining `[[FILL...]]` blank with evidence from the real judged run or final footage before pasting. Do not replace blanks with invented numbers, quotes, or outcomes. The technical and rehearsal facts below are grounded in `submission/test-evidence.md`; re-check them if code changes land before submission.
 
 ## Project name
 
@@ -8,7 +8,7 @@ OneAway
 
 ## Short description
 
-OneAway turns one real-world ask into a trusted two-hop introduction: someone you know finds the person who can help, they accept on a zero-install link, and the reward split appears when the favor is completed. You're closer than you think.
+OneAway turns one typed or spoken real-world ask into a trusted two-hop introduction: someone you know helps route it to the person who can help, they answer on a zero-install link, and the reward split is visible when the favor is completed. You're closer than you think.
 
 ## Inspiration
 
@@ -20,81 +20,104 @@ Most networking tools stop at a profile, a search result, or an introduction req
 
 ## What it does
 
-OneAway lets a requester type one specific ask and press one button.
+OneAway lets a requester type or speak one specific ask and press one action.
+
+The screen becomes a field of faces. As the agent works, candidate faces come into focus, fall away, and form a visible route through the trusted network: requester → Scout → Helper. The same route appears on the requester screen, the room-sized stage view, the receipt, and the phone pages.
 
 The system structures the request, chooses a small set of first-degree Scouts from people the requester knows, and helps a Scout identify someone in the Scout's own network who can actually help. Scouts onboard once and connect contacts with consent. Those contacts stay private to the Scout and are never shown to the requester.
 
-OpenRouter ranks Helper candidates from the Scout's own contacts. The Scout personally vouches and forwards a zero-install link. The Helper opens it on their phone, sees who referred them, what is being asked, when and where, and what reward share is offered, then accepts or declines.
+Claude models through OpenRouter structure the ask and rank Scout and Helper candidates. Grok can add public context about a Helper candidate, but it is not the source of the private contact graph. A second screen at `/loop/<questId>` shows the agent's under-the-hood plan → act → observe loop with the real tool, timing, and live/recorded status of each call.
 
-The quest then moves through explicit states: created, scouting, vouched, accepted, checked in, completed. For the live in-person flow, the requester and Helper meet, complete the favor, and check in together with an expiring QR/PIN flow. Both sides confirm completion. OneAway then shows the outcome timeline and the reward split — for example, a $20 CAD reward in Stripe test mode can appear as $16 to the Helper and $4 to the Scout, using a Stripe test card with no real money moving.
+The Helper opens a zero-install link, sees who referred them, what is being asked, when and where, and what reward share is offered, then accepts or declines. In the Django stack, the Scout also gets a zero-install page for vouching and forwarding, and the in-person check-in can use a QR page or PIN. In the agent human-mode stack, the Helper accept and PIN check-in are real phone steps; that stack has no Scout page, so the Scout vouch is labeled as an AI stand-in in product state.
 
-The point is not a match. The point is a completed human outcome.
+The quest then moves through explicit states: created, scouting, vouched, accepted, checked in, completed. Completion is not a match or a click — it is the completed favor. The receipt shows the human path, outcome, and split.
+
+For the demo reward, a $20 CAD amount is represented as $16 to the Helper and $4 to the Scout. With an `sk_test_` key, the agent confirms a Stripe test-mode PaymentIntent for 2000 CAD with a Stripe test payment method. On the current sandbox Stripe Connect is disabled, so the $16/$4 split is recorded in the ledger and no Transfers are made. The Transfer path runs only when Connect is enabled or connected-account ids are configured. Test card, no real money.
 
 Demo cast disclosure to verify and paste with the final evidence:
 
-In the demo scenario, Rayan asks for an introduction to a CEO. The route is Rayan → Rythm Panchal, a Magic Hour Scout Rayan knows personally → Runbo Li, CEO of Magic Hour and a Helper Rayan also knows personally. Rythm and Runbo are pre-arranged, consenting participants because a live room demo cannot wait for cold outreach. The routing, signed links, state transitions, check-in, and receipt are real product flow. If Rythm's vouch or Runbo's acceptance does not arrive inside the demo window, OneAway may answer with an explicitly labeled AI stand-in; the final submission evidence states exactly which steps were human and which were AI stand-ins.
+In the demo scenario, Rayan asks for an introduction to a CEO. The route is Rayan → Rythm Panchal, a Magic Hour Scout Rayan knows personally → Runbo Li, CEO of Magic Hour and a Helper Rayan also knows personally. Rythm and Runbo are pre-arranged, consenting participants because a live room demo cannot wait for cold outreach. The routing, signed links, state transitions, check-in, and receipt are real product flow. If Rythm's vouch or Runbo's acceptance does not arrive inside the relevant demo window, OneAway may answer with an explicitly labeled AI stand-in in simulated/stand-in mode; in agent human mode no stand-in accepts or checks in for the Helper. The final submission evidence states exactly which steps were human and which were AI stand-ins.
 
 Real-test evidence to insert before submission:
 
-- First real end-to-end run: `[[FILL: date/time and duration from created to completed]]`
-- Time from Scout vouch to Helper accept: `[[FILL: measured time]]`
+- Judged real end-to-end run: `[[FILL: date/time and duration from created to completed]]`
+- Devices used: `[[FILL: exact devices and which browser each used]]`
+- Time from invite/QR appearing to Helper accept: `[[FILL: measured time]]`
 - Human participant steps: `[[FILL: exact steps performed by Rythm Panchal and Runbo Li]]`
 - AI stand-in steps: `[[FILL: exact steps labeled AI stand-in, or “none”]]`
 - Real favor completed: `[[FILL: exactly what the Helper did or what introduction/next step happened]]`
 - Most useful real feedback or next step received: `[[FILL: one concrete sentence or paraphrase, with permission]]`
-- What was live vs test-mode: `[[FILL: precise label — e.g. contacts/routing/messages/check-in live; reward in Stripe test mode with test card and no real money]]`
+- What was live vs test-mode: `[[FILL: precise label — contacts/routing/messages/check-in live; reward in Stripe test mode with test card and no real money; PaymentIntent/ledger/Transfer status exactly as observed]]`
+- Final footage proof: `[[FILL: link/timecodes for the run, phone accept, check-in, receipt, and stand-in disclosures]]`
+
+Verified rehearsal evidence we can already state:
+
+- `npm run smoke` boots the agent and production web build, drives three browser contexts with real clicks/taps, and passed 8/8 checks in 34.7 seconds from a fresh clone including the initial build.
+- Four agent human-mode browser-driven runs completed in 28.6–34.7 seconds. They used real clicks/taps in three contexts and no shell/API completion of the Helper flow.
+- A Stripe test-mode run confirmed a 2000 CAD PaymentIntent; one live sandbox check completed in 877 ms. Connect was disabled, so the split stayed in the ledger.
+- The Django browser-driven run passed end to end in 30.5 seconds in scripted click speed terms: Scout link → vouch → copied Helper link → yes → PIN → both confirmations → receipt.
+- Mobile reliability tests covered double taps, lost answers, offline PIN entry, reconnects, backgrounded tabs, slow 3G, tap targets, input zoom, sideways scroll, and browsers without the Web Speech API. They pass in Chrome emulation; a real iPhone Safari check remains a pre-show requirement.
 
 ## How we built it
 
 OneAway separates probabilistic assistance from deterministic trust and state.
 
-- Scouts onboard once and connect contacts with consent. OneAway does not treat an address-book entry as permission to spam someone.
-- A Scout's contacts stay private to that Scout and are never shown to the requester.
-- AI helps turn a rough request into a specific, time-boxed quest with a success criterion, location, duration, and reward.
-- AI ranks a bounded shortlist of first-degree Scouts using declared relationship/context evidence rather than inventing connections.
-- OpenRouter ranks Helper candidates from the Scout's own contacts, while the human Scout remains the person who vouches and forwards the link when a human answer is used.
-- Grok can add public context about a candidate, but it is not the source of the private contact graph.
-- Scout and Helper links are signed, expiring, role-specific, and zero-install.
-- A deterministic quest state machine controls created, scouting, vouched, accepted, checked in, and completed, plus cancellation and expiry. Acceptance is atomic so two Helpers cannot claim the same active route.
-- When demo stand-in mode is enabled, an AI stand-in can answer the Scout vouch or Helper acceptance only inside the disclosed time window. The event log records the actor and the UI labels the answer AI stand-in.
-- QR/PIN check-in validates that both people are completing the same active route. Both humans still confirm that the favor happened; the PIN is not presented as proof of quality or fraud prevention.
-- Rewards use explicit currency, integer cents, and a visible split. The hackathon money path is Stripe in test mode with a Stripe test card; no real money moves.
-
-Implementation details to verify before pasting:
-
-- Frontend/framework: `[[FILL/VERIFY: final frontend stack]]`
-- Backend/service: `[[FILL/VERIFY: final backend stack]]`
-- Database/realtime: `[[FILL/VERIFY: final persistence/realtime stack]]`
-- AI provider/model/version: `[[FILL/VERIFY: exact OpenRouter models, Grok model or endpoint, and any other AI tools]]`
-- Messaging/share mechanism: `[[FILL/VERIFY: share sheet, SMS, email, or other final mechanism]]`
-- Payment implementation: `[[FILL/VERIFY: exact Stripe test-mode integration path; test card, no real money]]`
+- The requester UI is Next.js/React/TypeScript. Type or speak one ask; browser Web Speech is used where available and hidden where unsupported.
+- The field-of-faces interface is a canvas-driven route visualization with a shared portrait treatment for photos and monograms. The same route component appears across the run, stage view, receipt, and link pages.
+- The agent service is TypeScript on Node, persisted in SQLite, with Server-Sent Events for quest progress. It structures the ask, ranks the route, writes signed invite links, records events, and exposes `/metrics` for per-call latency.
+- The Django/DRF backend, served over ASGI, implements the shared contract, QuestMaster screening, contact import, Scout/Helper link APIs, state machines, timeouts/stand-ins, QR/PIN check-in, completion, and reward ledger. The web can run against it with `ONEAWAY_BACKEND=django`.
+- Claude Haiku 5.5 through OpenRouter structures asks and drafts short lines. Claude Sonnet 5.5 through OpenRouter ranks candidates. The Grok CLI can add public profile context. ElevenLabs can voice the agent through a server proxy; without a key, browser speech is used.
+- Scout and Helper links are signed, expiring, role-specific, and zero-install. Acceptance is atomic so two Helpers cannot claim the same active route.
+- When stand-in mode is enabled, an AI stand-in can answer a Scout vouch or Helper acceptance only inside the disclosed time window. The event log records the actor and the UI labels the answer AI stand-in.
+- PIN check-in validates the active route in agent human mode; Django also supports a QR check-in page. Both sides use the mode's intended confirmation path; the PIN is not presented as proof of quality or fraud prevention.
+- Rewards use explicit currency, integer cents, and a visible split. The hackathon money path is Stripe test mode only: test payment method, no real money, ledger split when Connect is unavailable, Transfers only when Connect is enabled/configured.
+- The browser never receives the contact book. The stream is redacted to names, roles, reasons, links needed for the demo, and outcome state.
 
 ## Challenges we ran into
 
 The core product challenge was designing for trust without creating friction. A Scout should not need repeated setup, a Helper should not need an install, and neither should be asked to expose their whole network to the requester. At the same time, OneAway has to preserve provenance: who asked, who vouched, whether a vouch or acceptance was human or an AI stand-in, who accepted, and what outcome both people confirmed.
 
-The engineering challenge was making a multi-party, real-world flow deterministic. AI can suggest a route or play a clearly labeled demo stand-in, but expiry, token redemption, first acceptance, invalid state transitions, PIN attempts, cancellation, and reward allocation cannot be probabilistic.
+The engineering challenge was making a multi-party, real-world flow deterministic. AI can suggest a route or play a clearly labeled demo stand-in, but expiry, token redemption, first acceptance, invalid state transitions, PIN attempts, cancellation, completion, and reward allocation cannot be probabilistic.
 
-Real build evidence to insert before submission:
+Real build evidence:
 
-- A real bug or failure we hit: `[[FILL: one specific failure and how we fixed or worked around it]]`
-- A real design tradeoff: `[[FILL: one specific tradeoff and why we chose it]]`
-- A real test that changed the product: `[[FILL: observation and resulting change]]`
+- A live smoke run completed while silently using recordings for two stages: OpenRouter returned an empty draft result, and Grok timed out. The draft model was separated from the ranking model, provider errors were logged, Grok's reasoning effort was reduced, and Grok was moved beside the visible run with its own 30-second budget.
+- Mobile testing exposed real tap and reliability failures: double taps could show “Already taken,” taps before hydration did nothing on slow links, and backgrounded phones could hold half-dead streams. The fixes included idempotent accept/check-in handling, hydration guards, double-tap guards, safe-area/touch hardening, and stream reconnection on visibility/pageshow/online events.
+- A fast scripted Django run exposed a 24-second gap between the Helper's yes and the PIN appearing because the requester screen was still playing earlier reveal pacing. The stream reader now reads ahead in human mode, drops remaining holds after a real yes, and cuts a running reveal quickly.
+- Stripe's sandbox refused to create connected accounts because Connect is not enabled on the account. The product now treats that as an explicit ledger-only path instead of pretending the $16/$4 Transfers happened.
+- The backend still has visible gaps, documented in `submission/backend-gaps.md`: the Helper's name is limited before acceptance in some states, and some decline/replacement branches cannot rewind the run screen. Jimmy's Django Stripe payment/transfer work is still under review in [PR #34](https://github.com/rayanali2/sidequest/pull/34) and is not treated as merged stage infrastructure.
 
 ## Accomplishments that we're proud of
 
-Use only accomplishments verified before submission:
+Verified rehearsal accomplishments:
 
-- `[[FILL: first true end-to-end accomplishment — e.g. “The Rayan → Rythm Panchal → Runbo Li route reached completion, with the exact human and AI stand-in steps labeled.”]]`
+- The stable demo is reproducible: `npm run smoke` passed 8/8 checks from a fresh clone in 34.7 seconds, including booting its own stack and building the production web app once.
+- The agent human-mode flow passed four browser-driven end-to-end runs in 28.6–34.7 seconds, with a real Helper-phone accept and PIN check-in path in the emulation context.
+- The Django stack passed a complete browser-driven quest with Scout, Helper, PIN, both confirmations, and receipt.
+- The mobile reliability suite passed after fixes for double taps, offline/reconnect behavior, hydration timing, slow 3G, touch targets, safe areas, and missing Web Speech support.
+- The design system holds together across the requester, stage, loop, receipt, Scout, Helper, QR, and mobile pages. In headless Chrome on a laptop it sustained 60fps at 1280×800 and 60fps at 390×844 with 3x pixel density and 4x CPU throttling; this was not measured on a physical phone.
+- Stripe test mode was integrated honestly: a live sandbox PaymentIntent confirmed in 877 ms in the recorded check, while Connect's disabled state was handled as ledger-only rather than hidden.
+
+Real-run accomplishments to insert only after they happen:
+
+- `[[FILL: first true judged end-to-end accomplishment — exact human and AI stand-in steps labeled]]`
 - `[[FILL: first completed real-world favor or introduction and its concrete outcome]]`
 - `[[FILL: exact demo metric — minutes/seconds, route length, number of devices]]`
-- `[[FILL: design or reliability accomplishment observed in testing]]`
+- `[[FILL: design or reliability accomplishment observed in the room]]`
 
-Even without inflated metrics, the accomplishment we are aiming to prove is simple: one person typed a real ask, the route went through someone they already knew, the responsive steps were honestly labeled as human or AI stand-in, the favor reached completion, and the receipt made the human path visible.
+Even without inflated metrics, the accomplishment we are aiming to prove is simple: one person typed or spoke a real ask, the route went through someone they already knew, the responsive steps were honestly labeled as human or AI stand-in, the favor reached completion, and the receipt made the human path visible.
 
 ## What we learned
 
-Insert only lessons supported by real tests:
+Verified build lessons:
+
+- A live AI demo needs honest fallbacks. “The run finished” was not enough; we needed logs that showed whether each model call was live or recorded.
+- Real-world mobile flow is the product. Double taps, hydration timing, browser storage, backgrounded tabs, screen lock, venue Wi-Fi, and slow networks matter as much as ranking quality.
+- Face routing made the agent legible. People understand the product faster when they can watch a crowd narrow into a trusted route than when they read a list of tool calls.
+- The under-the-hood loop view is useful as a second screen because the main screen can stay simple while judges can still inspect what the agent did.
+- Stripe test mode is easy to overstate. The honest language is precise: PaymentIntent confirmed, split recorded, Transfers only when Connect is enabled/configured.
+
+Insert only lessons supported by the judged run:
 
 - `[[FILL: what happened when Rythm Panchal received or was represented on the Scout step]]`
 - `[[FILL: what confused or reassured Runbo Li on the Helper step]]`
@@ -109,8 +132,9 @@ Our design hypothesis is that people respond better to a specific, time-boxed fa
 OneAway is designed to continue after the hackathon:
 
 - Broader permissioned contact import and richer user-controlled relationship context.
-- Safer expansion and rerouting when a Scout declines or cannot find a fit.
+- Safer expansion and rerouting when a Scout declines or cannot find a fit, including the backend branches already documented as gaps.
 - Payment-provider compliance review before any real disbursement, including connected accounts, fees, refunds, disputes, and regulation.
+- Completion of the Django Stripe work after review, then live Connect-enabled test evidence before any Transfer claim.
 - Better abuse controls: rate limits, report/block flows, provenance audits, and anti-spam constraints.
 - Clearer participant controls for when an AI stand-in is allowed, when it is forbidden, and how it is disclosed.
 - Outcome history that improves future Scout ranking without turning people into a universal credit score.
@@ -120,18 +144,32 @@ The Monday-morning vision is not another place to browse profiles. It is a way t
 
 ## Built with
 
-Replace this list with the final verified stack. Keep names lowercase or exactly as Devpost autocomplete formats them.
+Verify names against Devpost autocomplete before pasting:
 
-- `[[FILL/VERIFY: language]]`
-- `[[FILL/VERIFY: frontend framework]]`
-- `[[FILL/VERIFY: backend framework]]`
-- `[[FILL/VERIFY: database/realtime provider]]`
-- `[[FILL/VERIFY: OpenRouter exact models]]`
-- `[[FILL/VERIFY: Grok/xAI exact model or API]]`
-- `[[FILL/VERIFY: authentication/share/messaging provider, if any]]`
-- `[[FILL/VERIFY: Stripe test mode]]`
-- `[[FILL/VERIFY: design/prototyping tools]]`
+- typescript
+- python
+- next.js
+- react
+- tailwind css
+- node.js
+- django
+- django rest framework
+- sqlite
+- postgresql
+- server-sent events
+- openrouter
+- anthropic claude haiku 5.5
+- anthropic claude sonnet 5.5
+- grok
+- elevenlabs
+- stripe test mode
+- supabase
+- pydantic ai
+- playwright
+- gsap
+- 21st.dev
 - `[[FILL/VERIFY: every AI coding or generation tool used, as required by the rules]]`
+- `[[FILL/VERIFY: design/prototyping tools actually used]]`
 
 ## Links to add
 
