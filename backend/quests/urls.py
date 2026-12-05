@@ -15,6 +15,7 @@ urlpatterns = [
     path("quests/<uuid:quest_id>/scout-link", views.quest_scout_link, name="quest-scout-link"),
     path("quests/<uuid:quest_id>/scouts", views.quest_eligible_scouts, name="quest-eligible-scouts"),
     path("quests/<uuid:quest_id>/scout", views.quest_pick_scout, name="quest-pick-scout"),
+    path("quests/<uuid:quest_id>/receipt", views.quest_receipt, name="quest-receipt"),
     path("quests/<uuid:quest_id>/events", views.quest_events, name="quest-events"),
     path("quests/<uuid:quest_id>/events/stream", views.quest_event_stream, name="quest-event-stream"),
     path("metrics", views.metrics, name="metrics"),

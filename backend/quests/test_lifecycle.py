@@ -35,7 +35,7 @@ class CancelTests(TestCase):
         self.assertEqual(self.client.get(f"/api/helper/{token}").json()["status"], "CANCELLED")
         self.assertEqual({c.args[0] for c in send.call_args_list}, {"rythm@example.com", "runbo@example.com"})
         self.assertEqual(Event.objects.get(type="notified").data["told"], ["SCOUT", "HELPER"])
-        self.assertEqual(Event.objects.get(type="reward_voided").summary, "No reward paid: the quest cancelled.")
+        self.assertEqual(Event.objects.get(type="reward_voided").summary, "No reward paid: the quest was cancelled.")
 
     def test_helper_not_told_before_they_got_the_link(self) -> None:
         with mock.patch("quests.lifecycle.send_email", return_value=SENT) as send:

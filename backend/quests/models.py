@@ -200,6 +200,7 @@ class Completion(models.Model):
     helper_confirmed_at = models.DateTimeField(null=True, blank=True)
     evidence = models.JSONField(default=dict, blank=True)
     brief = models.JSONField(null=True, blank=True, help_text="Meetup brief: {brief, landmark, time, source}")
+    outcome_summary = models.JSONField(null=True, blank=True, help_text="Receipt summary: {text, source}")
 
     def __str__(self) -> str:
         return f"Completion for {self.quest_id}"

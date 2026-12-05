@@ -982,6 +982,39 @@ paths:
               schema:
                 $ref: '#/components/schemas/RequesterPayment'
           description: ''
+  /api/quests/{quest_id}/receipt:
+    get:
+      operationId: quest_receipt
+      description: |-
+        The receipt: the real path (Requester → Scout → Helper), the vouch, the evidence, the outcome and the
+        split, with every AI stand-in step marked. Open any time; before completion it shows where things stand.
+        Never anyone's email, phone or profile URL. The Helper's name and the vouch appear once they accepted.
+      parameters:
+      - in: path
+        name: quest_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: token
+        schema:
+          type: string
+        description: Signed viewer token (if not the Requester)
+      tags:
+      - quests
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+          description: ''
   /api/quests/{quest_id}/reschedule:
     post:
       operationId: quest_reschedule
@@ -1451,6 +1484,16 @@ components:
       - CHECKED_IN
       type: string
       description: '* `CHECKED_IN` - CHECKED_IN'
+    ChoiceEnum:
+      enum:
+      - SUGGESTED
+      - SCOUT_CHOSEN
+      - NEW_PERSON
+      type: string
+      description: |-
+        * `SUGGESTED` - Suggested
+        * `SCOUT_CHOSEN` - Scout Chosen
+        * `NEW_PERSON` - New Person
     Claim:
       type: object
       properties:
@@ -1678,6 +1721,7 @@ components:
       - stand_in_reply
       - takeover
       - no_fit
+      - outcome_summary
       - payment_authorized
       - payment_captured
       - payment_released
@@ -1726,6 +1770,7 @@ components:
         * `stand_in_reply` - Stand In Reply
         * `takeover` - Takeover
         * `no_fit` - No Fit
+        * `outcome_summary` - Outcome Summary
         * `payment_authorized` - Payment Authorized
         * `payment_captured` - Payment Captured
         * `payment_released` - Payment Released
@@ -2149,6 +2194,9 @@ components:
       description: |-
         * `IRL` - Irl
         * `REMOTE` - Remote
+    NullEnum:
+      enum:
+      - null
     PatchedConsentUpdateRequest:
       type: object
       properties:
@@ -2608,6 +2656,240 @@ components:
       description: |-
         * `cant_help` - cant_help
         * `no_fit` - no_fit
+    Receipt:
+      type: object
+      description: 'The last screen (SID-101): the real path, the evidence, the outcome
+        and the split.'
+      properties:
+        quest_id:
+          type: string
+          format: uuid
+        ask:
+          type: string
+        mode:
+          $ref: '#/components/schemas/ModeEnum'
+        outcome:
+          $ref: '#/components/schemas/ReceiptOutcome'
+        path:
+          $ref: '#/components/schemas/ReceiptPath'
+        vouch:
+          allOf:
+          - $ref: '#/components/schemas/ReceiptVouch'
+          nullable: true
+        evidence:
+          $ref: '#/components/schemas/ReceiptEvidence'
+        reward:
+          $ref: '#/components/schemas/ReceiptReward'
+        stand_in_used:
+          type: boolean
+        summary:
+          $ref: '#/components/schemas/ReceiptSummary'
+      required:
+      - ask
+      - evidence
+      - mode
+      - outcome
+      - path
+      - quest_id
+      - reward
+      - stand_in_used
+      - summary
+      - vouch
+    ReceiptEvidence:
+      type: object
+      properties:
+        checked_in_at:
+          type: string
+          format: date-time
+          nullable: true
+        checkin_method:
+          type: string
+          nullable: true
+          description: PIN or QR
+        requester_confirmed_at:
+          type: string
+          format: date-time
+          nullable: true
+        helper_confirmed_at:
+          type: string
+          format: date-time
+          nullable: true
+        requester_note:
+          type: string
+          nullable: true
+        helper_note:
+          type: string
+          nullable: true
+      required:
+      - checked_in_at
+      - checkin_method
+      - helper_confirmed_at
+      - helper_note
+      - requester_confirmed_at
+      - requester_note
+    ReceiptHelper:
+      type: object
+      properties:
+        display_name:
+          type: string
+        by_stand_in:
+          type: boolean
+          description: 'An AI stand-in answered this step: show the "AI stand-in"
+            badge'
+        stand_in_answered_first:
+          type: boolean
+          description: A stand-in answered first, then the person answered themselves
+        title:
+          type: string
+          nullable: true
+        company:
+          type: string
+          nullable: true
+        choice:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/ChoiceEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        choice_label:
+          type: string
+          nullable: true
+          description: Who chose this Helper, in words
+      required:
+      - by_stand_in
+      - choice
+      - choice_label
+      - company
+      - display_name
+      - stand_in_answered_first
+      - title
+    ReceiptOutcome:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/QuestStatusEnum'
+        label:
+          type: string
+          description: Completed / Cancelled / Expired / In progress
+        ended_at:
+          type: string
+          format: date-time
+          nullable: true
+        seconds_to_end:
+          type: integer
+          nullable: true
+          description: From the ask to the final step
+      required:
+      - ended_at
+      - label
+      - seconds_to_end
+      - status
+    ReceiptPath:
+      type: object
+      properties:
+        requester:
+          type: object
+          additionalProperties: {}
+          description: '{display_name}'
+        scout:
+          allOf:
+          - $ref: '#/components/schemas/ReceiptPerson'
+          nullable: true
+        helper:
+          allOf:
+          - $ref: '#/components/schemas/ReceiptHelper'
+          nullable: true
+          description: Only once this Helper accepted
+        reroutes:
+          type: integer
+          description: Scouts tried before this one
+        note:
+          type: string
+          nullable: true
+          description: e.g. "After 1 reroute."
+      required:
+      - helper
+      - note
+      - requester
+      - reroutes
+      - scout
+    ReceiptPerson:
+      type: object
+      properties:
+        display_name:
+          type: string
+        by_stand_in:
+          type: boolean
+          description: 'An AI stand-in answered this step: show the "AI stand-in"
+            badge'
+        stand_in_answered_first:
+          type: boolean
+          description: A stand-in answered first, then the person answered themselves
+      required:
+      - by_stand_in
+      - display_name
+      - stand_in_answered_first
+    ReceiptReward:
+      type: object
+      properties:
+        type:
+          $ref: '#/components/schemas/RewardTypeEnum'
+        label:
+          type: string
+          description: '"Free", the perk, or e.g. "$20.00 CAD · Stripe test mode"'
+        simulated:
+          type: boolean
+          description: 'Always true: Stripe test mode at most, never real money'
+        total_cents:
+          type: integer
+        currency:
+          type: string
+        allocated:
+          type: boolean
+          description: The split was written (only after completion)
+        shares:
+          type: array
+          items:
+            $ref: '#/components/schemas/Share'
+        message:
+          type: string
+          description: One honest line about the money, whatever the outcome
+      required:
+      - allocated
+      - currency
+      - label
+      - message
+      - shares
+      - simulated
+      - total_cents
+      - type
+    ReceiptSummary:
+      type: object
+      properties:
+        text:
+          type: string
+        source:
+          $ref: '#/components/schemas/ReceiptSummarySourceEnum'
+      required:
+      - source
+      - text
+    ReceiptSummarySourceEnum:
+      enum:
+      - ai
+      - template
+      type: string
+      description: |-
+        * `ai` - ai
+        * `template` - template
+    ReceiptVouch:
+      type: object
+      properties:
+        text:
+          type: string
+        by_stand_in:
+          type: boolean
+      required:
+      - by_stand_in
+      - text
     RequesterPayment:
       type: object
       description: Stripe test-mode payment state for a cash quest (SID-137/138).

@@ -13,12 +13,11 @@ doesn't meet a stated qualification.
 
 from __future__ import annotations
 
-import re
-
 from rest_framework.exceptions import APIException
 
 from contacts.models import Contact
 from questmaster.fallbacks import stand_in_helper_fallback, stand_in_scout_fallback, with_fallback
+from questmaster.grounding import grounded_in
 from questmaster.llm import data_block
 from quests import helper, scout
 from quests.event_types import EventType
@@ -26,7 +25,6 @@ from quests.events import record_event, sanitize_text
 from quests.models import Event, Invite, Quest, Route
 
 STAND_IN = Event.ActorKind.STAND_IN
-_WORD = re.compile(r"[A-Za-z0-9][\w'&.-]*")
 _OK_CAPITALS = {"AI", "I", "He", "She", "They", "Their", "His", "Her", "The", "A", "An", "This", "It", "Happy"}
 
 
@@ -43,14 +41,7 @@ def grounded(text: str, contact: Contact, ask: str) -> bool:
     """Every number and every name-like word in the vouch must come from the contact's stored fields
     or the ask. Cheap and strict on purpose: anything doubtful falls back to the template."""
     source = " ".join([contact.display_name, contact.title, contact.company, " ".join(contact.tags or []), ask])
-    source = source.lower()
-    for index, word in enumerate(_WORD.findall(text)):
-        bare = word.strip(".'").lower()
-        if any(ch.isdigit() for ch in word) and bare not in source:
-            return False
-        if index and word[0].isupper() and word.strip(".") not in _OK_CAPITALS and bare not in source:
-            return False
-    return True
+    return grounded_in(text, source, everyday=_OK_CAPITALS, skip_first=True)
 
 
 def act_for_scout(route_id) -> dict:

@@ -140,6 +140,11 @@ def resolve_model(spec: CallSpec) -> Model:
     return openrouter_model(model_name_for(spec.tier))
 
 
+def is_live() -> bool:
+    """A real network model call would be made (so do it off the request thread)."""
+    return not _model_override.get() and not settings.QUESTMASTER_FIXTURES and bool(settings.OPENROUTER_API_KEY)
+
+
 def openrouter_model(model_name: str) -> Model:
     from pydantic_ai.models.openrouter import OpenRouterModel
     from pydantic_ai.providers.openrouter import OpenRouterProvider

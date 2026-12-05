@@ -198,6 +198,9 @@ if problem := stripe_key_problem(STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY):
 SSE_POLL_SECONDS = float(os.environ.get("SSE_POLL_SECONDS", "0.5"))
 SSE_HEARTBEAT_SECONDS = float(os.environ.get("SSE_HEARTBEAT_SECONDS", "15"))
 SSE_MAX_SECONDS = float(os.environ.get("SSE_MAX_SECONDS", "1800"))
+# After a quest ends, the stream (and polling's `done`) waits until no event has arrived for this long:
+# the reward split, Stripe charge/Transfers and the outcome summary are written just after the last step.
+SSE_END_GRACE_SECONDS = float(os.environ.get("SSE_END_GRACE_SECONDS", "8"))
 
 # Contact identifiers are HMAC-hashed for the cross-Scout do-not-contact list.
 CONTACT_HASH_SECRET = os.environ.get("CONTACT_HASH_SECRET") or SECRET_KEY
@@ -235,6 +238,8 @@ SPECTACULAR_SETTINGS = {
         "QuestStatusEnum": "quests.models.Quest.Status",
         "ModeEnum": "quests.models.Quest.Mode",
         "PaymentStatusEnum": "quests.models.Quest.PaymentStatus",
+        "RewardTypeEnum": "quests.models.Quest.RewardType",
+        "SourceEnum": "contacts.models.Contact.Source",
         "EventTypeEnum": "quests.event_types.EventType",
         "ActorKindEnum": "quests.models.Event.ActorKind",
     },

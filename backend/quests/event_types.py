@@ -44,6 +44,7 @@ class EventType(models.TextChoices):
     STAND_IN_REPLY = "stand_in_reply"
     TAKEOVER = "takeover"
     NO_FIT = "no_fit"
+    OUTCOME_SUMMARY = "outcome_summary"
     # Money (Stripe test mode + ledger)
     PAYMENT_AUTHORIZED = "payment_authorized"
     PAYMENT_CAPTURED = "payment_captured"
