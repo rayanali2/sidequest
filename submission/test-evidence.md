@@ -1,0 +1,56 @@
+# Test evidence: human-driven runs and mobile reliability
+
+Run on 2026-12-05 from branch `fm/sq-mobile-human`, macOS, Chrome (headless, driven by `playwright-core`), against production builds (`next start`) on the laptop's **LAN address** (not localhost). Three separate browser contexts per run: requester 1280×800 laptop; Scout and Helper 390×844 iPhone emulation (touch, mobile, iOS Safari user agent). Every step is a real click or tap. No stand-in, no shell, no API calls on anyone's behalf (the only direct API call is in the "second check-in" test, which exists to prove idempotence).
+
+Not run: a real iPhone, real Safari (WebKit), real venue Wi-Fi. Chrome emulation does not reproduce Safari's rendering, safe-area insets, autolock or tab freezing. See Risks.
+
+## How to rerun
+
+| What | Command (from `web/`) |
+| --- | --- |
+| Agent stack, human mode, 3 contexts (boots its own stack, builds web once) | `npm run smoke` (or `make smoke`) |
+| Mobile reliability, agent stack | `SMOKE_WEB_URL=http://LAN_IP:3000 npm run e2e:mobile` (stack in `DEMO_MODE=human`) |
+| Django stack, 3 contexts | `DJANGO_WEB_URL=http://LAN_IP:3000 npm run e2e:django` |
+| Django mobile reliability | `DJANGO_WEB_URL=... npm run e2e:django-mobile` |
+
+Needs Google Chrome installed. `npm run smoke` passed from a fresh `git clone` + `npm ci` (agent and web): 8/8 checks, 34.7 s including no prior build.
+Django stack used: `manage.py migrate` + `seed_demo` on a scratch SQLite file, `QUESTMASTER_FIXTURES=true`, uvicorn, web with `ONEAWAY_BACKEND=django`, `STAND_IN_MODE` off.
+
+## 1. Human-driven end to end
+
+| Stack | Result | Time to finish | Notes |
+| --- | --- | --- | --- |
+| agent, `DEMO_MODE=human` | PASS | 28.6–34.7 s (4 runs) | Invite visible ~22–28 s after Start; Helper yes → PIN on requester ~5 s; check-in → receipt ~1 s; split $16.00 / $4.00 / $20.00; no receipt before the Helper checks in |
+| agent, human, **Stripe test mode** (`sk_test_`, no connected accounts) | PASS | 29.5 s | PaymentIntent confirmed for 2000 CAD in 1.1 s; split recorded against it. Transfers not made (no `STRIPE_*_ACCOUNT` set) |
+| Django (`ONEAWAY_BACKEND=django`) | PASS | 30.5 s (clicks as fast as a script can) | Scout link → vouch → copy Helper link → yes → PIN → both "It happened" → receipt. 4 runs, all pass |
+
+Django timeline of the passing run: ask 0.9 s, Scout link 2.7 s, Scout vouched 2.9 s, Helper yes 3.2 s, **requester sees PIN 27.6 s**, Helper checked in 27.7 s, both confirmed 28.6 s, receipt 30.4 s.
+The 24 s between the Helper's yes and the PIN on the requester's screen is the requester screen playing its reveals in order (`minSearch`, `field.whenIdle`, `minDraft` in `quest-run.tsx`) because every event had already arrived. With a human Scout it is mostly hidden, but a fast Scout and Helper will wait for the PIN. Left alone: it is the design worker's pacing.
+
+Agent mode has no Scout page: the Scout's vouch is an AI stand-in, so the Scout phone follows `/stage/<id>` (reached `data-done=true`). The Scout's own page (`/s/<token>`) is Django-only and was exercised there.
+
+## 2. Mobile reliability (all PASS after the fixes below)
+
+Agent stack, 10 tests: double tap on Yes lands once and a reload keeps the Helper in; a lost accept answer then a second tap gets the Helper in; a different phone on a taken link is told "Already taken"; offline PIN entry fails softly, keeps the PIN, then a double tap checks in once; a second check-in after the first is success; requester offline during the Helper's yes then back (PIN back 7 s after reconnect, state rebuilt from the event history); tab returning from the background reopens the stream at once; slow 3G; tap targets / input zoom / sideways scroll; no Web Speech API (mic hidden, typing works, no `wakeLock`).
+Django stack, 5 tests: `/c/<code>` on a third phone (opening alone does not check in, double tap checks in once, same code again is "checked in"); Helper offline while a check-in lands, back online → card current in 26 ms (refetch on return); Scout double tap on Vouch and Copy sends once (one POST each in the Django log); slow 3G (Scout page open in 4.5 s, vouch works); audit of Scout, Helper (invite and PIN) and `/c` pages.
+
+Slow 3G (400 kbit/s, 400 ms RTT, Chrome throttling): Helper page to a visible Yes button 23.5 s (cold, ~150 KB gzip of script), tap to PIN box 3.2 s, then check-in and receipt succeed.
+
+### What broke and what changed
+- **Double tap or a retry after a lost answer showed "Already taken or expired"** although the yes had gone through (agent returned 409). Now the page remembers its own earlier tap (localStorage, written before the request); a 409 after that tap resumes. A different phone still sees "Already taken". `app/api/invite/[token]/route.ts` returns the agent mode with the 409.
+- **A second PIN check-in returned an error** though the first succeeded. The check-in route now treats "already CHECKED_IN/COMPLETED" as success.
+- **Taps before hydration did nothing** on slow links (the server draws the Yes button first); on 3G the Helper was stuck. The button is disabled until the page's script has run (`lib/hydrated.ts`).
+- **Double taps** are blocked with a ref on the Helper, Scout and `/c` buttons, so only one request goes out.
+- **Half-dead streams after the phone sleeps**: the requester's stream and the stage view now reopen on `visibilitychange`, `pageshow` and `online`; the Django Helper card refetches on the same events (`lib/wake-lock.ts`).
+- **Safari**: `viewport-fit=cover` plus safe-area padding for the header, Helper/Scout/check-in shell, PIN and progress docks; `touch-action: manipulation` (no double-tap zoom); sticky hover neutralised on touch; the two header toggles are 44 px on touch widths. Inputs were already ≥16 px (no focus zoom); pages use `100dvh`. All in `app/mobile.css` so the design pass is not in conflict.
+- **Wake lock**: `useKeepAwake` on the Helper, Scout and `/c` pages. Over plain `http://LAN_IP` Safari (and Chrome) do not offer `navigator.wakeLock` (secure contexts only), so there it is a no-op, by design.
+
+## Risks for the stage
+1. **Never run on real iPhone Safari.** WebKit rendering, real safe-area insets, `100dvh` with the collapsing toolbar and the keyboard are checked by code and Chrome emulation only. Open the Helper, Scout and `/c` pages once on a real phone before the show.
+2. **Screen autolock on the Helper's phone** (30 s default on iPhone) while waiting for the PIN. Wake lock does not exist on http. The page recovers on return (refetch/reconnect, remembered yes) but the Helper must unlock. Serve over https (or tell the Helper to set Auto-Lock to Never) if possible.
+3. **Camera app opens the QR link in a different browser/in-app view** than the one the Helper then uses: the remembered yes lives in that browser's storage, so a second accept from another browser on the same invite shows "Already taken" (agent mode). In Django mode the accept is idempotent server side.
+4. **PIN lag on the requester screen** (about 24 s when Scout and Helper answer instantly) from reveal pacing; see section 1.
+5. **Venue Wi-Fi with client isolation** blocks phone → laptop. Use the phone hotspot or test first; `PUBLIC_BASE_URL` and the web origin must be the LAN address.
+6. Stripe: PaymentIntent works with a test key; Scout/Helper **Transfers need connected-account ids** that were not set here, so the split is a ledger entry against the PaymentIntent. Reward amounts are still simulated cents.
+7. Agent runs here used the recorded fixtures (no OpenRouter or Grok keys). Live model latency was not measured.
+8. Django run used fixtures and dev auth (`X-Dev-User`); no Supabase sign-in.

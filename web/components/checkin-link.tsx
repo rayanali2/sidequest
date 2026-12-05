@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useHydrated } from "@/lib/hydrated";
+import { useKeepAwake } from "@/lib/wake-lock";
 
 type State = "idle" | "pending" | "done" | "invalid" | "expired" | "notnow" | "error";
 
@@ -11,8 +13,14 @@ type State = "idle" | "pending" | "done" | "invalid" | "expired" | "notnow" | "e
  */
 export function CheckinLink({ code }: { code: string }) {
   const [state, setState] = useState<State>("idle");
+  const sending = useRef(false);
+  const ready = useHydrated();
+  useKeepAwake(state === "idle" || state === "pending" || state === "error");
 
   async function checkIn() {
+    // A double tap lands before the button is disabled: only the first goes out.
+    if (sending.current) return;
+    sending.current = true;
     setState("pending");
     try {
       const response = await fetch(`/api/checkin/${encodeURIComponent(code)}`, {
@@ -23,6 +31,8 @@ export function CheckinLink({ code }: { code: string }) {
       setState(response.ok ? "done" : response.status === 403 ? "invalid" : response.status === 410 ? "expired" : response.status === 409 ? "notnow" : "error");
     } catch {
       setState("error");
+    } finally {
+      sending.current = false;
     }
   }
 
@@ -53,7 +63,7 @@ export function CheckinLink({ code }: { code: string }) {
       <article className="stub" data-checkin={state}>
         <h1 className="display stub-title ask">Check in</h1>
         <p className="helper-text">Tap once you’re with them. This confirms you showed up.</p>
-        <button className="button" type="button" onClick={checkIn} disabled={state === "pending"}>
+        <button className="button" type="button" onClick={checkIn} disabled={!ready || state === "pending"}>
           {state === "pending" ? "Checking in" : "Check in"}<span aria-hidden="true">↗</span>
         </button>
         {state === "error" && <p className="helper-text" role="alert">Didn’t go through. Tap again.</p>}

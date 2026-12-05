@@ -21,7 +21,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
       body: JSON.stringify({ pin }),
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(3000)]),
     });
-    return new Response(null, { status: result.ok ? 204 : [401, 409].includes(result.status) ? result.status : 502 });
+    if (result.ok) return new Response(null, { status: 204 });
+    // A double tap (or a retry after a lost answer) finds the quest already checked in: that is success, not a failure.
+    if (result.status === 409) {
+      const body: unknown = await result.json().catch(() => null);
+      const error = body && typeof body === "object" && typeof (body as { error?: unknown }).error === "string" ? (body as { error: string }).error : "";
+      if (/CHECKED_IN|COMPLETED/.test(error)) return new Response(null, { status: 204 });
+      return new Response(null, { status: 409 });
+    }
+    return new Response(null, { status: result.status === 401 ? 401 : 502 });
   } catch {
     return new Response(null, { status: 502 });
   }

@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { DemoMode } from "@/lib/quest";
+import { useHydrated } from "@/lib/hydrated";
+import { useKeepAwake } from "@/lib/wake-lock";
 
 type Status = "ready" | "pending" | "accepted" | "closed" | "error";
 type CheckIn = "idle" | "pending" | "wrong" | "done" | "error";
@@ -9,6 +11,11 @@ type CheckIn = "idle" | "pending" | "wrong" | "done" | "error";
 /** A reload must not lose a yes that already went through, so the phone remembers it for this invite. */
 function memoryKey(token: string) {
   return `oneaway-helper-${token.slice(-24)}`;
+}
+
+/** This phone has sent a yes for the invite (the answer may not have come back): a second "already taken" is then its own. */
+function tapped(token: string) {
+  try { return window.localStorage.getItem(memoryKey(token)) === "tapped"; } catch { return false; }
 }
 
 function remembered(token: string): { mode: DemoMode; done: boolean } | null {
@@ -20,7 +27,7 @@ function remembered(token: string): { mode: DemoMode; done: boolean } | null {
   return null;
 }
 
-function remember(token: string, value: DemoMode | "done") {
+function remember(token: string, value: DemoMode | "done" | "tapped") {
   try { window.localStorage.setItem(memoryKey(token), value); } catch { /* optional */ }
 }
 
@@ -29,6 +36,10 @@ export function HelperAccept({ token }: { token?: string }) {
   const [mode, setMode] = useState<DemoMode>("simulated");
   const [checkIn, setCheckIn] = useState<CheckIn>("idle");
   const [pin, setPin] = useState("");
+  // A fast double tap lands before React has drawn the disabled button, so the guard is a ref.
+  const sending = useRef(false);
+  const ready = useHydrated();
+  useKeepAwake(status === "accepted" && checkIn !== "done");
 
   useEffect(() => {
     if (!token) return;
@@ -44,25 +55,36 @@ export function HelperAccept({ token }: { token?: string }) {
       setStatus("accepted");
       return;
     }
+    if (sending.current) return;
+    sending.current = true;
     setStatus("pending");
+    // Written before the request: if the answer is lost (Wi-Fi drops, the tab is backgrounded) the retry knows this phone said yes first.
+    const earlier = tapped(token) || Boolean(remembered(token));
+    if (!earlier) remember(token, "tapped");
     try {
       const response = await fetch("/api/invite/" + encodeURIComponent(token), { method: "POST" });
-      if (response.ok) {
-        const body: { mode?: unknown } | null = await response.json().catch(() => null);
+      const body: { mode?: unknown } | null = response.status === 410 ? null : await response.json().catch(() => null);
+      if (response.ok || (response.status === 409 && earlier)) {
         const picked: DemoMode = body?.mode === "human" ? "human" : "simulated";
         setMode(picked);
         remember(token, picked);
         setStatus("accepted");
       } else {
-        setStatus([409, 410].includes(response.status) ? "closed" : "error");
+        const gone = [409, 410].includes(response.status);
+        // Someone else's yes (or an expired link) is final, so a later tap on this phone must not pass as its own.
+        if (gone && !earlier) try { window.localStorage.removeItem(memoryKey(token)); } catch { /* optional */ }
+        setStatus(gone ? "closed" : "error");
       }
     } catch {
       setStatus("error");
+    } finally {
+      sending.current = false;
     }
   }
 
   async function sendPin() {
-    if (!token || !/^\d{6}$/.test(pin)) return;
+    if (!token || !/^\d{6}$/.test(pin) || sending.current) return;
+    sending.current = true;
     setCheckIn("pending");
     try {
       const response = await fetch("/api/invite/" + encodeURIComponent(token) + "/checkin", {
@@ -78,6 +100,8 @@ export function HelperAccept({ token }: { token?: string }) {
       }
     } catch {
       setCheckIn("error");
+    } finally {
+      sending.current = false;
     }
   }
 
@@ -92,7 +116,7 @@ export function HelperAccept({ token }: { token?: string }) {
 
   return (
     <>
-      <button className="button" data-accepted={status === "accepted"} type="button" onClick={accept} disabled={["pending", "accepted", "closed"].includes(status)}>
+      <button className="button" data-accepted={status === "accepted"} type="button" onClick={accept} disabled={!ready || ["pending", "accepted", "closed"].includes(status)}>
         {status === "accepted" ? "You’re in" : status === "pending" ? "Saying yes" : "Yes, I’ll help"}
         <span aria-hidden="true">{status === "accepted" ? "✓" : "↗"}</span>
       </button>

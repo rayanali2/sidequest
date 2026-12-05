@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useKeepAwake } from "@/lib/wake-lock";
 
 type Helper = { contact_id: number; display_name: string; title: string | null; company: string | null };
 type Card = {
@@ -42,6 +43,9 @@ export function ScoutLink({ token }: { token: string }) {
   const [link, setLink] = useState("");
   const [copied, setCopied] = useState(false);
   const [channelUsed, setChannelUsed] = useState("");
+  useKeepAwake(phase === "open" || phase === "vouched");
+  // A double tap lands before the button is disabled: only the first goes out.
+  const sending = useRef(false);
 
   useEffect(() => {
     let live = true;
@@ -61,10 +65,12 @@ export function ScoutLink({ token }: { token: string }) {
   }, [token]);
 
   async function sendVouch() {
-    if (pick === null || !vouch.trim()) return;
+    if (pick === null || !vouch.trim() || sending.current) return;
+    sending.current = true;
     setBusy(true);
     setNote("");
-    const { ok, data } = await post(token, "vouch", { contact_id: pick, vouch: vouch.trim() });
+    const { ok, data } = await post(token, "vouch", { contact_id: pick, vouch: vouch.trim() }).catch(() => ({ ok: false, data: null }));
+    sending.current = false;
     setBusy(false);
     if (!ok || !data) return setNote("Didn’t go through. Tap again.");
     if (data.status === "CLARIFY") return setNote(data.clarification || "Say a little more.");
@@ -73,9 +79,12 @@ export function ScoutLink({ token }: { token: string }) {
   }
 
   async function send(channel: "SHARE" | "COPY" | "SEND_FOR_ME") {
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
     setNote("");
-    const { ok, data } = await post(token, "forward", { channel });
+    const { ok, data } = await post(token, "forward", { channel }).catch(() => ({ ok: false, data: null }));
+    sending.current = false;
     setBusy(false);
     if (!ok) return setNote("Didn’t go through. Tap again.");
     if (data?.status === "NOT_SENT") return setNote("Couldn’t send it. Copy or share the link.");

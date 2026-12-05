@@ -8,6 +8,7 @@ import { StandIn } from "@/components/stand-in";
 import { createFrameMapper } from "@/lib/agent-stream";
 import { readEventStream } from "@/lib/event-stream";
 import { money, type QuestEvent, steps } from "@/lib/quest";
+import { onWake } from "@/lib/wake-lock";
 
 type LinkState = "connecting" | "live" | "ended" | "missing";
 type Stop = "" | "expired" | "stopped";
@@ -24,10 +25,16 @@ export function StageView({ questId }: { questId: string }) {
     const stop = new AbortController();
     let finished = false;
 
+    // A phone that was backgrounded holds a half-dead stream; on return, drop it and replay the history.
+    let attempt = new AbortController();
+    const unwake = onWake(() => attempt.abort());
+
     async function follow() {
       while (!stop.signal.aborted && !finished) {
+        attempt = new AbortController();
+        const signal = AbortSignal.any([stop.signal, attempt.signal]);
         try {
-          const response = await fetch(`/api/quests/${encodeURIComponent(questId)}/events`, { signal: stop.signal, cache: "no-store" });
+          const response = await fetch(`/api/quests/${encodeURIComponent(questId)}/events`, { signal, cache: "no-store" });
           if (response.status === 404 || response.status === 400 || response.status === 204) return setLink("missing");
           if (!response.ok || !response.body) throw new Error("unavailable");
           setLink("live");
@@ -48,7 +55,7 @@ export function StageView({ questId }: { questId: string }) {
     }
 
     void follow();
-    return () => stop.abort();
+    return () => { unwake(); stop.abort(); };
   }, [questId]);
 
   const find = <K extends QuestEvent["kind"]>(kind: K) => events.find((event): event is Extract<QuestEvent, { kind: K }> => event.kind === kind);
