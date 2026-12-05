@@ -16,6 +16,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from contacts.models import Suppression
 from core.errors import InvalidTransition
 from core.messaging import send_email
 from quests.event_types import EventType
@@ -46,7 +47,8 @@ def _tell(quest: Quest, route: Route | None, *, scout_text: str, helper_text: st
     told = []
     if send_email(route.scout.email, subject, f"Hi {first_name(route.scout.display_name)}, {scout_text}").sent:
         told.append("SCOUT")
-    if helper_text and route.helper_contact is not None:
+    opted_out = route.helper_contact is not None and Suppression.is_suppressed(route.helper_contact.identifier_hashes())
+    if helper_text and route.helper_contact is not None and not opted_out:
         hello = f"Hi {first_name(route.helper_contact.display_name)}, {helper_text}"
         if send_email(route.helper_contact.email, subject, hello).sent:
             told.append("HELPER")

@@ -71,6 +71,8 @@ Google Chrome must be installed. See `submission/demo-runbook.md` for the stage 
 
 **Timeouts and AI stand-ins**: every human step has a deadline (`TIMEOUT_SCOUT_S`, `TIMEOUT_HELPER_S`, `TIMEOUT_CHECKIN_S`; use 30 / 30 / 60 for the stage), fired by the `timeouts` service (`make timeouts` without Docker). With `STAND_IN_MODE=demo`, new quests get AI stand-ins: when a Scout or Helper times out, a stand-in answers through the same paths, labeled "AI stand-in" on every event, and the person's own later answer replaces it. With it off (the default), a Scout timeout asks the next Scout and a Helper timeout goes back to the Scout. A check-in timeout is only logged.
 
+**Consent and opt-outs are re-checked, not cached.** Moving to the next Scout re-checks that the friend still allows routing. "Send for me" and every later email (cancel, reschedule) re-check the do-not-contact list. An AI stand-in's message names the Scout only if the Scout allowed being named. The ranking agent may search the web only about a contact whose Scout allowed lookups, and only with that contact's name or company in the query.
+
 **Bounds**: a Scout can try `MAX_HELPERS_PER_SCOUT` Helpers (2), a quest tries `MAX_SCOUTS_PER_QUEST` Scouts (3), then it expires with an honest "no one fits" message.
 
 ## Contact enrichment

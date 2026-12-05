@@ -120,3 +120,36 @@ class MeTests(ApiTestCase):
         self.as_user(self.rayan).patch("/api/me", {"email": "x@evil.com"}, content_type="application/json")
         self.rayan.refresh_from_db()
         self.assertEqual(self.rayan.email, "rayan@example.com")
+
+
+class FriendshipConfirmationTests(ApiTestCase):
+    """SID-119: a friendship exists only when both people confirm, however they get there."""
+
+    def friendships(self) -> list[Friendship]:
+        return list(Friendship.objects.all())
+
+    def test_one_sided_friend_is_never_a_candidate_scout(self) -> None:
+        from quests.routing import eligible_scouts
+
+        self.as_user(self.rythm).post(f"/api/invites/friend/{friend_invite_token(self.rayan)}/accept")
+        RoutingConsent.objects.create(scout=self.rythm, requester=self.rayan, routing_allowed=True)
+        Contact.objects.create(owner=self.rythm, source="MANUAL", display_name="Runbo", title="CEO")
+        self.assertEqual(self.friendships()[0].status, Friendship.Status.PENDING)
+        self.assertEqual(eligible_scouts(self.rayan), [])
+
+    def test_confirming_twice_is_a_no_op(self) -> None:
+        self.as_user(self.rythm).post(f"/api/invites/friend/{friend_invite_token(self.rayan)}/accept")
+        friendship_id = self.friendships()[0].pk
+        first = self.as_user(self.rayan).post(f"/api/friends/{friendship_id}/confirm")
+        again = self.client.post(f"/api/friends/{friendship_id}/confirm")
+        self.assertEqual((first.status_code, again.status_code), (200, 200))
+        self.assertEqual(again.json()["status"], "CONFIRMED")
+        self.assertEqual(len(self.friendships()), 1)
+
+    def test_crossing_invites_make_one_friendship_confirmed_by_both(self) -> None:
+        rayans, rythms = friend_invite_token(self.rayan), friend_invite_token(self.rythm)
+        self.as_user(self.rythm).post(f"/api/invites/friend/{rayans}/accept")
+        self.as_user(self.rayan).post(f"/api/invites/friend/{rythms}/accept")
+        friendships = self.friendships()
+        self.assertEqual(len(friendships), 1)
+        self.assertEqual(friendships[0].status, Friendship.Status.CONFIRMED)

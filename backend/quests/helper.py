@@ -28,7 +28,7 @@ from core.messaging import send_email
 from questmaster.fallbacks import meetup_brief_template, with_fallback
 from questmaster.llm import data_block
 from quests.event_types import EventType
-from quests.events import record_event
+from quests.events import record_event, sanitize_text
 from quests.models import Completion, Event, Invite, Quest, Route
 from quests.scout import allowed_helper, first_name, referrer_label, reward_view
 from quests.state import transition, transition_route
@@ -317,6 +317,16 @@ def time_text(quest: Quest) -> str:
     return start
 
 
+def _clean_brief(value, call_link: str):
+    """Strip emails/phones from model text, but never cut the quest's own call link (Zoom ids are long
+    digit runs that look like phone numbers)."""
+    if not isinstance(value, str):
+        return value
+    if call_link and call_link in value:
+        return call_link.join(sanitize_text(part) for part in value.split(call_link))
+    return sanitize_text(value)
+
+
 def generate_brief(quest_id) -> dict | None:
     """Meetup brief (AI, template fallback), stored on the Completion. First names only."""
     quest = Quest.objects.select_related("requester").get(pk=quest_id)
@@ -361,6 +371,7 @@ def generate_brief(quest_id) -> dict | None:
             summary="meetup_brief used its template (the model's brief didn't match the quest).",
             data={"call": "meetup_brief", "reason": "ungrounded"},
         )
+    data = {key: _clean_brief(value, quest.call_link) for key, value in data.items()}  # no contact details
     data["time"] = facts["time"] or "the agreed time"  # the time always comes from the quest record
     data["source"] = "template" if used_fallback else "ai"
     with transaction.atomic():

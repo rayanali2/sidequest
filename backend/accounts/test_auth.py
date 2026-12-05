@@ -80,3 +80,14 @@ class DevUserAuthTests(TestCase):
     @override_settings(DEBUG=False, DEV_AUTH_ENABLED=True)
     def test_dev_header_ignored_when_debug_off(self) -> None:
         self.assertEqual(self.client.get("/api/me", headers={"X-Dev-User": "demo_rayan"}).status_code, 401)
+
+
+@override_settings(SUPABASE_JWT_SECRET=SECRET, SUPABASE_URL="", SUPABASE_JWKS_URL="")
+class TokenRefreshTests(TestCase):
+    def test_expired_then_refreshed_token_carries_on(self) -> None:
+        """SID-124: an expired session gets a clean 401; the refreshed token works for the same user."""
+        expired = self.client.get("/api/me", headers={"Authorization": f"Bearer {make_token(exp_in=-60)}"})
+        self.assertEqual((expired.status_code, expired.json()["error"]["code"]), (401, "UNAUTHENTICATED"))
+        fresh = self.client.get("/api/me", headers={"Authorization": f"Bearer {make_token()}"})
+        self.assertEqual(fresh.status_code, 200)
+        self.assertEqual(User.objects.filter(supabase_sub="7f1c-sub").count(), 1)
