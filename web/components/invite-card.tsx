@@ -7,6 +7,22 @@ import { StandIn } from "@/components/stand-in";
 export type InviteStatus = "ready" | "pending" | "accepted" | "closed" | "error";
 export type CheckInStatus = "idle" | "pending" | "wrong" | "locked" | "expired" | "done" | "error";
 
+/**
+ * A yes that went through: the whole screen floods with the accent for under a second, the phone gives one short tap,
+ * and then the PIN step is what is left. It is drawn straight onto the page so it cannot be missed or run twice by a re-render.
+ * With reduced motion it is a still colour that lifts, not an animation.
+ */
+export function celebrateYes() {
+  try { navigator.vibrate?.(30); } catch { /* no haptics here */ }
+  if (typeof document === "undefined" || document.querySelector(".yes-flood")) return;
+  const flood = document.createElement("div");
+  flood.className = "yes-flood";
+  flood.setAttribute("aria-hidden", "true");
+  document.body.append(flood);
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.setTimeout(() => flood.remove(), still ? 450 : 800);
+}
+
 const first = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
 /**

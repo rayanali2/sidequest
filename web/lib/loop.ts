@@ -49,7 +49,10 @@ export function loopCells(events: QuestEvent[]): LoopCell[] {
   const checkedIn = find("check_in_confirmed");
   const reward = find("reward_split");
   const outcome = find("outcome");
-  const lookup = events.flatMap((event) => (event.kind === "agent_act" ? event.acts : [])).find((act) => act.id === "lookup");
+  const lookedUp = events.find((event) => event.kind === "agent_act" && event.acts.some((act) => act.id === "lookup"));
+  const lookup = lookedUp?.kind === "agent_act" ? lookedUp.acts.find((act) => act.id === "lookup") : undefined;
+  // A live lookup shows what it found; a recorded or failed one only says it ran.
+  const found = lookedUp?.kind === "agent_act" ? lookedUp.found : undefined;
 
   const call = (act: Act | undefined, label: string, key: string, result: string, done: boolean, fallback: Partial<LoopCell> = {}): LoopCell => ({
     key,
@@ -74,7 +77,7 @@ export function loopCells(events: QuestEvent[]): LoopCell[] {
     call(pick(scouts?.acts, "rank"), "Rank your contacts", "rank-scout", scouts ? `${scouts.candidates.length} weighed` : "", Boolean(scouts)),
     decide("pick-scout", "Pick the Scout", scouts?.candidates[0]?.name ?? "", Boolean(scouts)),
     call(pick(helpers?.acts, "rank"), "Rank their contacts", "rank-helper", helpers ? `${helpers.candidates.length} weighed` : "", Boolean(helpers)),
-    call(lookup, "Look them up", "lookup", lookup ? "Public web" : "", Boolean(lookup), { parallel: true, tool: "web", by: "Grok" }),
+    call(lookup, "Look them up", "lookup", lookup ? found?.text ?? "Public web" : "", Boolean(lookup), { parallel: true, tool: "web", by: "Grok" }),
     call(draft, "Write the invite", "draft", sent?.message ?? sent?.vouch ?? "", Boolean(sent)),
     decide("channel", "Choose the channel", channel ? channel.tool : "", Boolean(sent), "Agent", "channel"),
     decide("send", "Send", sent ? (sent.via === "link" ? "Link ready" : sent.via) : "", Boolean(sent), "Agent", "channel"),

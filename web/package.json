@@ -9,6 +9,7 @@
     "gen:api": "openapi-typescript ../contract/openapi.yaml -o lib/django/schema.d.ts",
     "test": "node --experimental-strip-types --test scripts/*.test.mjs",
     "smoke": "node scripts/smoke-human.mjs",
+    "e2e:sound": "node scripts/e2e-sound.mjs",
     "smoke:takeover": "node scripts/smoke-takeover.mjs",
     "e2e:django": "node scripts/e2e-django.mjs",
     "e2e:mobile": "node scripts/e2e-mobile.mjs",

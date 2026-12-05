@@ -6,27 +6,14 @@
  * Speaking never blocks the run: every call here returns at once and any failure is silent.
  */
 
-const storageKey = "oneaway.muted";
-
-export function readMuted(): boolean {
-  try {
-    return window.localStorage.getItem(storageKey) === "1";
-  } catch {
-    return false;
-  }
-}
-
-export function writeMuted(muted: boolean) {
-  try {
-    window.localStorage.setItem(storageKey, muted ? "1" : "0");
-  } catch {
-    /* private window: the choice lasts for this page only */
-  }
-}
+import { quietIn } from "@/lib/sound";
 
 export interface Voice {
   say(line: string, quest?: string): void;
   stop(): void;
+  /** True while a line is being fetched or spoken (or waiting for a tone to finish). */
+  readonly speaking: boolean;
+  /** Muted here means the agent does not speak. Whether tones play is the sound mode's call. */
   setMuted(muted: boolean): void;
   readonly muted: boolean;
 }
@@ -115,17 +102,24 @@ export function createVoice(initiallyMuted: boolean): Voice {
     speaking = true;
     // Whatever happens to the voice, the next line is not held more than this long.
     guard = setTimeout(() => next(mine), 12000);
-    if (!serverVoice) return browserSay(line, mine);
-    void serverSay(line, quest, mine).then((spoke) => {
-      if (!spoke && mine === turn && !muted) browserSay(line, mine);
-    });
+    const go = () => {
+      if (mine !== turn || muted) return;
+      if (!serverVoice) return browserSay(line, mine);
+      void serverSay(line, quest, mine).then((spoke) => {
+        if (!spoke && mine === turn && !muted) browserSay(line, mine);
+      });
+    };
+    // A tone still ringing finishes first: the line and the cue never overlap.
+    const wait = quietIn();
+    if (wait > 0) setTimeout(go, wait + 30);
+    else go();
   }
 
   return {
     get muted() { return muted; },
+    get speaking() { return speaking; },
     setMuted(value) {
       muted = value;
-      writeMuted(value);
       if (value) silence();
     },
     stop: silence,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { type CheckInStatus as CheckIn, InviteCard, type InviteStatus as Status, PinStep } from "@/components/invite-card";
+import { celebrateYes, type CheckInStatus as CheckIn, InviteCard, type InviteStatus as Status, PinStep } from "@/components/invite-card";
 import type { DemoMode } from "@/lib/quest";
 import { useHydrated } from "@/lib/hydrated";
 import { useKeepAwake } from "@/lib/wake-lock";
@@ -64,6 +64,7 @@ export function HelperAccept({ token, ask, requester, scout, where, share }: {
   async function accept() {
     if (!token) {
       setStatus("accepted");
+      celebrateYes();
       return;
     }
     if (sending.current) return;
@@ -80,6 +81,7 @@ export function HelperAccept({ token, ask, requester, scout, where, share }: {
         setMode(picked);
         remember(token, picked);
         setStatus("accepted");
+        celebrateYes();
       } else {
         const gone = [409, 410].includes(response.status);
         // Someone else's yes (or an expired link) is final, so a later tap on this phone must not pass as its own.
