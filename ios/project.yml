@@ -51,3 +51,25 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
+  OneAwayUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [OneAwayUITests]
+    dependencies:
+      - target: OneAway
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.oneaway.requester.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+        TEST_TARGET_NAME: OneAway
+schemes:
+  OneAway:
+    build:
+      targets:
+        OneAway: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets: [OneAwayUITests]

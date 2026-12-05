@@ -8,27 +8,46 @@
 
 /* Begin PBXBuildFile section */
 		0EDF2EDAF4471AEB1C9A985C /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F8364D1EEE2595FA9A77AB3 /* HomeView.swift */; };
+		175B74FED032F0836AAC72E3 /* NewQuestView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F131D87CDE741A7EC16B2D94 /* NewQuestView.swift */; };
+		1AAB936EF01402C4342074B9 /* RequesterFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 197607821F36CC133F297F5F /* RequesterFlowTests.swift */; };
 		35B5BDEC3ED77F7BD281048B /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56369B7C360DA5A96ACD2C24 /* ContentView.swift */; };
 		49A6614C12C56A81E512182F /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = DFD2465F323620F5F76B72B5 /* Supabase */; };
 		803B23302DB5756C38FBB5B4 /* OneAwayApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 820AA2A43B1E079038013538 /* OneAwayApp.swift */; };
+		9E80EDD47716FBBDA5CAD6D2 /* QuestView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1505A3D23DE3727932636B4A /* QuestView.swift */; };
 		A99FD415686515D02FD816A9 /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C86408887E1264A1C900F871 /* SignInView.swift */; };
 		B37387705F84A56354D71E67 /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85A573DABDE8D687E46F10FD /* SessionStore.swift */; };
 		B8C19CE94DBF75F1E6EB5B23 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = C87616E8819ADB4CC084E052 /* AppConfig.swift */; };
 		DD609631D01640074550FBF7 /* OneAwayKit in Frameworks */ = {isa = PBXBuildFile; productRef = 46334BA15B8532B30494C2E3 /* OneAwayKit */; };
+		E2C3B5F69360E74B2DF0803E /* QuestModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61905961C640D4E56301B63C /* QuestModel.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		524EE5AA1BA7651AA2DCD28A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5922422408847971F0FE2FFB /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 84ACACD22E3A537FA728A7B7;
+			remoteInfo = OneAway;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		0A92099591CA0DC2D7E45EA2 /* App.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = App.xcconfig; sourceTree = "<group>"; };
+		1505A3D23DE3727932636B4A /* QuestView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuestView.swift; sourceTree = "<group>"; };
 		16A2E7EE14857837CA295459 /* OneAway.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = OneAway.entitlements; sourceTree = "<group>"; };
+		197607821F36CC133F297F5F /* RequesterFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RequesterFlowTests.swift; sourceTree = "<group>"; };
 		33FBED8B30E2AFD5247188C7 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		377B7D68AB52FFD825FE46F7 /* OneAwayKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = OneAwayKit; path = OneAwayKit; sourceTree = SOURCE_ROOT; };
 		3DBC5BCBEB5BB19630F7F625 /* OneAway.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OneAway.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		56369B7C360DA5A96ACD2C24 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		61905961C640D4E56301B63C /* QuestModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuestModel.swift; sourceTree = "<group>"; };
 		820AA2A43B1E079038013538 /* OneAwayApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OneAwayApp.swift; sourceTree = "<group>"; };
 		85A573DABDE8D687E46F10FD /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
 		9F8364D1EEE2595FA9A77AB3 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		C86408887E1264A1C900F871 /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
 		C87616E8819ADB4CC084E052 /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
+		EA39BBE9F5002EEBB9684E57 /* OneAwayUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = OneAwayUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		F131D87CDE741A7EC16B2D94 /* NewQuestView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewQuestView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -49,9 +68,18 @@
 			children = (
 				C3520AD9B623A8E7C09A17CA /* Config */,
 				E29843EBD406CC452C1A1C21 /* OneAway */,
+				2571E14928C7B4AA004D5346 /* OneAwayUITests */,
 				3BC39FDB0EF47C9DD848AFB5 /* Packages */,
 				ED6C3CAFF366B7011B4C8499 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		2571E14928C7B4AA004D5346 /* OneAwayUITests */ = {
+			isa = PBXGroup;
+			children = (
+				197607821F36CC133F297F5F /* RequesterFlowTests.swift */,
+			);
+			path = OneAwayUITests;
 			sourceTree = "<group>";
 		};
 		3BC39FDB0EF47C9DD848AFB5 /* Packages */ = {
@@ -77,8 +105,11 @@
 				56369B7C360DA5A96ACD2C24 /* ContentView.swift */,
 				9F8364D1EEE2595FA9A77AB3 /* HomeView.swift */,
 				33FBED8B30E2AFD5247188C7 /* Info.plist */,
+				F131D87CDE741A7EC16B2D94 /* NewQuestView.swift */,
 				16A2E7EE14857837CA295459 /* OneAway.entitlements */,
 				820AA2A43B1E079038013538 /* OneAwayApp.swift */,
+				61905961C640D4E56301B63C /* QuestModel.swift */,
+				1505A3D23DE3727932636B4A /* QuestView.swift */,
 				85A573DABDE8D687E46F10FD /* SessionStore.swift */,
 				C86408887E1264A1C900F871 /* SignInView.swift */,
 			);
@@ -89,6 +120,7 @@
 			isa = PBXGroup;
 			children = (
 				3DBC5BCBEB5BB19630F7F625 /* OneAway.app */,
+				EA39BBE9F5002EEBB9684E57 /* OneAwayUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -96,6 +128,24 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		0C77027695F756A89A859AC9 /* OneAwayUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A6EDF40ED73EB28B2C5504F8 /* Build configuration list for PBXNativeTarget "OneAwayUITests" */;
+			buildPhases = (
+				E747B04175B5C96358010A60 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				22C124E9003DCC7E432DF5C5 /* PBXTargetDependency */,
+			);
+			name = OneAwayUITests;
+			packageProductDependencies = (
+			);
+			productName = OneAwayUITests;
+			productReference = EA39BBE9F5002EEBB9684E57 /* OneAwayUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		84ACACD22E3A537FA728A7B7 /* OneAway */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = C898610ED3408521FE2C7A10 /* Build configuration list for PBXNativeTarget "OneAway" */;
@@ -125,6 +175,9 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
+					0C77027695F756A89A859AC9 = {
+						TestTargetID = 84ACACD22E3A537FA728A7B7;
+					};
 				};
 			};
 			buildConfigurationList = F1D0C693768126ED7101ED41 /* Build configuration list for PBXProject "OneAway" */;
@@ -146,6 +199,7 @@
 			projectRoot = "";
 			targets = (
 				84ACACD22E3A537FA728A7B7 /* OneAway */,
+				0C77027695F756A89A859AC9 /* OneAwayUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -158,15 +212,52 @@
 				B8C19CE94DBF75F1E6EB5B23 /* AppConfig.swift in Sources */,
 				35B5BDEC3ED77F7BD281048B /* ContentView.swift in Sources */,
 				0EDF2EDAF4471AEB1C9A985C /* HomeView.swift in Sources */,
+				175B74FED032F0836AAC72E3 /* NewQuestView.swift in Sources */,
 				803B23302DB5756C38FBB5B4 /* OneAwayApp.swift in Sources */,
+				E2C3B5F69360E74B2DF0803E /* QuestModel.swift in Sources */,
+				9E80EDD47716FBBDA5CAD6D2 /* QuestView.swift in Sources */,
 				B37387705F84A56354D71E67 /* SessionStore.swift in Sources */,
 				A99FD415686515D02FD816A9 /* SignInView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E747B04175B5C96358010A60 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1AAB936EF01402C4342074B9 /* RequesterFlowTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		22C124E9003DCC7E432DF5C5 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 84ACACD22E3A537FA728A7B7 /* OneAway */;
+			targetProxy = 524EE5AA1BA7651AA2DCD28A /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		096141211AD7F250E3BB748C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.oneaway.requester.uitests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = OneAway;
+			};
+			name = Release;
+		};
 		27941CC73EFBEBB3E4A3D733 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -328,9 +419,36 @@
 			};
 			name = Debug;
 		};
+		B5EBE9ACD50C51EF9AF97E88 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.oneaway.requester.uitests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = OneAway;
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		A6EDF40ED73EB28B2C5504F8 /* Build configuration list for PBXNativeTarget "OneAwayUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B5EBE9ACD50C51EF9AF97E88 /* Debug */,
+				096141211AD7F250E3BB748C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		C898610ED3408521FE2C7A10 /* Build configuration list for PBXNativeTarget "OneAway" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

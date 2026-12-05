@@ -109,6 +109,26 @@ final class ModelTests: XCTestCase {
         for bad in ["", "abc", "1.234", "-5", "1.2.3", "$"] { XCTAssertNil(Money.cents(fromTyped: bad), bad) }
     }
 
+    func testSplitPreviewMatchesTheServerToTheCent() throws {
+        let server = try decodeFixture(Split.self, "split_preview")  // $25.55
+        XCTAssertEqual(Split.preview(totalCents: 2555, currency: "CAD"), server)
+        for cents in [1, 5, 99, 2000, 2555, 99_999] {
+            let split = Split.preview(totalCents: cents, currency: "CAD")
+            XCTAssertEqual(split.helperCents + split.scoutCents, cents)
+        }
+        XCTAssertEqual(Split.preview(totalCents: 99, currency: "CAD").scoutCents, 19)  // rounded down
+        XCTAssertEqual(Split.preview(totalCents: 2000, currency: "CAD").helper.text, "$16.00 CAD")
+    }
+
+    func testDeadlineCountsDownFromTheServersTime() {
+        let due = Date(timeIntervalSince1970: 1_000_000)
+        let deadline = Deadline(step: .scout, dueAt: due)
+        XCTAssertEqual(deadline.countdown(at: due.addingTimeInterval(-83)), "1:23")
+        XCTAssertEqual(deadline.countdown(at: due.addingTimeInterval(-0.4)), "0:01")
+        XCTAssertEqual(deadline.countdown(at: due.addingTimeInterval(30)), "0:00")
+        XCTAssertEqual(deadline.waitingFor, "Waiting for the Scout")
+    }
+
     func testDraftEncodesSnakeCaseCents() throws {
         var draft = QuestDraft(ask: "Intro to a founder", idempotencyKey: "k1")
         draft.rewardType = .cash

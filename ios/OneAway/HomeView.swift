@@ -9,9 +9,20 @@ struct HomeView: View {
     @State private var quests: [Quest] = []
     @State private var loaded = false
     @State private var problem: String?
+    @State private var composing = false
+    @State private var path: [Opened] = []
+
+    /// A quest pushed onto the stack, with why its run didn't start (if it didn't).
+    struct Opened: Hashable {
+        let quest: Quest
+        var startProblem: APIError?
+
+        static func == (a: Opened, b: Opened) -> Bool { a.quest.id == b.quest.id }
+        func hash(into hasher: inout Hasher) { hasher.combine(quest.id) }
+    }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 if let problem {
                     Section {
@@ -20,19 +31,28 @@ struct HomeView: View {
                     }
                 }
                 if loaded && quests.isEmpty && problem == nil {
-                    ContentUnavailableView(
-                        "No quests yet", systemImage: "point.3.connected.trianglepath.dotted",
-                        description: Text("Ask for one small favor and OneAway finds the friend who knows the right person.")
-                    )
+                    ContentUnavailableView {
+                        Label("No quests yet", systemImage: "point.3.connected.trianglepath.dotted")
+                    } description: {
+                        Text("Ask for one small favor and OneAway finds the friend who knows the right person.")
+                    } actions: {
+                        Button("New quest") { composing = true }.buttonStyle(.borderedProminent)
+                    }
                 }
                 ForEach(quests) { quest in
-                    QuestRow(quest: quest)
+                    NavigationLink(value: Opened(quest: quest)) { QuestRow(quest: quest) }
                 }
+            }
+            .navigationDestination(for: Opened.self) { opened in
+                QuestView(model: QuestModel(quest: opened.quest, session: session, startProblem: opened.startProblem))
             }
             .overlay { if !loaded { ProgressView() } }
             .navigationTitle("Hi, \(me.displayName.split(separator: " ").first.map(String.init) ?? "there")")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { composing = true } label: { Label("New quest", systemImage: "plus") }
+                }
+                ToolbarItem(placement: .topBarLeading) {
                     Menu {
                         Button("Sign out", role: .destructive) { Task { await session.signOut() } }
                     } label: {
@@ -43,6 +63,38 @@ struct HomeView: View {
             }
             .refreshable { await load() }
             .task { await load() }
+            .onChange(of: path) { _, now in
+                if now.isEmpty { Task { await load() } }  // back from a quest: its status may have moved
+            }
+            .task(id: session.pendingLink) { await openPendingLink() }
+            .sheet(isPresented: $composing) {
+                NewQuestView { quest, startProblem in
+                    quests.insert(quest, at: 0)
+                    path = [Opened(quest: quest, startProblem: startProblem)]
+                }
+            }
+        }
+    }
+
+    /// Links that open the app: `oneaway://quest/<id>` shows that quest, `oneaway://new` starts one.
+    /// A link that arrived before sign-in waits in the session and is handled here.
+    private func openPendingLink() async {
+        guard let link = session.pendingLink else { return }
+        // Cleared last: this task is keyed on the link, so clearing it first would cancel the fetch below.
+        defer { session.pendingLink = nil }
+        switch link.host {
+        case "new":
+            composing = true
+        case "quest":
+            guard let id = UUID(uuidString: link.lastPathComponent) else { return }
+            do {
+                path = [Opened(quest: try await session.api.quest(id))]
+            } catch {
+                session.note(error)
+                problem = (error as? APIError)?.message ?? "Couldn't open that quest."
+            }
+        default:
+            break
         }
     }
 
