@@ -1,6 +1,7 @@
 import { readEventStream } from "@/lib/event-stream";
 import { validPhoto } from "@/lib/people";
 import { type Act, type Candidate, type DemoMode, type QuestEvent, type QuestEventSource, type Via, validInviteToken } from "@/lib/quest";
+import { onWake } from "@/lib/wake-lock";
 
 // The agent answers the request headers almost at once.
 const connectLimit = 3000;
@@ -253,6 +254,13 @@ export const streamAgent: QuestEventSource = async function* (ask, signal, resum
       silence = setTimeout(() => { quiet ||= "silent"; attempt.abort(); }, silenceLimit);
     };
     let dropped: unknown = new Error("The agent closed the stream");
+    // A phone that was backgrounded or offline holds a half-dead stream: reopen it now from the last event id instead of waiting out the silence.
+    let woke = false;
+    const stopWaking = typeof window === "undefined" ? () => {} : onWake(() => {
+      if (!questId || woke) return;
+      woke = true;
+      attempt.abort();
+    });
 
     try {
       if (!questId) armProgress(connectLimit, `no answer from the agent in ${connectLimit}ms`);
@@ -306,12 +314,14 @@ export const streamAgent: QuestEventSource = async function* (ask, signal, resum
       // A run that went quiet while the agent was alive is a stall, not a drop: do not wait on it.
       if (quiet && quiet !== "silent" && map.mode !== "human") throw dropped;
     } finally {
+      stopWaking();
       clearTimeout(progress);
       clearTimeout(silence);
       attempt.abort();
     }
 
     // The connection dropped. Reopen the same quest after a short wait.
+    if (woke && !signal.aborted) continue;
     if (!questId) throw dropped;
     failures += 1;
     firstFailureAt ||= Date.now();

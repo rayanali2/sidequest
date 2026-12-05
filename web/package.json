@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "gen:api": "openapi-typescript ../contract/openapi.yaml -o lib/django/schema.d.ts"
+    "gen:api": "openapi-typescript ../contract/openapi.yaml -o lib/django/schema.d.ts",
+    "smoke": "node scripts/smoke-human.mjs",
+    "e2e:django": "node scripts/e2e-django.mjs"
   },
   "dependencies": {
     "clsx": "^2.1.1",
@@ -26,6 +28,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "openapi-typescript": "^7.9.1",
+    "playwright-core": "^1.65.2",
     "tailwindcss": "^4.1.0",
     "typescript": "^5.9.0"
   }

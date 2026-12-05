@@ -1,0 +1,154 @@
+// Human-driven run on the Django backend: requester (1280), Scout and Helper (390 iPhone), every step a real click or tap.
+// Needs a stack you started yourself (see submission/test-evidence.md for the exact commands):
+//   make migrate seed && make backend, then in web/: ONEAWAY_BACKEND=django npm run start -- --hostname 0.0.0.0
+//
+//   DJANGO_WEB_URL=http://LAN_IP:3000 npm run e2e:django
+//
+// The Scout hands the Helper link over by "Copy the link" (the clipboard is read back, like pasting it into a message).
+import { laptop, launch, phone, stopwatch, table } from "./e2e-lib.mjs";
+
+const origin = process.env.DJANGO_WEB_URL?.replace(/\/+$/, "");
+if (!origin) {
+  console.error("Set DJANGO_WEB_URL to the web origin running with ONEAWAY_BACKEND=django, for example http://192.168.1.20:3000");
+  process.exit(2);
+}
+const ask = "Need a camera operator for Saturday";
+const clock = stopwatch();
+const checks = [];
+const check = (name, ok, detail = "") => {
+  checks.push({ name, ok });
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  " + detail : ""}`);
+  if (!ok) throw new Error(`check failed: ${name} ${detail}`);
+};
+
+let browser;
+let failed = null;
+try {
+  console.log(`stack: ${origin}`);
+  browser = await launch();
+  const requesterContext = await browser.newContext(laptop);
+  const scoutContext = await browser.newContext({ ...phone });
+  const helperContext = await browser.newContext({ ...phone });
+  await scoutContext.grantPermissions(["clipboard-read", "clipboard-write"], { origin }).catch(() => {});
+  const requester = await requesterContext.newPage();
+  if (process.env.E2E_TRACE) {
+    // Tee the requester's event stream so each frame is stamped when the browser receives it.
+    await requester.exposeFunction("__frame", (text) => console.log(`  ${(clock.total() / 1000).toFixed(1).padStart(6)} s  requester SSE ${text}`));
+    await requester.addInitScript(() => {
+      const original = window.fetch;
+      window.fetch = async (...args) => {
+        const response = await original(...args);
+        const url = String(args[0]);
+        if (/\/(events|api\/run)/.test(url) && response.body) {
+          const [a, b] = response.body.tee();
+          const reader = b.getReader();
+          const decoder = new TextDecoder();
+          (async () => { for (;;) { const { done, value } = await reader.read(); if (done) break; const t = decoder.decode(value); const m = [...t.matchAll(/event: (\S+)/g)].map((x) => x[1]).join(","); window.__frame(m || t.trim().slice(0, 20)); } })();
+          return new Response(a, { status: response.status, headers: response.headers });
+        }
+        return response;
+      };
+    });
+  }
+  const scout = await scoutContext.newPage();
+  const helper = await helperContext.newPage();
+  if (process.env.E2E_TRACE) {
+    for (const [name, page] of [["requester", requester], ["scout", scout], ["helper", helper]]) {
+      page.on("response", (response) => {
+        const url = new URL(response.url());
+        if (url.pathname.startsWith("/api/") && !/\/events$/.test(url.pathname)) response.json().catch(() => null).then((body) => console.log(`  ${(clock.total() / 1000).toFixed(1).padStart(6)} s  ${name.padEnd(9)} ${response.request().method()} ${url.pathname.replace(/[A-Za-z0-9_-]{20,}/g, "…")} ${response.status()}${body?.status ? " " + body.status : ""}`));
+      });
+    }
+  }
+
+  // Requester sends the ask.
+  await requester.goto(origin + "/", { waitUntil: "domcontentloaded" });
+  await requester.locator("#ask").fill(ask);
+  await requester.getByRole("button", { name: "Start" }).click();
+  clock.lap("requester sent the ask");
+  await requester.getByText("Live run").waitFor();
+
+  // The Scout link appears under the requester's screen.
+  const handoff = requester.locator('aside[aria-label="Scout link"] a.handoff-link');
+  await handoff.waitFor({ timeout: 120000 });
+  const scoutHref = new URL(await handoff.getAttribute("href"), origin).toString();
+  clock.lap("Scout link shown to the requester");
+  check("Scout link is on the web origin", scoutHref.startsWith(origin + "/s/"));
+
+  // Scout phone: open, pick the first suggestion, vouch, copy the Helper link.
+  await scout.goto(scoutHref, { waitUntil: "domcontentloaded" });
+  await scout.locator("#vouch").waitFor({ timeout: 30000 });
+  clock.lap("Scout page loaded");
+  const vouch = scout.getByRole("button", { name: /^Vouch/ });
+  await scout.locator("#vouch").fill("Great at this, and he owes me one.");
+  const vouchBox = await vouch.boundingBox();
+  check("Vouch button is a >=44px tap target", vouchBox.height >= 44, `${Math.round(vouchBox.height)}px`);
+  await vouch.tap();
+  const copy = scout.getByRole("button", { name: /Copy the link/ });
+  await copy.waitFor({ timeout: 30000 });
+  clock.lap("Scout vouched");
+  await copy.tap();
+  await scout.getByRole("button", { name: /Link copied|Sent/ }).waitFor({ timeout: 15000 });
+  let helperHref = await scout.evaluate(() => navigator.clipboard.readText()).catch(() => "");
+  if (!helperHref) helperHref = await scout.getByRole("link", { name: "Helper link" }).getAttribute("href");
+  helperHref = new URL(helperHref, origin);
+  helperHref = origin + helperHref.pathname;
+  clock.lap("Scout copied the Helper link");
+  check("Helper link is /h/<token>", /\/h\/[^/]+$/.test(helperHref), helperHref.replace(/[A-Za-z0-9_-]{12,}/, "…"));
+
+  // Helper phone: open it, double tap yes (a second tap must not break it).
+  await helper.goto(helperHref, { waitUntil: "domcontentloaded" });
+  const yes = helper.getByRole("button", { name: /Yes, I.ll help/ });
+  await yes.waitFor({ timeout: 30000 });
+  const yesBox = await yes.boundingBox();
+  check("Yes button is a >=44px tap target", yesBox.height >= 44, `${Math.round(yesBox.height)}px`);
+  await yes.evaluate((el) => { el.click(); el.click(); }); // a double tap: two clicks before the page can redraw
+  await helper.locator("#pin").waitFor({ timeout: 30000 });
+  clock.lap("Helper said yes");
+  check("double tap on Yes still lands on the PIN step", (await helper.getByText("Already taken or expired.").count()) === 0);
+
+  // Requester reads the PIN; Helper types it (wrong first, then right, then a double tap).
+  const pinNode = requester.locator(".pin-code");
+  await pinNode.waitFor({ timeout: 60000 });
+  const pin = ((await pinNode.textContent()) ?? "").trim();
+  clock.lap("requester sees the PIN");
+  check("PIN is six digits", /^\d{6}$/.test(pin));
+  const wrong = pin === "000000" ? "111111" : "000000";
+  await helper.locator("#pin").fill(wrong);
+  await helper.getByRole("button", { name: /^Check in/ }).tap();
+  await helper.getByText("That PIN is wrong.").waitFor({ timeout: 10000 });
+  clock.lap("wrong PIN refused");
+  await helper.locator("#pin").fill(pin);
+  const checkIn = helper.getByRole("button", { name: /^Check in/ });
+  await checkIn.evaluate((el) => { el.click(); el.click(); });
+  const happened = helper.getByRole("button", { name: /It happened/ });
+  await happened.waitFor({ timeout: 30000 });
+  clock.lap("Helper checked in");
+
+  // Both confirm; the quest completes and the receipt shows up.
+  const requesterHappened = requester.getByRole("button", { name: "It happened" });
+  await requesterHappened.waitFor({ timeout: 30000 });
+  clock.lap("requester sees 'It happened'");
+  await happened.tap();
+  await requesterHappened.click();
+  clock.lap("both confirmed");
+  await helper.getByRole("heading", { name: "Thank you." }).waitFor({ timeout: 30000 });
+  clock.lap("Helper sees Thank you");
+  const receipt = requester.getByRole("link", { name: /Receipt/ });
+  await receipt.waitFor({ timeout: 30000 });
+  clock.lap("requester sees Receipt (quest completed)");
+  await receipt.click();
+  await requester.waitForURL(/\/receipt/);
+  const text = await requester.locator("body").innerText();
+  check("receipt shows a split", /\$\d+\.\d\d/.test(text), text.replace(/\s+/g, " ").slice(0, 160));
+
+  console.log("\ntimings:\n" + table(clock.laps));
+  console.log(`\nDJANGO RUN PASS: ${checks.length} checks, ${(clock.total() / 1000).toFixed(1)} s`);
+} catch (error) {
+  failed = error;
+  console.error("\ntimings so far:\n" + table(clock.laps));
+  console.error("\nDJANGO RUN FAIL:", error.message);
+} finally {
+  await browser?.close().catch(() => {});
+}
+process.exit(failed ? 1 : 0);

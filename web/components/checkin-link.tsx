@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useKeepAwake } from "@/lib/wake-lock";
 
 type State = "idle" | "pending" | "done" | "invalid" | "expired" | "notnow" | "error";
 
@@ -11,8 +12,13 @@ type State = "idle" | "pending" | "done" | "invalid" | "expired" | "notnow" | "e
  */
 export function CheckinLink({ code }: { code: string }) {
   const [state, setState] = useState<State>("idle");
+  const sending = useRef(false);
+  useKeepAwake(state === "idle" || state === "pending" || state === "error");
 
   async function checkIn() {
+    // A double tap lands before the button is disabled: only the first goes out.
+    if (sending.current) return;
+    sending.current = true;
     setState("pending");
     try {
       const response = await fetch(`/api/checkin/${encodeURIComponent(code)}`, {
@@ -23,6 +29,8 @@ export function CheckinLink({ code }: { code: string }) {
       setState(response.ok ? "done" : response.status === 403 ? "invalid" : response.status === 410 ? "expired" : response.status === 409 ? "notnow" : "error");
     } catch {
       setState("error");
+    } finally {
+      sending.current = false;
     }
   }
 

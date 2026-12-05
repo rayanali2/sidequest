@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { StandIn } from "@/components/stand-in";
+import { useKeepAwake } from "@/lib/wake-lock";
 
 type Card = {
   status: "OPEN" | "ACCEPTED" | "CHECKED_IN" | "COMPLETED" | "FILLED" | "CLOSED" | "CANCELLED" | "EXPIRED";
@@ -91,7 +92,20 @@ export function HelperLink({ token }: { token: string }) {
     return () => clearInterval(timer);
   }, [live, load]);
 
+  // A phone that was locked, backgrounded or offline comes back to the real state, not the one it left.
+  useEffect(() => {
+    const again = () => { if (document.visibilityState === "visible") void load(); };
+    document.addEventListener("visibilitychange", again);
+    window.addEventListener("online", again);
+    return () => { document.removeEventListener("visibilitychange", again); window.removeEventListener("online", again); };
+  }, [load]);
+  useKeepAwake(live);
+  // A double tap lands before the button is disabled: only the first goes out.
+  const busy = useRef(false);
+
   async function accept() {
+    if (busy.current) return;
+    busy.current = true;
     setStep("pending");
     try {
       const status = await post(token, "accept", { qualified: true, available: true });
@@ -101,6 +115,8 @@ export function HelperLink({ token }: { token: string }) {
       await load();
     } catch {
       setStep("error");
+    } finally {
+      busy.current = false;
     }
   }
 
@@ -123,7 +139,8 @@ export function HelperLink({ token }: { token: string }) {
   }
 
   async function sendPin() {
-    if (!/^\d{6}$/.test(pin)) return;
+    if (!/^\d{6}$/.test(pin) || busy.current) return;
+    busy.current = true;
     setPinState("pending");
     try {
       const status = await post(token, "checkin", { pin });
@@ -131,10 +148,14 @@ export function HelperLink({ token }: { token: string }) {
       setPinState(status === 403 ? "wrong" : status === 423 ? "locked" : status === 410 ? "expired" : "error");
     } catch {
       setPinState("error");
+    } finally {
+      busy.current = false;
     }
   }
 
   async function confirm() {
+    if (busy.current) return;
+    busy.current = true;
     setConfirmStep("pending");
     try {
       const status = await post(token, "confirm", { done: true });
@@ -143,6 +164,8 @@ export function HelperLink({ token }: { token: string }) {
       await load();
     } catch {
       setConfirmStep("error");
+    } finally {
+      busy.current = false;
     }
   }
 
