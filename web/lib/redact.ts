@@ -83,6 +83,8 @@ export function redactStep(raw: unknown): unknown | null {
           via: str(evidence.via, 20),
           requester: str(evidence.requester, 80),
           vouch: str(evidence.vouch, 400),
+          // A line a Scout typed for a person in the room, not one a model wrote.
+          ...(evidence.vouch_by === "scout" ? { vouch_by: "scout" } : {}),
           message: str(evidence.message, 400),
           // Where and when, for the Helper's phone.
           place: str(evidence.place, 80),

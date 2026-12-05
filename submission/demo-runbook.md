@@ -104,6 +104,20 @@ The Scout stays an **AI stand-in** (say so out loud). The Helper is **a person o
 
 Rehearse it with `cd web && npm run smoke:takeover` (phone takeover and no-takeover, simulated mode, no keys).
 
+### A judge's own phone: the public QR
+
+A phone on its own data cannot reach the laptop's LAN address. Give the QR a public one (only the Helper page needs it; keep the requester and stage screens on the laptop's own address):
+
+1. `cloudflared tunnel --url http://localhost:3000` (no account). Copy the `https://….trycloudflare.com` address it prints.
+2. Start web with it: `ONEAWAY_PUBLIC_ORIGIN=https://….trycloudflare.com npm run start -- --hostname 0.0.0.0`.
+3. Open the requester on `http://localhost:3000` and `/stage/<id>`. Both show the QR, which encodes the tunnel address. The tunnel exposes the whole web server, so share the address only through the QR.
+
+Unset, nothing changes.
+
+### "You are one away": a person from the room
+
+Set `ONEAWAY_OPERATOR_CODE=<a code>` when starting web. At the top of the pitch ask a judge for their first name and what they do. On a phone, open `/meet?code=<code>` and add them in ten seconds: name, what they do, one line from Jimmy (that line is the vouch, word for word). Fifty seconds later ask for exactly that kind of person. The route is Rayan, Jimmy Chung, the judge by name; nothing answers for them, so the judge scans the QR, taps yes, and the PIN follows. Remove them from the same page, or `npm run demo:reset` removes everyone added. Rehearse with `cd web && npm run smoke:meet`.
+
 ## Stage script (agent stack)
 
 Start the agent with `SIM_DELAY_MS=30000 npm run demo` and the web build as above, `npm run demo:reset`, and open the requester on the LAN address. The second screen shows `/stage/<questId>` once the quest id exists (the screen icon in the masthead opens it).

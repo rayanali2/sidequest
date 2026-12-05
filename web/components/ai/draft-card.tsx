@@ -28,8 +28,8 @@ const bare = (value: string) => value.replace(/^["“]|["”]$/g, "");
 // A scripted vouch can start with the speaker's name ("Rythm Panchal: ..."). The card already names them.
 const spoken = (value: string) => bare(value).replace(/^[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){0,2}:\s+/, "");
 
-/** The two lines the agent wrote at the invite: the note to the Helper, and the Scout's vouch. Written out as they land. */
-export function DraftCard({ message, vouch, scout }: { message: string; vouch: string; scout: string }) {
+/** The two lines at the invite: the note the agent wrote to the Helper, and the Scout's vouch. Written out as they land. A vouch the Scout typed (`typed`) is theirs, so it carries no AI mark. */
+export function DraftCard({ message, vouch, scout, typed = false }: { message: string; vouch: string; scout: string; typed?: boolean }) {
   const note = bare(message);
   const word = spoken(vouch);
   const typedNote = useTyped(note, 200);
@@ -38,7 +38,7 @@ export function DraftCard({ message, vouch, scout }: { message: string; vouch: s
   return (
     <div className="draft" aria-label="Drafted by the agent">
       {note && <p className="draft-note">{typedNote}<span aria-hidden="true" className="draft-caret" data-on={typedNote.length < note.length} /></p>}
-      {word && <p className="draft-vouch"><span>{scout.split(/\s+/)[0]}</span> {typedWord} {typedWord.length === word.length && <StandIn />}</p>}
+      {word && <p className="draft-vouch"><span>{scout.split(/\s+/)[0]}</span> {typedWord} {typedWord.length === word.length && !typed && <StandIn />}</p>}
     </div>
   );
 }

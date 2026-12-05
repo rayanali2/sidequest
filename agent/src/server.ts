@@ -6,7 +6,7 @@ import { invitePage } from "./html.js";
 import { majorToCents } from "./money.js";
 import { markOpened } from "./opened.js";
 import { resetDemo } from "./reset.js";
-import { contactsFromCsv, contactsFromJson, createUser, importContacts, listOwnedContacts, listUsers } from "./graph.js";
+import { contactsFromCsv, contactsFromJson, createUser, deleteContact, importContacts, listInRoom, listOwnedContacts, listScouts, listUsers } from "./graph.js";
 import { allMetrics, callMetrics } from "./metrics.js";
 import { parseAsk, defaultPlace, defaultRewardCents, defaultTime } from "./ask.js";
 import { cleanLine, speak, voiceEnabled } from "./voice.js";
@@ -23,7 +23,7 @@ const MAX_BODY = 1_000_000;
 function cors(): Record<string, string> {
   return {
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Last-Event-ID",
   };
 }
@@ -156,6 +156,17 @@ async function handle(
     const rows = contentType.includes("text/csv") ? contactsFromCsv(raw) : contactsFromJson(JSON.parse(raw || "[]"));
     const added = importContacts(db, id, rows, Date.now());
     send(res, 200, { added, contacts: listOwnedContacts(db, id) });
+    return;
+  }
+  // The people added by hand from the meet page, and the Scouts they can be added to.
+  if (req.method === "GET" && path === "/in-room") {
+    send(res, 200, { people: listInRoom(db), scouts: listScouts(db) });
+    return;
+  }
+  const userContact = path.match(/^\/users\/([^/]+)\/contacts\/([^/]+)$/);
+  if (userContact && req.method === "DELETE") {
+    const removed = deleteContact(db, decodeURIComponent(userContact[1]), decodeURIComponent(userContact[2]));
+    send(res, removed ? 200 : 404, removed ? { removed: true } : { error: "contact not found" });
     return;
   }
   if (req.method === "POST" && path === "/demo/reset") {
