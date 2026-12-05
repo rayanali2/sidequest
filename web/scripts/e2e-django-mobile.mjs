@@ -190,6 +190,58 @@ try {
     await a.scout.getByText(/moved on/).waitFor({ timeout: 30000 });
   });
 
+  await test("Free quest: no money anywhere, from the Scout's page to the receipt", async () => {
+    const a = await actors();
+    // Created over the backend's API as the requester (the web's run screen always makes a cash quest).
+    const backend = (process.env.DJANGO_API_URL ?? "http://127.0.0.1:8000").replace(/\/+$/, "");
+    const api = async (path, method = "GET", data) => {
+      const response = await a.scanner.request.fetch(backend + path, { method, data, headers: { "X-Dev-User": "demo_rayan", ...(data ? { "Content-Type": "application/json" } : {}) } });
+      expect(response.ok(), `${method} ${path} -> ${response.status()}`);
+      return response.json();
+    };
+    const quest = await api("/api/quests", "POST", { ask: "A 5-minute intro chat with a founder, at Stan HQ today", mode: "IRL", duration_minutes: 5, reward_type: "FREE" });
+    await api(`/api/quests/${quest.id}/run`, "POST");
+    let scoutLink = "";
+    for (let i = 0; i < 20 && !scoutLink; i++) {
+      const got = await a.scanner.request.fetch(`${backend}/api/quests/${quest.id}/scout-link`, { method: "POST", headers: { "X-Dev-User": "demo_rayan" } });
+      if (got.ok()) scoutLink = (await got.json()).scout_link;
+      else await a.scanner.waitForTimeout(500);
+    }
+    const money = /\$\d|test money|CAD/;
+
+    await a.scout.goto(origin + new URL(scoutLink).pathname, { waitUntil: "domcontentloaded" });
+    await a.scout.locator("#vouch").waitFor({ timeout: 30000 });
+    const scoutPage = await a.scout.locator("main").innerText();
+    expect(!money.test(scoutPage), `the Scout's page shows money: ${scoutPage.replace(/\s+/g, " ").slice(0, 200)}`);
+    await a.scout.locator("#vouch").fill("Great at this.");
+    await a.scout.getByRole("button", { name: /^Vouch/ }).tap();
+    await a.scout.getByRole("button", { name: /Copy the link/ }).tap();
+    await a.scout.getByRole("button", { name: /Link copied|Sent/ }).waitFor({ timeout: 15000 });
+    const helperHref = await a.scout.getByRole("link", { name: "Helper link" }).getAttribute("href");
+
+    await a.helper.goto(origin + new URL(helperHref, origin).pathname, { waitUntil: "domcontentloaded" });
+    const yes = a.helper.getByRole("button", { name: /Yes, I.ll help/ });
+    await yes.waitFor({ timeout: 30000 });
+    const helperCard = await a.helper.locator("main").innerText();
+    expect(!money.test(helperCard), `the Helper's page shows money: ${helperCard.replace(/\s+/g, " ").slice(0, 200)}`);
+    await yes.tap();
+    await a.helper.locator("#pin").waitFor({ timeout: 30000 });
+    const { pin } = await api(`/api/quests/${quest.id}/checkin-code`, "POST");
+    await a.helper.locator("#pin").fill(pin);
+    await a.helper.getByRole("button", { name: /^Check in/ }).tap();
+    await a.helper.getByRole("button", { name: /It happened/ }).tap();
+    await api(`/api/quests/${quest.id}/confirm`, "POST", { done: true });
+    await a.helper.getByRole("heading", { name: "Thank you." }).waitFor({ timeout: 30000 });
+    const thanks = await a.helper.locator("main").innerText();
+    expect(!money.test(thanks) && !/Claim/.test(thanks), `the Helper's thank-you shows money or a claim: ${thanks.replace(/\s+/g, " ").slice(0, 200)}`);
+
+    const webId = "q_" + quest.id.replace(/-/g, "").slice(0, 16);
+    await a.requester.goto(`${origin}/receipt?quest=${webId}`, { waitUntil: "networkidle" });
+    const receipt = await a.requester.locator("main").innerText();
+    expect(/One hop away/.test(receipt), `the receipt didn't load: ${receipt.slice(0, 120)}`);
+    expect(!money.test(receipt), `the receipt shows money: ${receipt.replace(/\s+/g, " ").slice(0, 300)}`);
+  });
+
   await test("slow 3G: Scout page and Helper page open and work", async (clock) => {
     const a = await actors();
     await throttle(a.scout, "slow-3g");
