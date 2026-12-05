@@ -61,7 +61,9 @@ npx tsx src/index.ts run --text "Need a camera operator" --place "King West, Tor
 npx tsx src/index.ts run --dry-run --reward 20 --text "Need a camera operator" --place "Toronto" --time "Saturday 2pm"
 ```
 
-`npm run demo:reset` clears every quest, event and ledger row and the fallback log, on a running agent or on the file. The cast stays.
+`npm run demo:reset` clears every quest, event and ledger row and the fallback log, on a running agent or on the file. The cast stays, except people added by hand from the web's `/meet` page (contacts tagged `in-room`), who are taken out too.
+
+**People in the room.** A contact may carry a `vouch` (one line, at most 280 characters) and the tag `in-room`. When the chosen Helper has a vouch, the invite carries it word for word as "Scout: line" (`vouch_by: "scout"` on the invite event) and no model writes it; the note to the Helper is still drafted. When the Helper is tagged `in-room`, no stand-in is started and the invite event says `mode: "human"`: only that person's phone accepts and checks in. `GET /in-room` lists them and the Scouts they can join; `POST /users/:id/contacts` adds one (`tags: ["in-room"]`, `vouch`); `DELETE /users/:id/contacts/:contactId` removes one.
 
 `npm test` runs the state machine, the 80/20 split, invite expiry, the atomic accept, a dry-run through HTTP, and an end-to-end test (`npm run test:e2e` alone).
 The end-to-end test boots the real agent on a free port with a temporary database and no keys, runs one quest in each mode, drives the human-mode accept and PIN check-in over HTTP like a phone, checks that nothing completes by itself, that a dropped event stream resumes from `Last-Event-ID`, that an unanswered quest expires, and that the quest reaches `COMPLETED` with a 1600 / 400 cent split.
