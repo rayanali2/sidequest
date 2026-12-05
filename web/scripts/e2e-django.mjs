@@ -1,6 +1,6 @@
 // Human-driven run on the Django backend: requester (1280), Scout and Helper (390 iPhone), every step a real click or tap.
 // Needs a stack you started yourself (see submission/test-evidence.md for the exact commands):
-//   make migrate seed && make backend, then in web/: ONEAWAY_BACKEND=django npm run start -- --hostname 0.0.0.0
+//   make migrate seed && make backend-offline, then in web/: ONEAWAY_BACKEND=django npm run start -- --hostname 0.0.0.0
 //
 //   DJANGO_WEB_URL=http://LAN_IP:3000 npm run e2e:django
 //

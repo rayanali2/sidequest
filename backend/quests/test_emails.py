@@ -71,6 +71,19 @@ class EmailTemplateTests(TestCase):
 
 @override_settings(RESEND_API_KEY="re_test", RESEND_FROM="OneAway <hi@oneaway.example>")
 class ResendIdempotencyTests(TestCase):
+    def test_a_refusal_is_logged_by_resends_error_name_never_its_message(self) -> None:
+        # Resend's message can repeat the recipient's address; its error name is enough to act on.
+        body = {"statusCode": 422, "name": "validation_error", "message": "Invalid `to` field: someone@example.com"}
+        response = mock.Mock(status_code=422, json=mock.Mock(return_value=body))
+        with (
+            mock.patch("core.messaging.httpx.post", return_value=response),
+            self.assertLogs("core.messaging", "WARNING") as logs,
+        ):
+            result = send_email("someone@example.com", "Hi", "text")
+        self.assertEqual((result.sent, result.reason), (False, "http_422"))
+        self.assertIn("HTTP 422 (validation_error)", logs.output[0])
+        self.assertNotIn("someone@example.com", logs.output[0])
+
     def test_the_idempotency_key_reaches_resend(self) -> None:
         response = mock.Mock(status_code=200)
         response.json.return_value = {"id": "email_123"}

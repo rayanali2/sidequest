@@ -1,7 +1,7 @@
 // Friends on the Django backend, in two phone browsers: one person shares their invite link, the other
 // opens it, signs in and says yes, the first confirms, and consent is switched on. Every step a real tap.
 // Uses the seeded test personas, so it needs a stack with no Supabase configured on the web:
-//   make migrate seed && make backend, then in web/: ONEAWAY_BACKEND=django npm run start -- --hostname 0.0.0.0
+//   make migrate seed && make backend-offline, then in web/: ONEAWAY_BACKEND=django npm run start -- --hostname 0.0.0.0
 //
 //   DJANGO_WEB_URL=http://LAN_IP:3000 npm run e2e:django-friends
 //
