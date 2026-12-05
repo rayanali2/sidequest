@@ -11,29 +11,30 @@ const inAppBrowser = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|TikTok|mu
 const label = (persona: string) => persona.replace(/^demo_/, "").replace(/^./, (letter) => letter.toUpperCase());
 
 /**
- * Sign-in for the people who use the web: friends accepting an invite and Scouts setting up. Google or an
- * emailed code through Supabase Auth; with no Supabase project configured, a seeded test persona instead
+ * Sign-in for the people who use the web: friends accepting an invite and Scouts setting up. Email and
+ * password (or Google, once it is switched on) through Supabase Auth; with no Supabase project configured, a seeded test persona instead
  * (the backend accepts those only in its debug mode). Tokens stay in httpOnly cookies on this origin.
  * `googleContacts` asks Google for read-only contacts in the same step, for a Scout's import.
  */
 export function SignIn({ ways, next, onSignedIn, googleContacts = false }: { ways: Ways; next: string; onSignedIn: () => void; googleContacts?: boolean }) {
   const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
-  const [sent, setSent] = useState(false);
+  const [password, setPassword] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const sending = useRef(false);
   const [embedded, setEmbedded] = useState(false);
   useEffect(() => setEmbedded(inAppBrowser.test(navigator.userAgent)), []);
 
-  // Back from Google or the emailed link without a session: say so instead of showing the form as if nothing happened.
+  // Back from Google without a session: say so instead of showing the form as if nothing happened.
   useEffect(() => {
     const why = new URLSearchParams(window.location.search).get("signin");
     if (why === "failed") setNote("Sign-in didn’t finish. Try again.");
     if (why === "no-contacts") setNote("Signed in, but Google didn’t share contacts. You can add them another way.");
   }, []);
 
-  async function post(body: Record<string, string>) {
+  async function post(body: Record<string, string | boolean>) {
     if (sending.current) return null;
     sending.current = true;
     setBusy(true);
@@ -60,22 +61,23 @@ export function SignIn({ ways, next, onSignedIn, googleContacts = false }: { way
     <div className="actions" aria-label="Sign in">
       {ways.google && <a className="button" href={google}>Continue with Google <ArrowRight /></a>}
       {ways.google && embedded && (
-        <p className="helper-text" role="note">Google won’t sign in inside this app’s browser. Open this page in Safari or Chrome{ways.email ? ", or use the email code below" : ""}.</p>
+        <p className="helper-text" role="note">Google won’t sign in inside this app’s browser. Open this page in Safari or Chrome{ways.email ? ", or use your email and password below" : ""}.</p>
       )}
       {ways.apple && <a className="button quiet-button" href={apple}>Continue with Apple <ArrowRight /></a>}
-      {ways.email && !sent && (
-        <form className="pin-form" onSubmit={async (event) => { event.preventDefault(); if ((await post({ email, next }))?.sent) setSent(true); }}>
+      {ways.email && (
+        <form className="pin-form" aria-label={creating ? "Create an account" : "Sign in with email"} onSubmit={async (event) => { event.preventDefault(); if ((await post(creating ? { email, password, create: true, name } : { email, password }))?.ok) onSignedIn(); }}>
+          {creating && (
+            <>
+              <label className="sr-only" htmlFor="signin-name">Your name</label>
+              <input id="signin-name" className="pin-input vouch-input" autoComplete="name" maxLength={80} placeholder="Your name, the way friends know you" value={name} onChange={(event) => setName(event.target.value)} />
+            </>
+          )}
           <label className="sr-only" htmlFor="signin-email">Your email</label>
           <input id="signin-email" className="pin-input vouch-input" type="email" autoComplete="email" inputMode="email" placeholder="Your email" value={email} onChange={(event) => setEmail(event.target.value)} />
-          <button className="button quiet-button" type="submit" disabled={busy || !email.includes("@")}>Email me a code <ArrowRight /></button>
-        </form>
-      )}
-      {ways.email && sent && (
-        <form className="pin-form" onSubmit={async (event) => { event.preventDefault(); if ((await post({ email, code }))?.ok) onSignedIn(); }}>
-          <label className="sr-only" htmlFor="signin-code">The code from the email</label>
-          <input id="signin-code" className="pin-input" autoComplete="one-time-code" inputMode="numeric" maxLength={8} placeholder="000000" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} />
-          <button className="button" type="submit" disabled={busy || code.length < 6}>Sign in <ArrowRight /></button>
-          <p className="helper-text">Sent to {email}. The link in that email works too.</p>
+          <label className="sr-only" htmlFor="signin-password">{creating ? "Choose a password" : "Your password"}</label>
+          <input id="signin-password" className="pin-input vouch-input" type="password" autoComplete={creating ? "new-password" : "current-password"} placeholder={creating ? "Choose a password (6+ characters)" : "Your password"} value={password} onChange={(event) => setPassword(event.target.value)} />
+          <button className="button" type="submit" disabled={busy || !email.includes("@") || !password || (creating && !name.trim())}>{creating ? "Create account" : "Sign in"} <ArrowRight /></button>
+          <button className="quiet" type="button" onClick={() => { setCreating(!creating); setNote(""); }}>{creating ? "Have an account? Sign in" : "New here? Create an account"}</button>
         </form>
       )}
       {ways.personas.map((persona) => (
