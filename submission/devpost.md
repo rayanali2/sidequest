@@ -32,7 +32,7 @@ The Helper opens a zero-install link, sees who referred them, what is being aske
 
 The quest then moves through explicit states: created, scouting, vouched, accepted, checked in, completed. Completion is not a match or a click — it is the completed favor. The receipt shows the human path, outcome, and split.
 
-For the demo reward, a $20 CAD amount is represented as $16 to the Helper and $4 to the Scout. With an `sk_test_` key, the agent confirms a Stripe test-mode PaymentIntent for 2000 CAD with a Stripe test payment method. Stripe Connect is enabled on the sandbox, so completion makes two test-mode Transfers: 1600 CAD cents to the Helper test account and 400 to the Scout test account. If Stripe errors, the split stays in the ledger. Test card, no real money.
+For the demo reward, a $20 CAD amount is represented as $16 to the Helper and $4 to the Scout. With an `sk_test_` key, the agent confirms a Stripe test-mode PaymentIntent for 2000 CAD with a Stripe test payment method. Stripe Connect is enabled on the sandbox, so completion makes two test-mode Transfers: 1600 cents (16.00 CAD) to the Helper test account and 400 cents to the Scout test account. If Stripe errors, the split stays in the ledger. Test card, no real money.
 
 Demo cast disclosure to verify and paste with the final evidence:
 
@@ -54,7 +54,7 @@ Verified rehearsal evidence we can already state:
 
 - `npm run smoke` boots the agent and production web build, drives three browser contexts with real clicks/taps, and passed 8/8 checks in 34.7 seconds from a fresh clone including the initial build.
 - Four agent human-mode browser-driven runs completed in 28.6–34.7 seconds. They used real clicks/taps in three contexts and no shell/API completion of the Helper flow.
-- A Stripe test-mode run confirmed a 2000 CAD PaymentIntent; one live sandbox check completed in 877 ms. A later run on the agent stack made two test Transfers (1600 and 400 CAD cents) to test connected accounts; evidence in `submission/test-evidence.md`.
+- A Stripe test-mode run confirmed a 2000 CAD PaymentIntent; one live sandbox check completed in 877 ms. A later run on the agent stack made two test Transfers (1600 and 400 cents CAD) to test connected accounts; evidence in `submission/test-evidence.md`.
 - The Django browser-driven run passed end to end in 30.5 seconds in scripted click speed terms: Scout link → vouch → copied Helper link → yes → PIN → both confirmations → receipt.
 - Mobile reliability tests covered double taps, lost answers, offline PIN entry, reconnects, backgrounded tabs, slow 3G, tap targets, input zoom, sideways scroll, and browsers without the Web Speech API. They pass in Chrome emulation; a real iPhone Safari check remains a pre-show requirement.
 
