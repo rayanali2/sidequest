@@ -92,6 +92,17 @@ test("with a card hold that is released (no share earned), the run ends without 
   assert.deepEqual(stages(translator.push(ev("payment_released"))), ["end:COMPLETED"]);
 });
 
+test("a second Scout after a decline is named from then on and the screen is told", () => {
+  const picked = (name) => ev("scout_picked", { scout: { display_name: name } });
+  const { frames, translator } = run([ev("quest_created"), ev("quest_scouting"), picked("Rythm Panchal")]);
+  assert.deepEqual(stages(frames), ["scouts"]);
+  const next = [ev("route_declined"), picked("Jimmy"), picked("Jimmy")].flatMap((event) => translator.push(event));
+  assert.deepEqual(stages(next), ["reroute"]); // once, and no second "scouts" step
+  assert.deepEqual(next[0].data.evidence, { scout: "Jimmy" });
+  const rest = [...untilAccepted().slice(1), ev("quest_completed"), allocated(), ev("outcome_summary", {}, { summary: "Done." })].flatMap((event) => translator.push(event));
+  assert.equal(find(rest, "reward").data.evidence.scout_name, "Jimmy");
+});
+
 test("Django's end closes a completed run even if the split or the summary never came", () => {
   const { frames, translator } = run([...untilAccepted(), ev("quest_completed")]);
   assert.equal(stages(frames).includes("reward"), false);

@@ -198,6 +198,15 @@ export function createFrameMapper(): FrameMapper {
         const paymentIntent = id(evidence.payment_intent);
         return paymentIntent ? { event: { kind: "payment", paymentIntent, helperTransfer: id(evidence.helper_transfer), scoutTransfer: id(evidence.scout_transfer) } } : {};
       }
+      case "reroute": {
+        // The first Scout passed; another is being asked (Django runs). Not a step of its own.
+        const next = text(evidence.scout);
+        if (next) {
+          scout = next;
+          rerouteListener?.(next);
+        }
+        return {};
+      }
       case "scouts": {
         const ranked = candidates(evidence, "Scout");
         scout = ranked[0].name;
@@ -409,6 +418,13 @@ export const streamAgent: QuestEventSource = follow("");
 
 /** Follows a quest that already exists and is running (a Django quest after its reward was held). */
 export const streamQuest = (id: string): QuestEventSource => follow(id);
+
+let rerouteListener: ((scout: string) => void) | undefined;
+
+/** Called when the quest moves on to another Scout, with that Scout's name. One listener at a time. */
+export function onReroute(listener: ((scout: string) => void) | undefined) {
+  rerouteListener = listener;
+}
 
 let questIdListener: ((id: string) => void) | undefined;
 

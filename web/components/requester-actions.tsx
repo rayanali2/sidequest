@@ -21,7 +21,13 @@ async function ask(questId: string, action: string, body?: unknown) {
 }
 
 /** The link to hand the Scout. The one-button run only emails it, so the requester shows it here. */
-export function ScoutHandoff({ questId, scout, reachable }: { questId: string; scout?: string; reachable: boolean }) {
+export function ScoutHandoff({ questId, scout, reachable, round = 0 }: {
+  questId: string;
+  scout?: string;
+  reachable: boolean;
+  /** Goes up each time the quest moves on to another Scout; the link shown is then fetched again. */
+  round?: number;
+}) {
   const [link, setLink] = useState("");
   const [who, setWho] = useState("");
   const [copied, setCopied] = useState(false);
@@ -29,6 +35,8 @@ export function ScoutHandoff({ questId, scout, reachable }: { questId: string; s
   useEffect(() => {
     if (!questId) return;
     let live = true;
+    // The link on screen belongs to the Scout who passed: take it down until the next one's is in.
+    if (round > 0) { setLink(""); setWho(""); setCopied(false); }
     (async () => {
       // A Scout is picked in the same request as the run, so this normally answers at once.
       for (let attempt = 0; attempt < 6 && live; attempt++) {
@@ -46,13 +54,13 @@ export function ScoutHandoff({ questId, scout, reachable }: { questId: string; s
       }
     })();
     return () => { live = false; };
-  }, [questId]);
+  }, [questId, round]);
 
   if (!link) return null;
   const name = who || scout || "your Scout";
   return (
     <aside className="handoff" aria-label="Scout link">
-      <p className="handoff-title">Send this to {name}</p>
+      <p className="handoff-title">{round > 0 ? `Trying someone else. Send this to ${name}` : `Send this to ${name}`}</p>
       {reachable && <InviteQr href={link} label="QR code for the Scout link" caption="Scan to vouch" />}
       <div className="handoff-row">
         <a className="handoff-link" href={link} target="_blank" rel="noreferrer">{window.location.host}{link}</a>

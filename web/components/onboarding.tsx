@@ -170,6 +170,9 @@ export function Onboarding() {
     <article className="stub setup" aria-labelledby="setup-title">
       <h1 className="display stub-title" id="setup-title">Set up as a Scout.</h1>
       <p className="lede">When a friend needs a hand, OneAway asks you who you know. Your contacts stay yours: friends never see them.</p>
+      <p className="helper-text" id="what-we-access">
+        What OneAway sees: only the contacts you add on this page. Not your inbox or messages, not your social accounts, and nothing is scraped. You can delete them here at any time.
+      </p>
 
       <section className="setup-step" aria-labelledby="step-contacts" data-done={total > 0}>
         <h2 id="step-contacts">1. Your contacts</h2>
@@ -230,7 +233,7 @@ export function Onboarding() {
           <legend className="sr-only">Public work lookups</legend>
           <label>
             <input type="checkbox" checked={Boolean(profile?.enrichment_allowed)} disabled={!profile} onChange={(event) => void setLookups(event.target.checked)} />
-            <span><b>Look up public work info about my contacts</b>What they do and where they work, from public pages, so the right person is suggested. Work only. Switching it off deletes what was found.</span>
+            <span><b>Look up public work info about my contacts</b>Job, company and public projects, from public pages, to find better matches. Never home addresses, family or personal social accounts. Switching it off deletes what was found.</span>
           </label>
         </fieldset>
         <form className="pick-other" onSubmit={(event) => { event.preventDefault(); void savePhone(); }}>
