@@ -64,7 +64,7 @@ ONEAWAY_AGENT_URL=http://127.0.0.1:8787 npm run start -- --hostname 0.0.0.0
 
 Requester screen: `http://LAN_IP:3000`. The phone scans the QR that appears under **Invite** while the run waits for the Helper (it points at `http://LAN_IP:3000/helper?...&token=...`), so open the requester on the LAN origin, not on `localhost`; on `localhost` the QR is hidden. The **Helper link** in the header is the same link if the camera fails. **Stage view** in the header opens `/stage/<questId>` in large type for a second screen or projector; it follows the same quest and lights each hop only when its real event arrives.
 
-Seed/reset: there is no separate seed step. The scenario is `agent/demo/scenario.json`; every press of **Run quest** creates a fresh quest. Between rehearsals run `cd agent && npm run demo:reset`: it clears every quest, event and ledger row and the fallback log, on the running agent or directly on the file. The web server does not need a restart.
+Seed/reset: there is no separate seed step. The scenario is `agent/demo/scenario.json`; every Enter on the ask creates a fresh quest. Between rehearsals run `cd agent && npm run demo:reset`: it clears every quest, event and ledger row and the fallback log, on the running agent or directly on the file. The web server does not need a restart.
 
 Health check: `curl http://LAN_IP:8787/health` returns `{"ok":true,"mode":"simulated"}` (or `"human"`). `curl http://LAN_IP:8787/metrics` lists per-quest timings. `agent/data/demo.log` records every stage that fell back to the recorded fixture (for example `reason=grok timed out after 8000ms`).
 

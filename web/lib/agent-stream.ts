@@ -1,4 +1,5 @@
 import { readEventStream } from "@/lib/event-stream";
+import { validPhoto } from "@/lib/people";
 import { type Candidate, type DemoMode, type QuestEvent, type QuestEventSource, type Via, validInviteToken } from "@/lib/quest";
 
 // The agent answers the request headers almost at once.
@@ -52,7 +53,6 @@ function candidates(evidence: Record<string, unknown>, role: Candidate["role"]):
   const ranked = Array.isArray(evidence.ranked) ? evidence.ranked.map(record) : [];
   if (!chosen) throw new Error("Agent found no match");
   const ordered = [record(evidence.chosen), ...ranked.filter((person) => text(person.name) !== chosen)];
-  const colours = role === "Scout" ? ["#cced95", "#adb6f1"] : ["#efac92", "#e9d8ad"];
   return ordered.filter((person) => text(person.name)).map((person, index) => ({
     id: `${role}-${index}-${text(person.name)}`,
     name: text(person.name),
@@ -60,7 +60,7 @@ function candidates(evidence: Record<string, unknown>, role: Candidate["role"]):
     rank: index + 1,
     evidence: reasonFor(person),
     detail: [text(person.role), text(person.company)].filter(Boolean).map((part) => part.replace(/^./, (letter) => letter.toUpperCase())).join(" · "),
-    colour: colours[index % colours.length],
+    photo: validPhoto(person.photo) ? person.photo : undefined,
   }));
 }
 

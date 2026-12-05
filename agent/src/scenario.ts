@@ -49,6 +49,7 @@ function personFrom(item: Record<string, unknown>, label: string, source: Person
     source_url: profile,
     x_handle: xHandle,
     x_user_id: typeof item.x_user_id === "string" ? item.x_user_id.trim() : "",
+    photo: typeof item.photo === "string" ? item.photo.trim() : "",
   };
 }
 

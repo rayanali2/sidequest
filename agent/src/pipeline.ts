@@ -25,7 +25,19 @@ import { personView, rankPeople, type ModelScore } from "./rank.js";
 import type { Scenario, ScenarioScript } from "./scenario.js";
 import { postReward } from "./stages/checkin.js";
 import { createPayment, settleTransfers } from "./stripe.js";
-import type { AdapterReport, FixtureFile, Person, QuestRow, StructuredAsk } from "./types.js";
+import type { AdapterReport, FixtureFile, Person, QuestRow, RankedPerson, StructuredAsk } from "./types.js";
+
+/**
+ * The person as the screen sees them. A photo named in the scenario follows the person by name,
+ * so it shows even when the run reads its contacts from the graph instead of the scenario file.
+ */
+function shown(scenario: Scenario | null | undefined, ranked: RankedPerson): Record<string, unknown> {
+  const view = personView(ranked);
+  if (view.photo || !scenario) return view;
+  const key = ranked.person.name.trim().toLowerCase();
+  const known = [...scenario.contacts, scenario.helper].find((person) => person.name.trim().toLowerCase() === key);
+  return known?.photo ? { ...view, photo: known.photo } : view;
+}
 
 export interface RunOptions {
   scenario?: Scenario | null;
@@ -225,8 +237,8 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     {
       hop: 1,
       contacts_file: useGraph ? "users.contacts" : options.scenario ? env.scenarioPath : env.contactsPath,
-      chosen: personView(rankedScouts.find((row) => row.person.name === scout.name) ?? rankedScouts[0]),
-      ranked: rankedScouts.map(personView),
+      chosen: shown(options.scenario, rankedScouts.find((row) => row.person.name === scout.name) ?? rankedScouts[0]),
+      ranked: rankedScouts.map((row) => shown(options.scenario, row)),
       llm: true,
     },
     now(),
@@ -393,7 +405,7 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     quest,
     "helpers",
     helperSummary,
-    { hop: 2, chosen: personView(rankedHelpers[0]), ranked: rankedHelpers.map(personView) },
+    { hop: 2, chosen: shown(options.scenario, rankedHelpers[0]), ranked: rankedHelpers.map((row) => shown(options.scenario, row)) },
     now(),
   );
   const [lines] = await Promise.all([drafting, !fixture && options.scenario ? (options.sleep ?? delay)(env.revealMs) : Promise.resolve()]);
