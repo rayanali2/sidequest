@@ -10,9 +10,10 @@ import {
 } from "./adapters/fixture.js";
 import { discoverWithOctoparse } from "./adapters/octoparse.js";
 import { loadContacts } from "./contacts.js";
+import { llmReachable, unreachableLlm } from "./probe.js";
 import { appendEvent, listResumable, mustGetQuest, patchQuest, transition } from "./db.js";
 import type { Env } from "./env.js";
-import { playCast } from "./cast.js";
+import { delay, playCast } from "./cast.js";
 import { defaultGrok, type GrokRunner } from "./grok-cli.js";
 import { discoverWithGrokCli, enrichWithGrok } from "./grok-stages.js";
 import { findUserByName, listOnboardedScouts, listOwnedContacts } from "./graph.js";
@@ -91,9 +92,13 @@ export async function runPipeline(
     await advance(db, questId, env, secret, options);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    const quest = mustGetQuest(db, questId);
-    appendEvent(db, quest, "error", message, { error: message }, Date.now());
-    patchQuest(db, questId, { step: "error" }, Date.now());
+    try {
+      const quest = mustGetQuest(db, questId);
+      appendEvent(db, quest, "error", message, { error: message }, Date.now());
+      patchQuest(db, questId, { step: "error" }, Date.now());
+    } catch {
+      /* the quest was cleared by a reset while it ran */
+    }
   } finally {
     running.delete(questId);
   }
@@ -111,7 +116,7 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
   const now = () => Date.now();
   const fixture = quest.dry_run ? loadFixture(env.fixturePath) : null;
   const grok = options.grok ?? defaultGrok(env);
-  const llm = options.llm ?? openRouterLlm(env);
+  const llm = options.llm ?? ((await llmReachable(env)) ? openRouterLlm(env) : unreachableLlm);
   const fields = {
     text: quest.text,
     place: quest.place,
@@ -222,6 +227,9 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     },
     now(),
   );
+
+  // Hold so the requester can read who was picked before the next hop starts.
+  if (!fixture && options.scenario) await (options.sleep ?? delay)(env.revealMs);
 
   const reports: AdapterReport[] = [];
   let candidates: Person[] = [];
@@ -344,30 +352,6 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
   quest = transition(db, questId, "NOMINATED", now());
   patchQuest(db, questId, { step: "nominated" }, now());
   quest = mustGetQuest(db, questId);
-  if (useGraph) {
-    const enrichment = await liveOrRecorded(
-      env,
-      questId,
-      "discover",
-      () =>
-        enrichWithGrok(
-          grok,
-          { name: helper.name, role: helper.role, company: helper.company, linkedin_url: helper.linkedin_url },
-          env.stageTimeoutMs,
-        ),
-      () => ({ summary: "", source_url: "" }),
-    );
-    appendEvent(
-      db,
-      quest,
-      "discover",
-      enrichment.summary
-        ? `Public profile for ${helper.name}: ${enrichment.summary}`
-        : `No public profile was added for ${helper.name}.`,
-      { hop: 2, helper: helper.name, enrichment },
-      now(),
-    );
-  }
   const helperSummary = useGraph
     ? `Ranked ${rankedHelpers.length} contact${rankedHelpers.length === 1 ? "" : "s"} in ${scout.name}'s network. Helper is ${helper.name}. ${rankedHelpers[0].reason}`
     : exampleHelper
@@ -381,6 +365,7 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     { hop: 2, chosen: personView(rankedHelpers[0]), ranked: rankedHelpers.map(personView) },
     now(),
   );
+  if (!fixture && options.scenario) await (options.sleep ?? delay)(env.revealMs);
   appendEvent(
     db,
     quest,
@@ -396,14 +381,41 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     },
     now(),
   );
+  // The profile lookup is slow and nothing waits for it, so it runs beside the rest.
+  if (useGraph) {
+    const lookup = liveOrRecorded(
+      env,
+      questId,
+      "discover",
+      () =>
+        enrichWithGrok(
+          grok,
+          { name: helper.name, role: helper.role, company: helper.company, linkedin_url: helper.linkedin_url },
+          env.stageTimeoutMs,
+        ),
+      () => ({ summary: "", source_url: "" }),
+    ).then((enrichment) => {
+      appendEvent(
+        db,
+        mustGetQuest(db, questId),
+        "discover",
+        enrichment.summary
+          ? `Public profile for ${helper.name}: ${enrichment.summary}`
+          : `No public profile was added for ${helper.name}.`,
+        { hop: 2, helper: helper.name, enrichment },
+        now(),
+      );
+    });
+    lookup.catch((err: unknown) => logServer(env, questId, err instanceof Error ? err.message : String(err)));
+  }
   const script: ScenarioScript = options.scenario?.script ?? {
     vouch: `${scout.name} can introduce ${helper.name}.`,
     accept: `${helper.name} accepted.`,
   };
-  const lines =
+  const drafting: Promise<ScenarioScript> =
     fixture || !options.scenario
-      ? script
-      : await liveOrRecorded(
+      ? Promise.resolve(script)
+      : liveOrRecorded(
           env,
           questId,
           "draft",
@@ -421,6 +433,14 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
             ),
           () => script,
         );
+  // The accept window opens with the invite, not after the vouch is written and sent.
+  const shouldPlay = !fixture && options.scenario && options.play !== false;
+  const pending = shouldPlay
+    ? playCast(db, env, secret, questId, drafting, options.sleep).catch((err: unknown) => {
+        logServer(env, questId, err instanceof Error ? err.message : String(err));
+      })
+    : null;
+  const lines = await drafting;
   const intro = {
     to: helper.email || helper.phone || "",
     subject: `${scout.name} can introduce ${requester?.name ?? "a friend"}`,
@@ -458,12 +478,7 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     );
     appendEvent(db, quest, "notify", `${scout.name} was told their contact ${helper.name} was asked. ${notice.summary}`, notice.evidence, now());
   }
-  if (!fixture && options.scenario && options.play !== false) {
-    const pending = playCast(db, env, secret, questId, lines, options.sleep).catch((err: unknown) => {
-      logServer(env, questId, err instanceof Error ? err.message : String(err));
-    });
-    if (options.waitForCast) await pending;
-  }
+  if (pending && options.waitForCast) await pending;
 }
 
 export function resumeIncomplete(db: DatabaseSync, env: Env, secret: string, options: RunOptions = {}): void {

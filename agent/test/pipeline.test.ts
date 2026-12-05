@@ -24,6 +24,7 @@ function quietEnv(sqlitePath: string, contactsPath: string, fixturePath: string)
     contactsPath,
     fixturePath,
     publicBaseUrl: "http://127.0.0.1:8787",
+    revealMs: 0,
   });
 }
 

@@ -23,6 +23,7 @@ test("two hops pick Nitya then the VC and log the email", async () => {
     inviteSecret: "graph-secret",
     port: 0,
     simDelayMs: 0,
+    revealMs: 0,
     openRouterApiKey: "",
     grokCli: false,
     xaiApiKey: "",

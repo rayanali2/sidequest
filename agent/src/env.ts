@@ -32,6 +32,8 @@ export interface Env {
   structureModel: string;
   rankModel: string;
   simDelayMs: number;
+  simCheckinMs: number;
+  revealMs: number;
   resendApiKey: string;
   resendFrom: string;
   smtpHost: string;
@@ -75,7 +77,7 @@ export function loadEnv(overrides: Partial<Env> = {}): Env {
     demoLogPath: abs(read("DEMO_LOG_PATH"), path.join("data", "demo.log")),
     grokBin: read("GROK_BIN") || "grok",
     grokCli: read("GROK_CLI") !== "0",
-    stageTimeoutMs: Number(read("STAGE_TIMEOUT_MS") || "8000"),
+    stageTimeoutMs: Number(read("STAGE_TIMEOUT_MS") || "6000"),
     recordTimeoutMs: Number(read("RECORD_TIMEOUT_MS") || "120000"),
     octoparseEnabled: read("OCTOPARSE_ENABLED") === "1",
     openRouterApiKey: read("OPENROUTER_API_KEY"),
@@ -83,6 +85,8 @@ export function loadEnv(overrides: Partial<Env> = {}): Env {
     structureModel: read("OPENROUTER_STRUCTURE_MODEL") || "anthropic/claude-haiku-5.5",
     rankModel: read("OPENROUTER_RANK_MODEL") || "anthropic/claude-sonnet-5.5",
     simDelayMs: Number(read("SIM_DELAY_MS") || "3000"),
+    simCheckinMs: Number(read("SIM_CHECKIN_MS") || "4000"),
+    revealMs: Number(read("REVEAL_MS") || "3400"),
     resendApiKey: read("RESEND_API_KEY"),
     resendFrom: read("RESEND_FROM"),
     smtpHost: read("SMTP_HOST"),

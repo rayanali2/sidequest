@@ -25,6 +25,7 @@ export async function recordDemo(env: Env, scenario: Scenario): Promise<void> {
     constraints: [] as string[],
   };
   let scoutScores: { name: string; score: number; reason: string }[] = [];
+  let helperScores: { name: string; score: number; reason: string }[] = [];
   let draft = scenario.script;
   if (env.openRouterApiKey) {
     process.stderr.write("record stage=structure\n");
@@ -34,6 +35,13 @@ export async function recordDemo(env: Env, scenario: Scenario): Promise<void> {
       llm,
       ask,
       scenario.contacts.map((person) => ({ name: person.name, role: person.role, company: person.company, notes: person.notes })),
+      timeout,
+    );
+    process.stderr.write("record stage=helpers\n");
+    helperScores = await scoreWithLlm(
+      llm,
+      ask,
+      [scenario.helper].map((person) => ({ name: person.name, role: person.role, company: person.company, notes: person.notes })),
       timeout,
     );
     process.stderr.write("record stage=draft\n");
@@ -66,7 +74,7 @@ export async function recordDemo(env: Env, scenario: Scenario): Promise<void> {
     llm: {
       structured,
       scout_scores: scoutScores,
-      helper_scores: [],
+      helper_scores: helperScores,
       draft,
     },
     grok: {

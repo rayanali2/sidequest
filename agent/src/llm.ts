@@ -82,6 +82,7 @@ export async function scoreWithLlm(runner: LlmRunner, ask: string, people: { nam
       "Return JSON {\"scores\":[{\"name\":\"\",\"score\":0,\"reason\":\"\"}]}.",
       "Do not add names that are not in the list.",
       "Score is 0 to 100.",
+      "reason is one plain sentence of at most 14 words saying why this person fits the ask. State the fit only. No caveats, no hedging, no score.",
       JSON.stringify({ ask, people }),
     ].join("\n"),
   });

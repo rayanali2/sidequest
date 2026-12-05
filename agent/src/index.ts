@@ -8,6 +8,7 @@ import { majorToCents } from "./money.js";
 import { agentRoot } from "./paths.js";
 import { resumeIncomplete, runPipeline } from "./pipeline.js";
 import { recordDemo } from "./record.js";
+import { resetDemo } from "./reset.js";
 import { loadScenario } from "./scenario.js";
 import { createApp } from "./server.js";
 import { questResource } from "./view.js";
@@ -42,6 +43,7 @@ function usage(): string {
     "oneaway serve [--port N]",
     "oneaway demo",
     "oneaway record-demo",
+    "oneaway reset",
     "oneaway run --text TEXT --place PLACE --time TIME --reward 20 [--currency CAD] [--dry-run]",
     "oneaway run --dry-run",
   ].join("\n");
@@ -56,13 +58,31 @@ function listen(server: ReturnType<typeof createServer>, port: number, host: str
 async function main(): Promise<void> {
   loadDotEnv(path.join(agentRoot, ".env"));
   const args = process.argv.slice(2);
-  const known = new Set(["serve", "run", "demo", "record-demo"]);
+  const known = new Set(["serve", "run", "demo", "record-demo", "reset"]);
   const head = args[0] ?? "";
   const command = known.has(head) ? head : args.includes("--dry-run") ? "run" : "serve";
   const rest = known.has(head) ? args.slice(1) : args;
   const dryRun = rest.includes("--dry-run");
   const portFlag = flag(rest, "--port");
   const env: Env = loadEnv(portFlag ? { port: Number(portFlag) } : {});
+  if (command === "reset") {
+    // A running agent clears its own rows. Otherwise open the file directly.
+    try {
+      const response = await fetch(`http://127.0.0.1:${env.port}/demo/reset`, {
+        method: "POST",
+        signal: AbortSignal.timeout(4000),
+      });
+      if (response.ok) {
+        process.stdout.write(`Reset the running agent: ${JSON.stringify(((await response.json()) as { reset: unknown }).reset)}\n`);
+        return;
+      }
+    } catch {
+      /* no agent is listening, so reset the file */
+    }
+    const direct = openDatabase(env.sqlitePath);
+    process.stdout.write(`Reset ${env.sqlitePath}: ${JSON.stringify(resetDemo(direct, env))}\n`);
+    return;
+  }
   const db = openDatabase(env.sqlitePath);
   const secret = inviteSecret(db, env.inviteSecret);
 

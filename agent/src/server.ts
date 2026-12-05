@@ -4,6 +4,7 @@ import { appendEvent, createQuest, getQuest, inviteSecret, listEvents, mustGetQu
 import type { Env } from "./env.js";
 import { invitePage } from "./html.js";
 import { majorToCents } from "./money.js";
+import { resetDemo } from "./reset.js";
 import { contactsFromCsv, contactsFromJson, createUser, importContacts, listOwnedContacts, listUsers } from "./graph.js";
 import { allMetrics } from "./metrics.js";
 import { runPipeline } from "./pipeline.js";
@@ -145,6 +146,10 @@ async function handle(
     const rows = contentType.includes("text/csv") ? contactsFromCsv(raw) : contactsFromJson(JSON.parse(raw || "[]"));
     const added = importContacts(db, id, rows, Date.now());
     send(res, 200, { added, contacts: listOwnedContacts(db, id) });
+    return;
+  }
+  if (req.method === "POST" && path === "/demo/reset") {
+    send(res, 200, { reset: resetDemo(db, env) });
     return;
   }
   if (req.method === "POST" && path === "/quests/run") {
