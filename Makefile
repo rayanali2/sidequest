@@ -1,6 +1,6 @@
 # Same commands for everyone. Run `make help` for the list.
 .DEFAULT_GOAL := help
-.PHONY: help install backend web migrate test ios contract up down reset logs check-secrets lint fmt
+.PHONY: help install backend web migrate test ios contract up down reset logs check-secrets lint fmt seed reseed
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -32,6 +32,12 @@ web: ## Run the Next.js dev server on :3000
 
 migrate: ## Apply Django migrations
 	cd backend && uv run python manage.py migrate
+
+seed: ## Seed labeled demo personas (idempotent); add to Docker with SEED_DEMO=true
+	cd backend && uv run python manage.py seed_demo
+
+reseed: ## Delete all test personas and seed again
+	cd backend && uv run python manage.py seed_demo --reset
 
 test: ## Run backend tests
 	cd backend && uv run python manage.py test

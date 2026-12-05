@@ -17,6 +17,8 @@ class User(AbstractUser):
     enrichment_allowed = models.BooleanField(default=False)
     # Stripe Connect test-mode account for receiving Scout/Helper shares (SID-139).
     stripe_account_id = models.CharField(max_length=64, blank=True)
+    # Seeded/rehearsal personas (SID-33). `seed_demo --reset` deletes these and everything they own.
+    is_test = models.BooleanField(default=False)
 
     def __str__(self) -> str:
         return self.display_name or self.username
