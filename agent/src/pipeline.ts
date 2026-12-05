@@ -1,0 +1,480 @@
+import type { DatabaseSync } from "node:sqlite";
+import { contactHelper, notifyScout } from "./adapters/channel.js";
+import { deliverInvite } from "./adapters/delivery.js";
+import {
+  grokFromFixture,
+  loadFixture,
+  octoparseFromFixture,
+  scoresFromFixture,
+  structuredFromFixture,
+} from "./adapters/fixture.js";
+import { discoverWithOctoparse } from "./adapters/octoparse.js";
+import { loadContacts } from "./contacts.js";
+import { appendEvent, listResumable, mustGetQuest, patchQuest, transition } from "./db.js";
+import type { Env } from "./env.js";
+import { playCast } from "./cast.js";
+import { defaultGrok, type GrokRunner } from "./grok-cli.js";
+import { discoverWithGrokCli, enrichWithGrok } from "./grok-stages.js";
+import { findUserByName, listOnboardedScouts, listOwnedContacts } from "./graph.js";
+import { newPin, signInvite } from "./invite.js";
+import { draftWithLlm, openRouterLlm, scoreWithLlm, structureWithLlm, type LlmRunner } from "./llm.js";
+import { logServer } from "./log.js";
+import { formatMoney, splitCents } from "./money.js";
+import { personView, rankPeople, type ModelScore } from "./rank.js";
+import type { Scenario, ScenarioScript } from "./scenario.js";
+import { postReward } from "./stages/checkin.js";
+import type { AdapterReport, FixtureFile, Person, QuestRow, StructuredAsk } from "./types.js";
+
+export interface RunOptions {
+  scenario?: Scenario | null;
+  grok?: GrokRunner;
+  llm?: LlmRunner;
+  sleep?: (ms: number) => Promise<void>;
+  /** When false, leave the quest at NOMINATED for a person to accept. */
+  play?: boolean;
+  waitForCast?: boolean;
+}
+
+const running = new Set<string>();
+
+function askBlob(quest: QuestRow, structured: StructuredAsk | null): string {
+  const skills = structured?.skills_needed.join(" ") ?? "";
+  return [quest.text, quest.place, quest.time_window, structured?.summary ?? "", skills].join(" ");
+}
+
+function dedupe(people: Person[]): Person[] {
+  const seen = new Set<string>();
+  const out: Person[] = [];
+  for (const person of people) {
+    const key = `${person.source}|${person.name}|${person.profile_url}`.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(person);
+  }
+  return out;
+}
+
+function parsePerson(json: string | null): Person | null {
+  if (!json) return null;
+  return JSON.parse(json) as Person;
+}
+
+function readRecorded(env: Env): FixtureFile | null {
+  try {
+    return loadFixture(env.fixturePath);
+  } catch {
+    return null;
+  }
+}
+
+async function liveOrRecorded<T>(env: Env, questId: string, stage: string, live: () => Promise<T>, recorded: () => T): Promise<T> {
+  try {
+    return await live();
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    logServer(env, questId, `fallback stage=${stage} reason=${message}`);
+    return recorded();
+  }
+}
+
+export async function runPipeline(
+  db: DatabaseSync,
+  questId: string,
+  env: Env,
+  secret: string,
+  options: RunOptions = {},
+): Promise<void> {
+  if (running.has(questId)) return;
+  running.add(questId);
+  try {
+    await Promise.resolve();
+    await advance(db, questId, env, secret, options);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    const quest = mustGetQuest(db, questId);
+    appendEvent(db, quest, "error", message, { error: message }, Date.now());
+    patchQuest(db, questId, { step: "error" }, Date.now());
+  } finally {
+    running.delete(questId);
+  }
+}
+
+async function advance(db: DatabaseSync, questId: string, env: Env, secret: string, options: RunOptions): Promise<void> {
+  let quest = mustGetQuest(db, questId);
+  if (quest.status === "CHECKED_IN") {
+    postReward(db, questId, Date.now());
+    return;
+  }
+  if (quest.status !== "CREATED" && quest.status !== "SCOUTING") return;
+  if (quest.step === "stalled" || quest.step === "error" || quest.step === "nominated") return;
+
+  const now = () => Date.now();
+  const fixture = quest.dry_run ? loadFixture(env.fixturePath) : null;
+  const grok = options.grok ?? defaultGrok(env);
+  const llm = options.llm ?? openRouterLlm(env);
+  const fields = {
+    text: quest.text,
+    place: quest.place,
+    time: quest.time_window,
+    reward_cents: quest.reward_cents,
+    currency: quest.currency,
+  };
+
+  if (quest.status === "CREATED") {
+    let structured: StructuredAsk;
+    let evidence: unknown;
+    if (fixture) {
+      structured = structuredFromFixture(fixture, fields);
+      evidence = { fixture: env.fixturePath, structured };
+    } else {
+      structured = await liveOrRecorded(
+        env,
+        questId,
+        "structure",
+        () => structureWithLlm(llm, fields, env.stageTimeoutMs),
+        () => {
+          const recorded = readRecorded(env);
+          return recorded
+            ? structuredFromFixture(recorded, fields)
+            : {
+                summary: quest.text,
+                skills_needed: [],
+                constraints: [],
+                place: quest.place,
+                time: quest.time_window,
+                reward_cents: quest.reward_cents,
+                currency: quest.currency,
+              };
+        },
+      );
+      evidence = { structured };
+    }
+    const summary = fixture
+      ? `Structured the ask from the recorded response: ${structured.summary}`
+      : `Structured the ask: ${structured.summary}`;
+    patchQuest(db, questId, { structured_json: JSON.stringify(structured), step: "structured" }, now());
+    quest = mustGetQuest(db, questId);
+    appendEvent(db, quest, "structure", summary, evidence, now());
+    quest = transition(db, questId, "SCOUTING", now());
+  }
+
+  const structured = quest.structured_json ? (JSON.parse(quest.structured_json) as StructuredAsk) : null;
+  const blob = askBlob(quest, structured);
+
+  const requester = options.scenario ? findUserByName(db, options.scenario.requester.name) : null;
+  const graphScouts = requester && !fixture ? listOnboardedScouts(db, requester.id) : [];
+  const useGraph = graphScouts.length > 0;
+  let contacts: Person[] = [];
+  try {
+    contacts = useGraph ? graphScouts : options.scenario ? options.scenario.contacts : loadContacts(env.contactsPath);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    appendEvent(db, quest, "scouts", `Could not read contacts: ${message}`, { path: env.contactsPath, error: message }, now());
+    patchQuest(db, questId, { step: "stalled" }, now());
+    return;
+  }
+
+  const scoutModel = fixture
+    ? scoresFromFixture(fixture.llm?.scout_scores)
+    : await liveOrRecorded(
+        env,
+        questId,
+        "scouts",
+        () =>
+          scoreWithLlm(
+            llm,
+            blob,
+            contacts.map((person) => ({ name: person.name, role: person.role, company: person.company, notes: person.notes })),
+            env.stageTimeoutMs,
+          ),
+        () => scoresFromFixture(readRecorded(env)?.llm?.scout_scores),
+      );
+  const rankedScouts = rankPeople(blob, contacts, scoutModel);
+  if (rankedScouts.length === 0) {
+    appendEvent(
+      db,
+      quest,
+      "scouts",
+      "No first-degree contacts in the file, so nobody can be a Scout.",
+      { path: env.contactsPath, count: 0 },
+      now(),
+    );
+    patchQuest(db, questId, { step: "stalled" }, now());
+    return;
+  }
+  const designated = options.scenario
+    ? rankedScouts.find((row) => row.person.x_handle === options.scenario?.scout_x_handle)
+    : undefined;
+  const scout = designated?.person ?? rankedScouts[0].person;
+  patchQuest(db, questId, { scout_json: JSON.stringify(scout), step: "scouted" }, now());
+  quest = mustGetQuest(db, questId);
+  appendEvent(
+    db,
+    quest,
+    "scouts",
+    `Ranked ${rankedScouts.length} contact${rankedScouts.length === 1 ? "" : "s"}. Scout is ${scout.name}.`,
+    {
+      hop: 1,
+      contacts_file: useGraph ? "users.contacts" : options.scenario ? env.scenarioPath : env.contactsPath,
+      chosen: personView(rankedScouts.find((row) => row.person.name === scout.name) ?? rankedScouts[0]),
+      ranked: rankedScouts.map(personView),
+      llm: true,
+    },
+    now(),
+  );
+
+  const reports: AdapterReport[] = [];
+  let candidates: Person[] = [];
+  if (useGraph && scout.user_id) {
+    candidates = listOwnedContacts(db, scout.user_id);
+  } else if (fixture) {
+    reports.push(grokFromFixture(fixture), octoparseFromFixture(fixture));
+  } else {
+    const foundPeople = await liveOrRecorded(
+      env,
+      questId,
+      "discover",
+      () =>
+        discoverWithGrokCli(
+          grok,
+          {
+            ask: blob,
+            place: quest.place,
+            time: quest.time_window,
+            scoutName: scout.name,
+            scoutHandle: scout.x_handle || options.scenario?.scout_x_handle || "",
+          },
+          env.stageTimeoutMs,
+        ),
+      () => grokFromFixture(readRecorded(env) ?? { grok: { candidates: [] } }).candidates,
+    );
+    reports.push({
+      adapter: "grok",
+      available: true,
+      summary:
+        foundPeople.length === 0
+          ? "Grok search returned no named candidates."
+          : `Grok search returned ${foundPeople.length} candidate${foundPeople.length === 1 ? "" : "s"}.`,
+      evidence: {
+        candidates: foundPeople.map((person) => ({
+          name: person.name,
+          role: person.role,
+          company: person.company,
+          profile_url: person.profile_url,
+          source_url: person.source_url,
+          notes: person.notes,
+          x_handle: person.x_handle,
+        })),
+      },
+      candidates: foundPeople,
+    });
+    if (env.octoparseEnabled) reports.push(await discoverWithOctoparse(env));
+  }
+  if (!useGraph) {
+    const found: Person[] = [];
+    for (const report of reports) {
+      found.push(...report.candidates);
+      appendEvent(
+        db,
+        quest,
+        "discover",
+        report.summary,
+        { adapter: report.adapter, available: report.available, evidence: report.evidence },
+        now(),
+      );
+    }
+    candidates = dedupe(found);
+  }
+  patchQuest(db, questId, { candidates_json: JSON.stringify(candidates), step: "discovered" }, now());
+  quest = mustGetQuest(db, questId);
+  const exampleHelper = useGraph ? null : (options.scenario?.helper ?? null);
+  if (candidates.length === 0 && !exampleHelper) {
+    appendEvent(
+      db,
+      quest,
+      "helpers",
+      "No second-degree candidates came back. Nobody was invented to fill the gap.",
+      { adapters: reports.map((report) => ({ adapter: report.adapter, available: report.available })) },
+      now(),
+    );
+    patchQuest(db, questId, { step: "stalled" }, now());
+    return;
+  }
+
+  let rankedHelpers;
+  let helper;
+  if (exampleHelper) {
+    helper = exampleHelper;
+    rankedHelpers = [{ person: helper, score: 100, reason: "Example VC named in the scenario." }];
+  } else {
+    const helperModel = fixture
+      ? scoresFromFixture(fixture.llm?.helper_scores)
+      : await liveOrRecorded(
+          env,
+          questId,
+          "helpers",
+          () =>
+            scoreWithLlm(
+              llm,
+              blob,
+              candidates.map((person) => ({ name: person.name, role: person.role, company: person.company, notes: person.notes })),
+              env.stageTimeoutMs,
+            ),
+          () => scoresFromFixture(readRecorded(env)?.llm?.helper_scores),
+        );
+    rankedHelpers = rankPeople(blob, candidates, helperModel);
+    helper = rankedHelpers[0].person;
+  }
+  const split = splitCents(quest.reward_cents);
+  const exp = now() + env.inviteTtlSeconds * 1000;
+  const token = signInvite(secret, quest.id, exp);
+  const pin = newPin();
+  const link = `${env.publicBaseUrl}/invite/${token}`;
+  patchQuest(
+    db,
+    questId,
+    {
+      helper_json: JSON.stringify(helper),
+      invite_token: token,
+      invite_expires_at: exp,
+      pin,
+    },
+    now(),
+  );
+  quest = transition(db, questId, "NOMINATED", now());
+  patchQuest(db, questId, { step: "nominated" }, now());
+  quest = mustGetQuest(db, questId);
+  if (useGraph) {
+    const enrichment = await liveOrRecorded(
+      env,
+      questId,
+      "discover",
+      () =>
+        enrichWithGrok(
+          grok,
+          { name: helper.name, role: helper.role, company: helper.company, linkedin_url: helper.linkedin_url },
+          env.stageTimeoutMs,
+        ),
+      () => ({ summary: "", source_url: "" }),
+    );
+    appendEvent(
+      db,
+      quest,
+      "discover",
+      enrichment.summary
+        ? `Public profile for ${helper.name}: ${enrichment.summary}`
+        : `No public profile was added for ${helper.name}.`,
+      { hop: 2, helper: helper.name, enrichment },
+      now(),
+    );
+  }
+  const helperSummary = useGraph
+    ? `Ranked ${rankedHelpers.length} contact${rankedHelpers.length === 1 ? "" : "s"} in ${scout.name}'s network. Helper is ${helper.name}. ${rankedHelpers[0].reason}`
+    : exampleHelper
+      ? `Helper is ${helper.name}, the VC in ${scout.name}'s network.`
+      : `Ranked ${rankedHelpers.length} helper candidate${rankedHelpers.length === 1 ? "" : "s"}. Top is ${helper.name}.`;
+  appendEvent(
+    db,
+    quest,
+    "helpers",
+    helperSummary,
+    { hop: 2, chosen: personView(rankedHelpers[0]), ranked: rankedHelpers.map(personView) },
+    now(),
+  );
+  appendEvent(
+    db,
+    quest,
+    "invite",
+    `Invite is ready for ${helper.name}. ${formatMoney(split.helper_cents, quest.currency)} helper, ${formatMoney(split.scout_cents, quest.currency)} scout, simulated. PIN ${pin}.`,
+    {
+      link,
+      pin,
+      expires_at: new Date(exp).toISOString(),
+      helper: personView(rankedHelpers[0]),
+      scout: { name: scout.name, role: scout.role, company: scout.company, profile_url: scout.profile_url },
+      split: { ...split, currency: quest.currency, simulated: true },
+    },
+    now(),
+  );
+  const script: ScenarioScript = options.scenario?.script ?? {
+    vouch: `${scout.name} can introduce ${helper.name}.`,
+    accept: `${helper.name} accepted.`,
+  };
+  const lines =
+    fixture || !options.scenario
+      ? script
+      : await liveOrRecorded(
+          env,
+          questId,
+          "draft",
+          () =>
+            draftWithLlm(
+              llm,
+              {
+                requester: options.scenario?.requester.name ?? "",
+                scout: scout.name,
+                helper: helper.name,
+                ask: blob,
+                script,
+              },
+              env.stageTimeoutMs,
+            ),
+          () => script,
+        );
+  const intro = {
+    to: helper.email || helper.phone || "",
+    subject: `${scout.name} can introduce ${requester?.name ?? "a friend"}`,
+    text: `${lines.vouch}\n\nAccept: ${link}`,
+  };
+  const delivery = quest.dry_run
+    ? {
+        adapter: "x-dm" as const,
+        available: false,
+        summary: "Recorded run hands the invite link back. No DM is sent.",
+        evidence: { replay: true, link },
+        candidates: [],
+      }
+    : helper.email || helper.phone || helper.linkedin_url
+      ? await contactHelper(env, helper, intro)
+      : await deliverInvite(env, {
+          link,
+          helper,
+          scoutName: scout.name,
+          summary: lines.vouch,
+        });
+  appendEvent(
+    db,
+    quest,
+    "delivery",
+    options.scenario && !fixture ? `${lines.vouch} ${delivery.summary}` : delivery.summary,
+    { adapter: delivery.adapter, available: delivery.available, evidence: delivery.evidence, link, vouch: lines.vouch },
+    now(),
+  );
+  if (useGraph) {
+    const notice = await notifyScout(
+      env,
+      scout,
+      `${scout.name}, OneAway asked your contact ${helper.name} about this: ${quest.text}`,
+    );
+    appendEvent(db, quest, "notify", `${scout.name} was told their contact ${helper.name} was asked. ${notice.summary}`, notice.evidence, now());
+  }
+  if (!fixture && options.scenario && options.play !== false) {
+    const pending = playCast(db, env, secret, questId, lines, options.sleep).catch((err: unknown) => {
+      logServer(env, questId, err instanceof Error ? err.message : String(err));
+    });
+    if (options.waitForCast) await pending;
+  }
+}
+
+export function resumeIncomplete(db: DatabaseSync, env: Env, secret: string, options: RunOptions = {}): void {
+  for (const quest of listResumable(db)) {
+    void runPipeline(db, quest.id, env, secret, options);
+  }
+}
+
+export function chosenPeople(quest: QuestRow): { scout: Person | null; helper: Person | null } {
+  return {
+    scout: parsePerson(quest.scout_json),
+    helper: parsePerson(quest.helper_json),
+  };
+}

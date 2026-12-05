@@ -1,0 +1,27 @@
+{
+  "recorded_at": "2026-12-05T06:38:06.574Z",
+  "source": "scenario-script+grok-cli",
+  "description": "Recorded by npm run record-demo. The example helper lives in demo/scenario.json.",
+  "llm": {
+    "structured": {
+      "summary": "I want an intro to a VC",
+      "skills_needed": [],
+      "constraints": []
+    },
+    "scout_scores": [],
+    "helper_scores": [],
+    "draft": {
+      "vouch": "Nitya: I know Alicia Romero at Northline Capital. I can make this intro.",
+      "accept": "Alicia Romero: I'll take the intro."
+    }
+  },
+  "grok": {
+    "citations": [],
+    "candidates": []
+  },
+  "octoparse": {
+    "task_id": "",
+    "status": "skipped",
+    "rows": []
+  }
+}

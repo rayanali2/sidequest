@@ -1,0 +1,119 @@
+import type { Env } from "./env.js";
+import { extractOutputText, parseJsonObject } from "./json.js";
+import type { ModelScore } from "./rank.js";
+import type { ScenarioScript } from "./scenario.js";
+import type { StructuredAsk } from "./types.js";
+
+export interface LlmRequest {
+  purpose: "structure" | "rank" | "draft";
+  prompt: string;
+  timeoutMs: number;
+}
+
+export interface LlmRunner {
+  complete(request: LlmRequest): Promise<string>;
+}
+
+function asStrings(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+}
+
+export function openRouterLlm(env: Env): LlmRunner {
+  return {
+    async complete(request: LlmRequest): Promise<string> {
+      if (!env.openRouterApiKey) throw new Error("OPENROUTER_API_KEY is not set");
+      const model = request.purpose === "structure" ? env.structureModel : env.rankModel;
+      const response = await fetch(`${env.openRouterBaseUrl}/chat/completions`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${env.openRouterApiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: "user", content: request.prompt }],
+          response_format: { type: "json_object" },
+        }),
+        signal: AbortSignal.timeout(request.timeoutMs),
+      });
+      const raw: unknown = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(`OpenRouter HTTP ${response.status}`);
+      const text = extractOutputText(raw);
+      if (!text) throw new Error("OpenRouter returned an empty result");
+      return text;
+    },
+  };
+}
+
+export async function structureWithLlm(
+  runner: LlmRunner,
+  input: { text: string; place: string; time: string; reward_cents: number; currency: string },
+  timeoutMs: number,
+): Promise<StructuredAsk> {
+  const text = await runner.complete({
+    purpose: "structure",
+    timeoutMs,
+    prompt: [
+      "Structure this help request as JSON.",
+      "Keys: summary (string), skills_needed (array of strings), constraints (array of strings).",
+      "Use only the text, place, and time given.",
+      JSON.stringify({ text: input.text, place: input.place, time: input.time }),
+    ].join("\n"),
+  });
+  const parsed = parseJsonObject(text) as Record<string, unknown>;
+  return {
+    summary: typeof parsed.summary === "string" && parsed.summary.trim() ? parsed.summary.trim() : input.text,
+    skills_needed: asStrings(parsed.skills_needed),
+    constraints: asStrings(parsed.constraints),
+    place: input.place,
+    time: input.time,
+    reward_cents: input.reward_cents,
+    currency: input.currency,
+  };
+}
+
+export async function scoreWithLlm(runner: LlmRunner, ask: string, people: { name: string; role: string; company: string; notes: string }[], timeoutMs: number): Promise<ModelScore[]> {
+  if (people.length === 0) return [];
+  const text = await runner.complete({
+    purpose: "rank",
+    timeoutMs,
+    prompt: [
+      "Score only the people in this list for the ask.",
+      "Return JSON {\"scores\":[{\"name\":\"\",\"score\":0,\"reason\":\"\"}]}.",
+      "Do not add names that are not in the list.",
+      "Score is 0 to 100.",
+      JSON.stringify({ ask, people }),
+    ].join("\n"),
+  });
+  const parsed = parseJsonObject(text) as Record<string, unknown>;
+  const scores = Array.isArray(parsed.scores) ? parsed.scores : [];
+  return scores.flatMap((row) => {
+    if (!row || typeof row !== "object") return [];
+    const item = row as Record<string, unknown>;
+    if (typeof item.name !== "string") return [];
+    return [{ name: item.name, score: typeof item.score === "number" ? item.score : 0, reason: typeof item.reason === "string" ? item.reason : "" }];
+  });
+}
+
+export async function draftWithLlm(
+  runner: LlmRunner,
+  input: { requester: string; scout: string; helper: string; ask: string; script: ScenarioScript },
+  timeoutMs: number,
+): Promise<ScenarioScript> {
+  const text = await runner.complete({
+    purpose: "draft",
+    timeoutMs,
+    prompt: [
+      "Write two short demo lines as JSON {\"vouch\":\"\",\"accept\":\"\"}.",
+      "vouch is the scout offering the intro, in first person, one or two sentences.",
+      "accept is the helper accepting, in first person, one sentence.",
+      "Use only these names.",
+      JSON.stringify(input),
+    ].join("\n"),
+  });
+  const parsed = parseJsonObject(text) as Record<string, unknown>;
+  return {
+    vouch: typeof parsed.vouch === "string" && parsed.vouch.trim() ? parsed.vouch.trim() : input.script.vouch,
+    accept: typeof parsed.accept === "string" && parsed.accept.trim() ? parsed.accept.trim() : input.script.accept,
+  };
+}
