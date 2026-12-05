@@ -1,6 +1,6 @@
 # Same commands for everyone. Run `make help` for the list.
 .DEFAULT_GOAL := help
-.PHONY: help install backend timeouts enrich eval web migrate test ios ios-test ios-ui contract up down reset logs compose-smoke fake-stripe fake-supabase check-secrets lint fmt seed reseed smoke
+.PHONY: help install backend backend-offline timeouts enrich eval web migrate test ios ios-test ios-ui contract up down reset logs compose-smoke fake-stripe fake-supabase check-secrets lint fmt seed reseed smoke
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -32,6 +32,14 @@ install: ## Install backend (uv) and web (npm) dependencies
 
 backend: ## Run the Django backend over ASGI on :8000
 	cd backend && uv run uvicorn config.asgi:application --reload --port 8000
+
+# Every outside-service key from .env set empty: nothing reaches Stripe, email, SMS, search or a model.
+OFFLINE = STRIPE_SECRET_KEY= STRIPE_PUBLISHABLE_KEY= STRIPE_WEBHOOK_SECRET= OPENROUTER_API_KEY= EXA_API_KEY= \
+	BRAVE_SEARCH_API_KEY= RESEND_API_KEY= TWILIO_ACCOUNT_SID= TWILIO_AUTH_TOKEN= TWILIO_API_KEY_SID= \
+	TWILIO_API_KEY_SECRET= QUESTMASTER_FIXTURES=true
+
+backend-offline: ## The backend with every outside-service key blanked, for browser tests and demos that must not send or charge anything
+	cd backend && $(OFFLINE) uv run uvicorn config.asgi:application --port 8000
 
 web: ## Run the Next.js dev server on :3000
 	cd web && npm run dev

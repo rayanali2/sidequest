@@ -8,6 +8,7 @@ one, else an email. Never log message bodies with contact details at INFO.
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 
 import httpx
@@ -50,9 +51,19 @@ def send_email(
         logger.warning("Resend request failed: %s", type(exc).__name__)
         return SendResult(False, "EMAIL", reason="network_error")
     if response.status_code >= 400:
-        logger.warning("Resend rejected the email: HTTP %s", response.status_code)
+        logger.warning("Resend rejected the email: HTTP %s%s", response.status_code, _resend_error(response))
         return SendResult(False, "EMAIL", reason=f"http_{response.status_code}")
     return SendResult(True, "EMAIL", provider_id=str(response.json().get("id", "")))
+
+
+def _resend_error(response: httpx.Response) -> str:
+    """Resend's own name for the refusal (`validation_error`, `invalid_from_address`, ...), for the log.
+    Never its message, which can repeat the recipient's address."""
+    try:
+        name = str(response.json().get("name") or "")
+    except ValueError:
+        return ""
+    return f" ({name})" if re.fullmatch(r"[a-z_]{1,48}", name) else ""
 
 
 TWILIO_UNVERIFIED = 21608  # trial account, number not verified in the Twilio console

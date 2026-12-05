@@ -32,7 +32,9 @@ Pacing: the agent holds after each person is named (`REVEAL_MS`), the field play
 `ONEAWAY_BACKEND` picks where the web server sends a run: `agent` (the default, described above) or `django`, the API in `backend/` (SID-110, SID-111). The browser, the run screen, the stage view and the receipt are the same either way. Only the three routes under `app/api/` switch, and the browser still talks only to its own origin, so Django needs no CORS.
 
 ```sh
-make migrate seed && make backend             # Django on :8000, with the demo personas
+make migrate seed && make backend-offline     # Django on :8000, with the demo personas and no outside service
+                                              # (`make backend` instead uses the keys in .env: real Stripe test mode,
+                                              #  real email and SMS, a real model)
 cd web && ONEAWAY_BACKEND=django npm run dev  # http://localhost:3000
 ```
 
