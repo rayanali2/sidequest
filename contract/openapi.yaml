@@ -715,6 +715,32 @@ paths:
               schema:
                 $ref: '#/components/schemas/Quest'
           description: ''
+  /api/quests/{quest_id}/cancel:
+    post:
+      operationId: quest_cancel
+      description: 'Cancel any time before COMPLETED: every open link stops working,
+        check-in codes die, any reward rows are voided, and the Scout and Helper are
+        told. Cancelling twice is a no-op.'
+      parameters:
+      - in: path
+        name: quest_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - quests
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quest'
+          description: ''
   /api/quests/{quest_id}/checkin-code:
     post:
       operationId: quest_checkin_code
@@ -814,6 +840,43 @@ paths:
               schema:
                 $ref: '#/components/schemas/QuestEventPage'
           description: ''
+  /api/quests/{quest_id}/reschedule:
+    post:
+      operationId: quest_reschedule
+      description: New time window, place or call link, before check-in. If a Helper
+        already accepted, they must accept the new time (the quest goes back to VOUCHED
+        and their link asks again). Scout and Helper are told.
+      parameters:
+      - in: path
+        name: quest_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - quests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RescheduleRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RescheduleRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RescheduleRequestRequest'
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quest'
+          description: ''
   /api/quests/{quest_id}/run:
     post:
       operationId: quest_run
@@ -882,6 +945,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ScoutDispatch'
+          description: ''
+  /api/quests/{quest_id}/scout-link:
+    post:
+      operationId: quest_scout_link
+      description: A fresh link for the Scout currently working on the quest, for
+        the Requester to send them (the one-button run emails it, and keeps only a
+        hash). 409 when no Scout is waiting.
+      parameters:
+      - in: path
+        name: quest_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - quests
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScoutLinkResult'
           description: ''
   /api/quests/{quest_id}/scouts:
     get:
@@ -1402,6 +1491,7 @@ components:
       - opted_out
       - meetup_brief
       - rescheduled
+      - notified
       - vouch_checked
       - checked_in
       - confirmed
@@ -1445,6 +1535,7 @@ components:
         * `opted_out` - Opted Out
         * `meetup_brief` - Meetup Brief
         * `rescheduled` - Rescheduled
+        * `notified` - Notified
         * `vouch_checked` - Vouch Checked
         * `checked_in` - Checked In
         * `confirmed` - Confirmed
@@ -2201,6 +2292,26 @@ components:
       description: |-
         * `cant_help` - cant_help
         * `no_fit` - no_fit
+    RescheduleRequestRequest:
+      type: object
+      properties:
+        window_start:
+          type: string
+          format: date-time
+          nullable: true
+        window_end:
+          type: string
+          format: date-time
+          nullable: true
+        location:
+          type: string
+          maxLength: 200
+        call_link:
+          oneOf:
+          - type: string
+            format: uri
+          - type: string
+            maxLength: 0
     RewardTypeEnum:
       enum:
       - CASH
@@ -2306,6 +2417,23 @@ components:
           type: string
           format: uri
           description: Copy link for the Scout (always available, even if email failed)
+      required:
+      - route_id
+      - scout
+      - scout_link
+    ScoutLinkResult:
+      type: object
+      properties:
+        route_id:
+          type: string
+          format: uuid
+        scout:
+          type: object
+          additionalProperties: {}
+          description: '{id, display_name}'
+        scout_link:
+          type: string
+          format: uri
       required:
       - route_id
       - scout

@@ -48,6 +48,18 @@ make help        # everything else
 ```
 
 
+## Quest rules the backend enforces
+
+**Cancel** (Requester, `POST /api/quests/{id}/cancel`): any time before the quest is completed. Every open Scout and Helper link stops working, any check-in code dies, any reward rows are voided (the timeline says no reward was paid), and the Scout and the Helper (if they already got the link) are told. Cancelling twice does nothing more.
+
+**Reschedule** (Requester, `POST /api/quests/{id}/reschedule`): before check-in. Change the time window, the place or the call link. If a Helper already accepted, they have to accept the new time: the quest goes back to "vouched", the Helper's same link asks again with the new details, and the meetup brief is rewritten when they accept. Only the latest time counts. The Scout and Helper are told.
+
+**Check-in** (in person only): the Requester's screen shows a QR code and a 6-digit PIN that last 60 seconds (`CHECKIN_CODE_TTL_SECONDS`); a new code replaces the old one. Five wrong PINs (`CHECKIN_PIN_ATTEMPTS`) lock PIN entry until a fresh code. Checking in shows the two people met; it isn't proof the favor was done.
+
+**Completion**: the Requester and the Helper each confirm the favor happened. Only then is the quest completed and the reward split written (80% Helper, 20% Scout, integer cents, simulated / Stripe test mode). Remote quests skip check-in.
+
+**Bounds**: a Scout can try `MAX_HELPERS_PER_SCOUT` Helpers (2), a quest tries `MAX_SCOUTS_PER_QUEST` Scouts (3), then it expires with an honest "no one fits" message.
+
 ## Team rules
 
 - Branch off `main` and open a PR. **Never push to `main`.** Use the branch name Linear suggests (e.g. `jimmychung84/sid-30-…`) so the PR links to the ticket.

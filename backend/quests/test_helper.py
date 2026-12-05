@@ -166,7 +166,7 @@ class AcceptTests(TestCase):
 
     def test_ai_brief_when_model_available(self) -> None:
         token = pick(self, self.runbo)
-        when = helper._time_text(self.quest)
+        when = helper.time_text(self.quest)
         brief = {"brief": f"Meet Rayan at the Stan HQ lobby at {when}.", "landmark": "Stan HQ lobby", "time": "x"}
         with use_model(TestModel(custom_output_args=brief)):
             result = accept(token)

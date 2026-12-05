@@ -293,3 +293,67 @@ def quest_confirm(request: Request, quest_id: uuid.UUID) -> Response:
     body.is_valid(raise_exception=True)
     name = request.user.display_name or request.user.get_username()
     return Response(confirm(quest.pk, role="REQUESTER", actor=name, **body.validated_data))
+
+
+class RescheduleRequest(serializers.Serializer):
+    window_start = serializers.DateTimeField(required=False, allow_null=True)
+    window_end = serializers.DateTimeField(required=False, allow_null=True)
+    location = serializers.CharField(required=False, allow_blank=True, max_length=200)
+    call_link = serializers.URLField(required=False, allow_blank=True)
+
+
+ScoutLinkResult = inline_serializer(
+    name="ScoutLinkResult",
+    fields={
+        "route_id": serializers.UUIDField(),
+        "scout": serializers.DictField(help_text="{id, display_name}"),
+        "scout_link": serializers.URLField(),
+    },
+)
+
+
+@extend_schema(
+    operation_id="quest_cancel",
+    request=None,
+    responses=QuestSerializer,
+    description="Cancel any time before COMPLETED: every open link stops working, check-in codes die, any reward "
+    "rows are voided, and the Scout and Helper are told. Cancelling twice is a no-op.",
+)
+@api_view(["POST"])
+def quest_cancel(request: Request, quest_id: uuid.UUID) -> Response:
+    from quests.lifecycle import cancel
+
+    quest = get_object_or_404(Quest, pk=quest_id, requester=request.user)
+    return Response(QuestSerializer(cancel(quest, actor=request.user.display_name or "The Requester")).data)
+
+
+@extend_schema(
+    operation_id="quest_reschedule",
+    request=RescheduleRequest,
+    responses=QuestSerializer,
+    description="New time window, place or call link, before check-in. If a Helper already accepted, they must "
+    "accept the new time (the quest goes back to VOUCHED and their link asks again). Scout and Helper are told.",
+)
+@api_view(["POST"])
+def quest_reschedule(request: Request, quest_id: uuid.UUID) -> Response:
+    from quests.lifecycle import reschedule
+
+    quest = get_object_or_404(Quest, pk=quest_id, requester=request.user)
+    body = RescheduleRequest(data=request.data)
+    body.is_valid(raise_exception=True)
+    actor = request.user.display_name or "The Requester"
+    return Response(QuestSerializer(reschedule(quest, actor=actor, changes=dict(body.validated_data))).data)
+
+
+@extend_schema(
+    operation_id="quest_scout_link",
+    request=None,
+    responses=ScoutLinkResult,
+    description="A fresh link for the Scout currently working on the quest, for the Requester to send them "
+    "(the one-button run emails it, and keeps only a hash). 409 when no Scout is waiting.",
+)
+@api_view(["POST"])
+def quest_scout_link(request: Request, quest_id: uuid.UUID) -> Response:
+    from quests.lifecycle import scout_link
+
+    return Response(scout_link(get_object_or_404(Quest, pk=quest_id, requester=request.user)))

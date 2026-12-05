@@ -219,7 +219,7 @@ def accept_helper(
     return {"status": "ACCEPTED", "brief": generate_brief(quest.pk)}
 
 
-def _time_text(quest: Quest) -> str:
+def time_text(quest: Quest) -> str:
     if not quest.window_start:
         return ""
     start = timezone.localtime(quest.window_start).strftime("%I:%M %p").lstrip("0")
@@ -241,7 +241,7 @@ def generate_brief(quest_id) -> dict | None:
         "ask": ask,
         "mode": quest.mode,
         "location": quest.location,
-        "time": _time_text(quest),
+        "time": time_text(quest),
         "duration_minutes": quest.duration_minutes,
         "call_link": quest.call_link,
     }

@@ -150,6 +150,7 @@ def confirm(quest_id, *, role: str, done: bool, note: str = "", actor: str) -> d
     from ACCEPTED). "Not done" is recorded and leaves the quest open. Confirming twice is a no-op."""
     note = sanitize_text(" ".join((note or "").split()))[:280]
     field = "requester_confirmed_at" if role == "REQUESTER" else "helper_confirmed_at"
+    completed_now = False
     with transaction.atomic():
         quest = Quest.objects.select_for_update().get(pk=quest_id)
         completion, _ = Completion.objects.select_for_update().get_or_create(quest=quest)
@@ -182,7 +183,12 @@ def confirm(quest_id, *, role: str, done: bool, note: str = "", actor: str) -> d
                 transition(
                     quest.pk, QS.COMPLETED, actor="system", actor_kind=Event.ActorKind.SYSTEM, reason="Both confirmed."
                 )
+                completed_now = True
         quest.refresh_from_db()
+    if completed_now:
+        from rewards.ledger import settle
+
+        settle(quest.pk)  # after the commit: the split is written only for a quest that really completed
     return {
         "status": quest.status,
         "requester_confirmed": completion.requester_confirmed,
