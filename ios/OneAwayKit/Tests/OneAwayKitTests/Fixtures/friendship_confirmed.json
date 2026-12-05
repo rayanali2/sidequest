@@ -1,0 +1,14 @@
+{
+ "awaiting_my_confirmation": false,
+ "friend": {
+  "display_name": "Nitya",
+  "id": 4,
+  "photo_url": ""
+ },
+ "i_allow_routing": false,
+ "i_confirmed": true,
+ "id": 3,
+ "status": "CONFIRMED",
+ "they_allow_routing": false,
+ "they_confirmed": true
+}

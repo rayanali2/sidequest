@@ -1,0 +1,7 @@
+{
+ "error": {
+  "code": "INVALID_TRANSITION",
+  "fields": {},
+  "message": "A completed quest can't be cancelled."
+ }
+}

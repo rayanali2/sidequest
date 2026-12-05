@@ -1,0 +1,14 @@
+{
+ "amount_cents": 2000,
+ "client_secret": null,
+ "currency": "CAD",
+ "error": null,
+ "intent_id": null,
+ "label": "Stripe test mode, not real money",
+ "message": "Simulated reward: no card needed.",
+ "publishable_key": null,
+ "required": false,
+ "shares": [],
+ "status": "NONE",
+ "test_mode": true
+}

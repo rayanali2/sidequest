@@ -7,30 +7,80 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0EDF2EDAF4471AEB1C9A985C /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F8364D1EEE2595FA9A77AB3 /* HomeView.swift */; };
 		35B5BDEC3ED77F7BD281048B /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56369B7C360DA5A96ACD2C24 /* ContentView.swift */; };
+		49A6614C12C56A81E512182F /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = DFD2465F323620F5F76B72B5 /* Supabase */; };
 		803B23302DB5756C38FBB5B4 /* OneAwayApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 820AA2A43B1E079038013538 /* OneAwayApp.swift */; };
+		A99FD415686515D02FD816A9 /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C86408887E1264A1C900F871 /* SignInView.swift */; };
+		B37387705F84A56354D71E67 /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85A573DABDE8D687E46F10FD /* SessionStore.swift */; };
+		B8C19CE94DBF75F1E6EB5B23 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = C87616E8819ADB4CC084E052 /* AppConfig.swift */; };
+		DD609631D01640074550FBF7 /* OneAwayKit in Frameworks */ = {isa = PBXBuildFile; productRef = 46334BA15B8532B30494C2E3 /* OneAwayKit */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		0A92099591CA0DC2D7E45EA2 /* App.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = App.xcconfig; sourceTree = "<group>"; };
+		16A2E7EE14857837CA295459 /* OneAway.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = OneAway.entitlements; sourceTree = "<group>"; };
+		33FBED8B30E2AFD5247188C7 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		377B7D68AB52FFD825FE46F7 /* OneAwayKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = OneAwayKit; path = OneAwayKit; sourceTree = SOURCE_ROOT; };
 		3DBC5BCBEB5BB19630F7F625 /* OneAway.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OneAway.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		56369B7C360DA5A96ACD2C24 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		820AA2A43B1E079038013538 /* OneAwayApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OneAwayApp.swift; sourceTree = "<group>"; };
+		85A573DABDE8D687E46F10FD /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
+		9F8364D1EEE2595FA9A77AB3 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		C86408887E1264A1C900F871 /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
+		C87616E8819ADB4CC084E052 /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		F982A60CE7E4E9DD0FC650FF /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DD609631D01640074550FBF7 /* OneAwayKit in Frameworks */,
+				49A6614C12C56A81E512182F /* Supabase in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		0764B9CA7E799013BDABD94A = {
 			isa = PBXGroup;
 			children = (
+				C3520AD9B623A8E7C09A17CA /* Config */,
 				E29843EBD406CC452C1A1C21 /* OneAway */,
+				3BC39FDB0EF47C9DD848AFB5 /* Packages */,
 				ED6C3CAFF366B7011B4C8499 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		3BC39FDB0EF47C9DD848AFB5 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				377B7D68AB52FFD825FE46F7 /* OneAwayKit */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		C3520AD9B623A8E7C09A17CA /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				0A92099591CA0DC2D7E45EA2 /* App.xcconfig */,
+			);
+			path = Config;
 			sourceTree = "<group>";
 		};
 		E29843EBD406CC452C1A1C21 /* OneAway */ = {
 			isa = PBXGroup;
 			children = (
+				C87616E8819ADB4CC084E052 /* AppConfig.swift */,
 				56369B7C360DA5A96ACD2C24 /* ContentView.swift */,
+				9F8364D1EEE2595FA9A77AB3 /* HomeView.swift */,
+				33FBED8B30E2AFD5247188C7 /* Info.plist */,
+				16A2E7EE14857837CA295459 /* OneAway.entitlements */,
 				820AA2A43B1E079038013538 /* OneAwayApp.swift */,
+				85A573DABDE8D687E46F10FD /* SessionStore.swift */,
+				C86408887E1264A1C900F871 /* SignInView.swift */,
 			);
 			path = OneAway;
 			sourceTree = "<group>";
@@ -51,6 +101,7 @@
 			buildConfigurationList = C898610ED3408521FE2C7A10 /* Build configuration list for PBXNativeTarget "OneAway" */;
 			buildPhases = (
 				190DE792FD79A9940A0FCE08 /* Sources */,
+				F982A60CE7E4E9DD0FC650FF /* Frameworks */,
 			);
 			buildRules = (
 			);
@@ -58,6 +109,8 @@
 			);
 			name = OneAway;
 			packageProductDependencies = (
+				46334BA15B8532B30494C2E3 /* OneAwayKit */,
+				DFD2465F323620F5F76B72B5 /* Supabase */,
 			);
 			productName = OneAway;
 			productReference = 3DBC5BCBEB5BB19630F7F625 /* OneAway.app */;
@@ -83,6 +136,10 @@
 			);
 			mainGroup = 0764B9CA7E799013BDABD94A;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				47495DE735F4F714F75B3FCF /* XCRemoteSwiftPackageReference "supabase-swift" */,
+				6EE0066FDA6ADCE079A44DA3 /* XCLocalSwiftPackageReference "OneAwayKit" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = ED6C3CAFF366B7011B4C8499 /* Products */;
 			projectDirPath = "";
@@ -98,8 +155,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B8C19CE94DBF75F1E6EB5B23 /* AppConfig.swift in Sources */,
 				35B5BDEC3ED77F7BD281048B /* ContentView.swift in Sources */,
+				0EDF2EDAF4471AEB1C9A985C /* HomeView.swift in Sources */,
 				803B23302DB5756C38FBB5B4 /* OneAwayApp.swift in Sources */,
+				B37387705F84A56354D71E67 /* SessionStore.swift in Sources */,
+				A99FD415686515D02FD816A9 /* SignInView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -110,11 +171,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = OneAway/OneAway.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = OneAway;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_FILE = OneAway/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -131,11 +191,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = OneAway/OneAway.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = OneAway;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_FILE = OneAway/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -150,6 +209,7 @@
 		};
 		84C1D2B0D37D8AC4F414BF83 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 0A92099591CA0DC2D7E45EA2 /* App.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -206,6 +266,7 @@
 		};
 		90D6FE58E1EAF0C7D4759D70 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 0A92099591CA0DC2D7E45EA2 /* App.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -289,6 +350,36 @@
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		6EE0066FDA6ADCE079A44DA3 /* XCLocalSwiftPackageReference "OneAwayKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = OneAwayKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		47495DE735F4F714F75B3FCF /* XCRemoteSwiftPackageReference "supabase-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/supabase/supabase-swift";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.5.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		46334BA15B8532B30494C2E3 /* OneAwayKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OneAwayKit;
+		};
+		DFD2465F323620F5F76B72B5 /* Supabase */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 47495DE735F4F714F75B3FCF /* XCRemoteSwiftPackageReference "supabase-swift" */;
+			productName = Supabase;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 5922422408847971F0FE2FFB /* Project object */;
 }

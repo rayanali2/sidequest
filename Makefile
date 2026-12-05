@@ -1,6 +1,6 @@
 # Same commands for everyone. Run `make help` for the list.
 .DEFAULT_GOAL := help
-.PHONY: help install backend timeouts enrich eval web migrate test ios contract up down reset logs check-secrets lint fmt seed reseed smoke
+.PHONY: help install backend timeouts enrich eval web migrate test ios ios-test contract up down reset logs check-secrets lint fmt seed reseed smoke
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -56,6 +56,9 @@ test: ## Run backend tests
 
 ios: ## Regenerate the Xcode project from ios/project.yml
 	cd ios && xcodegen generate
+
+ios-test: ## Test the iOS API client (models, client, live events) on this Mac
+	cd ios/OneAwayKit && swift test
 
 contract: ## Regenerate contract/openapi.yaml from the DRF code (commit the result)
 	cd backend && uv run python manage.py spectacular --file ../contract/openapi.yaml --validate --fail-on-warn

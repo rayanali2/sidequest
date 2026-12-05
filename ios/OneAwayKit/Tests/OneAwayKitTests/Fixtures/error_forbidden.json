@@ -1,0 +1,7 @@
+{
+ "error": {
+  "code": "PERMISSION_DENIED",
+  "fields": {},
+  "message": "You can't view this quest."
+ }
+}

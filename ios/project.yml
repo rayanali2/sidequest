@@ -4,18 +4,50 @@ options:
   deploymentTarget:
     iOS: "17.0"
   createIntermediateGroups: true
+configFiles:
+  Debug: Config/App.xcconfig
+  Release: Config/App.xcconfig
+packages:
+  OneAwayKit:
+    path: OneAwayKit
+  Supabase:
+    url: https://github.com/supabase/supabase-swift
+    from: "2.5.0"
 targets:
   OneAway:
     type: application
     platform: iOS
     sources: [OneAway]
+    dependencies:
+      - package: OneAwayKit
+      - package: Supabase
+        product: Supabase
+    info:
+      path: OneAway/Info.plist
+      properties:
+        CFBundleDisplayName: OneAway
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # Values come from Config/App.xcconfig (and your own Config/Local.xcconfig, kept out of git).
+        OneAwayAPIBaseURL: $(API_BASE_URL)
+        OneAwaySupabaseURL: $(SUPABASE_URL)
+        OneAwaySupabaseAnonKey: $(SUPABASE_ANON_KEY)
+        OneAwayDevUser: $(DEV_USER)
+        # Sign-in callbacks (Google, magic links) and invite / check-in links.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.oneaway.requester
+            CFBundleURLSchemes: [oneaway]
+        # A laptop on the same Wi-Fi serves the API over http during development and on stage.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    entitlements:
+      path: OneAway/OneAway.entitlements
+      properties:
+        com.apple.developer.applesignin: [Default]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.oneaway.requester
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_CFBundleDisplayName: OneAway
         TARGETED_DEVICE_FAMILY: "1"

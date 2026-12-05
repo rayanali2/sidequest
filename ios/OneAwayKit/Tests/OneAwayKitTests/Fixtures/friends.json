@@ -1,0 +1,30 @@
+[
+ {
+  "awaiting_my_confirmation": false,
+  "friend": {
+   "display_name": "Jimmy",
+   "id": 3,
+   "photo_url": ""
+  },
+  "i_allow_routing": false,
+  "i_confirmed": true,
+  "id": 2,
+  "status": "CONFIRMED",
+  "they_allow_routing": true,
+  "they_confirmed": true
+ },
+ {
+  "awaiting_my_confirmation": false,
+  "friend": {
+   "display_name": "Rythm Panchal",
+   "id": 2,
+   "photo_url": ""
+  },
+  "i_allow_routing": false,
+  "i_confirmed": true,
+  "id": 1,
+  "status": "CONFIRMED",
+  "they_allow_routing": true,
+  "they_confirmed": true
+ }
+]

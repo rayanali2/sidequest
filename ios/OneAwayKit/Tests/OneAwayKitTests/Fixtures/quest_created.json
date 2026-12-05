@@ -1,0 +1,51 @@
+{
+ "ask": "A 5-minute intro chat with a founder",
+ "call_link": "",
+ "created_at": "2026-12-05T16:24:15.867023Z",
+ "criteria": "",
+ "currency": "CAD",
+ "deadline": null,
+ "duration_minutes": 5,
+ "helper_share_pct": 80,
+ "id": "ee44d50f-29ac-49f3-baf2-e0e3ddb91100",
+ "location": "Stan HQ",
+ "meetup": null,
+ "mode": "IRL",
+ "payment": {
+  "amount_cents": 2000,
+  "currency": "CAD",
+  "error": null,
+  "intent_id": null,
+  "label": "Stripe test mode, not real money",
+  "message": "Simulated reward: no card needed.",
+  "required": false,
+  "shares": [],
+  "status": "NONE",
+  "test_mode": true
+ },
+ "payment_status": "NONE",
+ "perk": "",
+ "reward_cents": 2000,
+ "reward_type": "CASH",
+ "split": {
+  "currency": "CAD",
+  "helper_cents": 1600,
+  "helper_share_pct": 80,
+  "scout_cents": 400,
+  "simulated": true,
+  "total_cents": 2000
+ },
+ "stand_in_enabled": false,
+ "status": "CREATED",
+ "structured": {
+  "qualifications": [],
+  "structured_ask": "A 5-minute intro chat with a founder",
+  "tags": [
+   "founder"
+  ]
+ },
+ "success_condition": "",
+ "viewer_token": "ee44d50f-29ac-49f3-baf2-e0e3ddb91100:1xZsYZ:7uVZFzU6aObY6oRzwGDlTdG4dw0ssDUj0OLMJhhZkG0",
+ "window_end": null,
+ "window_start": null
+}
