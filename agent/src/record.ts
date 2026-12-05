@@ -41,14 +41,14 @@ export async function recordDemo(env: Env, scenario: Scenario): Promise<void> {
     helperScores = await scoreWithLlm(
       llm,
       ask,
-      [scenario.helper].map((person) => ({ name: person.name, role: person.role, company: person.company, notes: person.notes })),
+      [scenario.helper, ...scenario.network].map((person) => ({ name: person.name, role: person.role, company: person.company, notes: person.notes })),
       timeout,
     );
     process.stderr.write("record stage=draft\n");
     const scout = scenario.contacts.find((person) => person.x_handle === scenario.scout_x_handle) ?? scenario.contacts[0];
     draft = await draftWithLlm(
       llm,
-      { requester: scenario.requester.name, scout: scout.name, helper: scenario.helper.name, ask, script: scenario.script },
+      { requester: scenario.requester.name, scout: scout.name, helper: scenario.helper.name, ask, reward: `${scenario.ask.reward} ${scenario.ask.currency}`, script: scenario.script },
       timeout,
     );
   } else {

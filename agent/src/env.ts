@@ -57,6 +57,11 @@ export interface Env {
   stripeHelperAccount: string;
   stripeScoutAccount: string;
   stripeTimeoutMs: number;
+  /** ElevenLabs speaks the agent's lines through the /voice proxy. Without a key the browser speaks them. */
+  elevenLabsApiKey: string;
+  elevenLabsVoiceId: string;
+  elevenLabsModel: string;
+  elevenLabsTimeoutMs: number;
 }
 
 function read(name: string): string {
@@ -125,6 +130,10 @@ export function loadEnv(overrides: Partial<Env> = {}): Env {
     stripeHelperAccount: read("STRIPE_HELPER_ACCOUNT"),
     stripeScoutAccount: read("STRIPE_SCOUT_ACCOUNT"),
     stripeTimeoutMs: Number(read("STRIPE_TIMEOUT_MS") || "5000"),
+    elevenLabsApiKey: read("ELEVENLABS_API_KEY"),
+    elevenLabsVoiceId: read("ELEVENLABS_VOICE_ID") || "21m00Tcm4TlvDq8ikWAM",
+    elevenLabsModel: read("ELEVENLABS_MODEL") || "eleven_flash_v2_5",
+    elevenLabsTimeoutMs: Number(read("ELEVENLABS_TIMEOUT_MS") || "6000"),
   };
   return { ...env, ...overrides };
 }

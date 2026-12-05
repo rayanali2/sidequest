@@ -5,7 +5,7 @@ import type { ScenarioScript } from "./scenario.js";
 import type { StructuredAsk } from "./types.js";
 
 export interface LlmRequest {
-  purpose: "structure" | "rank" | "draft";
+  purpose: "structure" | "rank" | "draft" | "summary";
   prompt: string;
   timeoutMs: number;
 }
@@ -18,9 +18,9 @@ function asStrings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 }
 
-function modelFor(env: Env, purpose: LlmRequest["purpose"]): string {
+export function modelFor(env: Env, purpose: LlmRequest["purpose"]): string {
   if (purpose === "structure") return env.structureModel;
-  if (purpose === "draft") return env.draftModel;
+  if (purpose === "draft" || purpose === "summary") return env.draftModel;
   return env.rankModel;
 }
 
@@ -56,7 +56,7 @@ export function openRouterLlm(env: Env, fetchImpl: typeof fetch = fetch): LlmRun
           messages: [{ role: "user", content: request.prompt }],
           response_format: { type: "json_object" },
           // Two short lines never need more. A cap also stops a reasoning model from spending the whole budget thinking.
-          ...(request.purpose === "draft" ? { max_tokens: 600 } : {}),
+          ...(request.purpose === "draft" || request.purpose === "summary" ? { max_tokens: 600 } : {}),
         }),
         signal: AbortSignal.timeout(request.timeoutMs),
       });
@@ -124,16 +124,17 @@ export async function scoreWithLlm(runner: LlmRunner, ask: string, people: { nam
 
 export async function draftWithLlm(
   runner: LlmRunner,
-  input: { requester: string; scout: string; helper: string; ask: string; script: ScenarioScript },
+  input: { requester: string; scout: string; helper: string; ask: string; reward?: string; script: ScenarioScript },
   timeoutMs: number,
 ): Promise<ScenarioScript> {
   const text = await runner.complete({
     purpose: "draft",
     timeoutMs,
     prompt: [
-      "Write two short demo lines as JSON {\"vouch\":\"\",\"accept\":\"\"}.",
+      "Write three short lines as JSON {\"vouch\":\"\",\"accept\":\"\",\"message\":\"\"}.",
       "vouch is the scout offering the intro, in first person, one or two sentences.",
       "accept is the helper accepting, in first person, one sentence.",
+      "message is the note sent to the helper, addressed to the helper by first name, one sentence of at most 22 words: who needs what, and the reward if one is given.",
       "Use only these names. Use no gendered pronouns.",
       JSON.stringify(input),
     ].join("\n"),
@@ -142,5 +143,28 @@ export async function draftWithLlm(
   return {
     vouch: typeof parsed.vouch === "string" && parsed.vouch.trim() ? parsed.vouch.trim() : input.script.vouch,
     accept: typeof parsed.accept === "string" && parsed.accept.trim() ? parsed.accept.trim() : input.script.accept,
+    ...(typeof parsed.message === "string" && parsed.message.trim() ? { message: parsed.message.trim() } : {}),
   };
+}
+
+/** One closing sentence for the finish, written from facts the run already settled. */
+export async function summarizeWithLlm(
+  runner: LlmRunner,
+  input: { requester: string; scout: string; helper: string; ask: string; helper_pay: string; scout_pay: string },
+  timeoutMs: number,
+): Promise<string> {
+  const text = await runner.complete({
+    purpose: "summary",
+    timeoutMs,
+    prompt: [
+      "Write the closing line of a finished run as JSON {\"summary\":\"\"}.",
+      "summary is one plain sentence of at most 24 words: who got the requester to whom, and what each was paid.",
+      "Use only the names and amounts given. Use no gendered pronouns. No emoji, no hedging.",
+      JSON.stringify(input),
+    ].join("\n"),
+  });
+  const parsed = parseJsonObject(text) as Record<string, unknown>;
+  const summary = typeof parsed.summary === "string" ? parsed.summary.replace(/\s+/g, " ").trim() : "";
+  if (!summary) throw new Error("the summary came back empty");
+  return summary;
 }

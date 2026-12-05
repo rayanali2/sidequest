@@ -18,13 +18,15 @@ import { defaultGrok, type GrokRunner } from "./grok-cli.js";
 import { discoverWithGrokCli, enrichWithGrok } from "./grok-stages.js";
 import { findUserByName, listOnboardedScouts, listOwnedContacts } from "./graph.js";
 import { newPin, signInvite } from "./invite.js";
-import { draftWithLlm, openRouterLlm, scoreWithLlm, structureWithLlm, type LlmRunner } from "./llm.js";
+import { draftWithLlm, modelFor, openRouterLlm, scoreWithLlm, structureWithLlm, type LlmRunner } from "./llm.js";
 import { logServer } from "./log.js";
 import { formatMoney, splitCents } from "./money.js";
 import { personView, rankPeople, type ModelScore } from "./rank.js";
 import type { Scenario, ScenarioScript } from "./scenario.js";
 import { postReward } from "./stages/checkin.js";
-import { createPayment, settleTransfers } from "./stripe.js";
+import { createPayment } from "./stripe.js";
+import { finishQuest } from "./outcome.js";
+import { observed, timed, type Act, type Observed, type Probe } from "./telemetry.js";
 import type { AdapterReport, FixtureFile, Person, QuestRow, RankedPerson, StructuredAsk } from "./types.js";
 
 /**
@@ -47,6 +49,8 @@ export interface RunOptions {
   /** When false, leave the quest at NOMINATED for a person to accept. */
   play?: boolean;
   waitForCast?: boolean;
+  /** The words as typed or dictated, before filler was dropped. Shown on the first event. */
+  heard?: string;
 }
 
 const running = new Set<string>();
@@ -81,18 +85,17 @@ function readRecorded(env: Env): FixtureFile | null {
   }
 }
 
-async function liveOrRecorded<T>(env: Env, questId: string, stage: string, live: () => Promise<T>, recorded: () => T): Promise<T> {
-  const started = Date.now();
-  try {
-    const value = await live();
-    logServer(env, questId, `live stage=${stage} ms=${Date.now() - started}`);
-    return value;
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    logServer(env, questId, `fallback stage=${stage} reason=${message} ms=${Date.now() - started}`);
-    return recorded();
-  }
+/** What a replayed or recorded step reports: the tool it stands in for, with no time and not live. */
+function replayed<T>(probe: Probe, value: T): Observed<T> {
+  return { value, act: { id: probe.id, tool: probe.tool, model: probe.model ?? "", ms: 0, live: false } };
 }
+
+function modelProbe(env: Env, id: string, purpose: Parameters<typeof modelFor>[1], name = `openrouter.${purpose}`): Probe {
+  return { id, kind: "model", tool: "openrouter", name, purpose, model: modelFor(env, purpose) };
+}
+
+const grokDiscoverProbe: Probe = { id: "lookup", kind: "tool", tool: "grok", name: "grok.discover", purpose: "discover", model: "grok", log: "discover" };
+const grokProfileProbe: Probe = { id: "lookup", kind: "tool", tool: "grok", name: "grok.profile", purpose: "profile", model: "grok", log: "discover" };
 
 export async function runPipeline(
   db: DatabaseSync,
@@ -124,14 +127,14 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
   let quest = mustGetQuest(db, questId);
   if (quest.status === "CHECKED_IN") {
     postReward(db, questId, Date.now());
-    await settleTransfers(db, env, questId);
+    await finishQuest(db, env, questId, options.llm);
     return;
   }
   if (quest.status !== "CREATED" && quest.status !== "SCOUTING") return;
   if (quest.step === "stalled" || quest.step === "error" || quest.step === "nominated") return;
 
   // Quest creation: put the reward on a Stripe test PaymentIntent. Falls back to the simulated ledger on any problem.
-  await createPayment(db, env, questId);
+  await timed(db, questId, { kind: "tool", name: "stripe.payment_intent", purpose: "reward" }, () => createPayment(db, env, questId), (id) => id !== null);
   const now = () => Date.now();
   const fixture = quest.dry_run ? loadFixture(env.fixturePath) : null;
   const grok = options.grok ?? defaultGrok(env);
@@ -146,15 +149,17 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
 
   if (quest.status === "CREATED") {
     let structured: StructuredAsk;
-    let evidence: unknown;
+    let evidence: Record<string, unknown>;
+    const understand: Probe = { ...modelProbe(env, "understand", "structure"), log: "structure" };
     if (fixture) {
       structured = structuredFromFixture(fixture, fields);
-      evidence = { fixture: env.fixturePath, structured };
+      evidence = { fixture: env.fixturePath, structured, acts: [replayed(understand, null).act] };
     } else {
-      structured = await liveOrRecorded(
+      const understood = await observed(
+        db,
         env,
         questId,
-        "structure",
+        understand,
         () => structureWithLlm(llm, fields, env.stageTimeoutMs),
         () => {
           const recorded = readRecorded(env);
@@ -171,7 +176,13 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
               };
         },
       );
-      evidence = { structured };
+      structured = understood.value;
+      evidence = {
+        structured,
+        heard: options.heard ?? quest.text,
+        ask: { text: quest.text, time: quest.time_window, place: quest.place, reward_cents: quest.reward_cents, currency: quest.currency },
+        acts: [understood.act],
+      };
     }
     const summary = fixture
       ? `Structured the ask from the recorded response: ${structured.summary}`
@@ -198,12 +209,15 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     return;
   }
 
-  const scoutModel = fixture
-    ? scoresFromFixture(fixture.llm?.scout_scores)
-    : await liveOrRecorded(
+  const rankProbe: Probe = { ...modelProbe(env, "rank", "rank"), log: "scouts" };
+  const helperRankProbe: Probe = { ...rankProbe, log: "helpers" };
+  const scoutRanking: Observed<ModelScore[]> = fixture
+    ? replayed(rankProbe, scoresFromFixture(fixture.llm?.scout_scores))
+    : await observed(
+        db,
         env,
         questId,
-        "scouts",
+        rankProbe,
         () =>
           scoreWithLlm(
             llm,
@@ -213,7 +227,7 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
           ),
         () => scoresFromFixture(readRecorded(env)?.llm?.scout_scores),
       );
-  const rankedScouts = rankPeople(blob, contacts, scoutModel);
+  const rankedScouts = rankPeople(blob, contacts, scoutRanking.value);
   if (rankedScouts.length === 0) {
     appendEvent(
       db,
@@ -243,6 +257,7 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
       chosen: shown(options.scenario, rankedScouts.find((row) => row.person.name === scout.name) ?? rankedScouts[0]),
       ranked: rankedScouts.map((row) => shown(options.scenario, row)),
       llm: true,
+      acts: [scoutRanking.act],
     },
     now(),
   );
@@ -268,7 +283,7 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     },
     candidates: foundPeople,
   });
-  const publishDiscovery = (target: QuestRow, found: AdapterReport[]): Person[] => {
+  const publishDiscovery = (target: QuestRow, found: AdapterReport[], acts: Act[] = []): Person[] => {
     const people: Person[] = [];
     for (const report of found) {
       people.push(...report.candidates);
@@ -277,7 +292,7 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
         target,
         "discover",
         report.summary,
-        { adapter: report.adapter, available: report.available, evidence: report.evidence },
+        { adapter: report.adapter, available: report.available, evidence: report.evidence, ...(report.adapter === "grok" && acts.length > 0 ? { acts } : {}) },
         now(),
       );
     }
@@ -286,12 +301,13 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
 
   // The Grok CLI starts a session and searches the web, which takes far longer than the other stages.
   // It starts the moment the Scout is known and has its own budget, so the reveal below does not wait for it.
-  const discovering: Promise<Person[]> | null =
+  const discovering: Promise<Observed<Person[]>> | null =
     !fixture && !(useGraph && scout.user_id)
-      ? liveOrRecorded(
+      ? observed(
+          db,
           env,
           questId,
-          "discover",
+          grokDiscoverProbe,
           () =>
             discoverWithGrokCli(
               grok,
@@ -309,12 +325,37 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
       : null;
   discovering?.catch(() => undefined);
 
+  // The scenario names the Helper, but the model still ranks them against the rest of the Scout's contacts,
+  // so the pick is a visible decision. It runs while the reveal below holds.
+  const helperPool =
+    !fixture && !useGraph && options.scenario && exampleHelper && options.scenario.network.length > 0
+      ? [exampleHelper, ...options.scenario.network]
+      : null;
+  const poolRanking: Promise<Observed<ModelScore[]>> | null = helperPool
+    ? observed(
+        db,
+        env,
+        questId,
+        helperRankProbe,
+        () =>
+          scoreWithLlm(
+            llm,
+            blob,
+            helperPool.map((person) => ({ name: person.name, role: person.role, company: person.company, notes: person.notes })),
+            env.stageTimeoutMs,
+          ),
+        () => scoresFromFixture(readRecorded(env)?.llm?.helper_scores),
+      )
+    : null;
+  poolRanking?.catch(() => undefined);
+
   // Hold so the requester can read who was picked before the next hop starts.
   if (!fixture && options.scenario) await (options.sleep ?? delay)(env.revealMs);
 
   const reports: AdapterReport[] = [];
   let candidates: Person[] = [];
   let discoveryDeferred = false;
+  let discoveredAct: Observed<Person[]> | null = null;
   if (useGraph && scout.user_id) {
     candidates = listOwnedContacts(db, scout.user_id);
   } else if (fixture) {
@@ -323,16 +364,18 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     // The scenario names the Helper, so nothing downstream needs Grok's list. It lands on the discover event when it is done.
     discoveryDeferred = true;
     void (async () => {
-      const found = [grokReport(await discovering)];
+      const discovered = await discovering;
+      const found = [grokReport(discovered.value)];
       if (env.octoparseEnabled) found.push(await discoverWithOctoparse(env));
-      const people = publishDiscovery(mustGetQuest(db, questId), found);
+      const people = publishDiscovery(mustGetQuest(db, questId), found, [discovered.act]);
       patchQuest(db, questId, { candidates_json: JSON.stringify(people) }, now());
     })().catch((err: unknown) => logServer(env, questId, `discover result dropped: ${err instanceof Error ? err.message : String(err)}`));
   } else if (discovering) {
-    reports.push(grokReport(await discovering));
+    discoveredAct = await discovering;
+    reports.push(grokReport(discoveredAct.value));
     if (env.octoparseEnabled) reports.push(await discoverWithOctoparse(env));
   }
-  if (!useGraph && !discoveryDeferred) candidates = publishDiscovery(quest, reports);
+  if (!useGraph && !discoveryDeferred) candidates = publishDiscovery(quest, reports, discoveredAct ? [discoveredAct.act] : []);
   patchQuest(db, questId, { candidates_json: JSON.stringify(candidates), step: "discovered" }, now());
   quest = mustGetQuest(db, questId);
   if (candidates.length === 0 && !exampleHelper) {
@@ -348,18 +391,28 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     return;
   }
 
-  let rankedHelpers;
-  let helper;
+  let rankedHelpers: RankedPerson[];
+  let helper: Person;
+  let helperActs: Act[] = [];
   if (exampleHelper) {
     helper = exampleHelper;
-    rankedHelpers = [{ person: helper, score: 100, reason: "Example CEO named in the scenario." }];
+    if (helperPool && poolRanking) {
+      const ranking = await poolRanking;
+      helperActs = [ranking.act];
+      const ranked = rankPeople(blob, helperPool, ranking.value);
+      const chosen = ranked.find((row) => row.person.name === exampleHelper.name) ?? { person: helper, score: 100, reason: "Named in the scenario." };
+      rankedHelpers = [chosen, ...ranked.filter((row) => row !== chosen)];
+    } else {
+      rankedHelpers = [{ person: helper, score: 100, reason: "Example CEO named in the scenario." }];
+    }
   } else {
-    const helperModel = fixture
-      ? scoresFromFixture(fixture.llm?.helper_scores)
-      : await liveOrRecorded(
+    const helperRanking: Observed<ModelScore[]> = fixture
+      ? replayed(rankProbe, scoresFromFixture(fixture.llm?.helper_scores))
+      : await observed(
+          db,
           env,
           questId,
-          "helpers",
+          helperRankProbe,
           () =>
             scoreWithLlm(
               llm,
@@ -369,15 +422,17 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
             ),
           () => scoresFromFixture(readRecorded(env)?.llm?.helper_scores),
         );
-    rankedHelpers = rankPeople(blob, candidates, helperModel);
+    helperActs = [helperRanking.act];
+    rankedHelpers = rankPeople(blob, candidates, helperRanking.value);
     helper = rankedHelpers[0].person;
   }
   // The profile lookup is slow and nothing waits for it. It starts as soon as the Helper is known and runs beside the rest.
   const lookingUp = useGraph
-    ? liveOrRecorded(
+    ? observed(
+        db,
         env,
         questId,
-        "discover",
+        grokProfileProbe,
         () =>
           enrichWithGrok(
             grok,
@@ -411,21 +466,26 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     vouch: `${scout.name} can introduce ${helper.name}.`,
     accept: `${helper.name} accepted.`,
   };
-  const drafting: Promise<ScenarioScript> =
+  const draftProbe: Probe = { ...modelProbe(env, "draft", "draft"), log: "draft" };
+  const rewardWords = formatMoney(quest.reward_cents, quest.currency);
+  const requesterName = options.scenario?.requester.name ?? requester?.name ?? "";
+  const drafting: Promise<Observed<ScenarioScript>> =
     fixture || !options.scenario
-      ? Promise.resolve(script)
-      : liveOrRecorded(
+      ? Promise.resolve(replayed(draftProbe, script))
+      : observed(
+          db,
           env,
           questId,
-          "draft",
+          draftProbe,
           () =>
             draftWithLlm(
               llm,
               {
-                requester: options.scenario?.requester.name ?? "",
+                requester: requesterName,
                 scout: scout.name,
                 helper: helper.name,
                 ask: blob,
+                reward: rewardWords,
                 script,
               },
               env.stageTimeoutMs,
@@ -444,10 +504,22 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     quest,
     "helpers",
     helperSummary,
-    { hop: 2, chosen: shown(options.scenario, rankedHelpers[0]), ranked: rankedHelpers.map((row) => shown(options.scenario, row)) },
+    {
+      hop: 2,
+      chosen: shown(options.scenario, rankedHelpers[0]),
+      ranked: rankedHelpers.map((row) => shown(options.scenario, row)),
+      acts: helperActs,
+    },
     now(),
   );
-  const [lines] = await Promise.all([drafting, !fixture && options.scenario ? (options.sleep ?? delay)(env.revealMs) : Promise.resolve()]);
+  const [drafted] = await Promise.all([drafting, !fixture && options.scenario ? (options.sleep ?? delay)(env.revealMs) : Promise.resolve()]);
+  const lines: ScenarioScript = {
+    ...drafted.value,
+    message:
+      drafted.value.message ||
+      `${helper.name.split(/\s+/)[0]}, ${requesterName || "someone"} is looking for help: ${structured?.summary ?? quest.text} ${rewardWords} for your time.`,
+  };
+  const via = helper.email ? "email" : helper.phone ? "sms" : helper.linkedin_url ? "linkedin" : "link";
   appendEvent(
     db,
     quest,
@@ -457,7 +529,10 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
       link,
       pin,
       vouch: lines.vouch,
-      via: helper.email ? "email" : helper.phone ? "sms" : helper.linkedin_url ? "linkedin" : "link",
+      message: lines.message,
+      // The channel is a decision the agent made from what it knows about the Helper, so it is shown as one.
+      acts: [drafted.act, { id: "channel", tool: via, model: "", ms: 0, live: true }],
+      via,
       requester: requester?.name ?? "",
       expires_at: new Date(exp).toISOString(),
       mode: env.demoMode,
@@ -469,7 +544,7 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
   );
   // The event lands when the lookup finishes, after the invite it did not hold up.
   if (lookingUp) {
-    const lookup = lookingUp.then((enrichment) => {
+    const lookup = lookingUp.then(({ value: enrichment, act }) => {
       appendEvent(
         db,
         mustGetQuest(db, questId),
@@ -477,7 +552,7 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
         enrichment.summary
           ? `Public profile for ${helper.name}: ${enrichment.summary}`
           : `No public profile was added for ${helper.name}.`,
-        { hop: 2, helper: helper.name, enrichment },
+        { hop: 2, helper: helper.name, enrichment, acts: [act] },
         now(),
       );
     });
@@ -487,14 +562,14 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
   // Human mode never plays the cast: only a real phone accepts and checks in.
   const shouldPlay = !fixture && options.scenario && options.play !== false && env.demoMode === "simulated";
   const pending = shouldPlay
-    ? playCast(db, env, secret, questId, drafting, options.sleep).catch((err: unknown) => {
+    ? playCast(db, env, secret, questId, drafting.then((result) => result.value), options.sleep).catch((err: unknown) => {
         logServer(env, questId, err instanceof Error ? err.message : String(err));
       })
     : null;
   const intro = {
     to: helper.email || helper.phone || "",
     subject: `${scout.name} can introduce ${requester?.name ?? "a friend"}`,
-    text: `${lines.vouch}\n\nAccept: ${link}`,
+    text: `${lines.message}\n\n${lines.vouch}\n\nAccept: ${link}`,
   };
   const delivery = quest.dry_run
     ? {
@@ -505,13 +580,14 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
         candidates: [],
       }
     : helper.email || helper.phone || helper.linkedin_url
-      ? await contactHelper(env, helper, intro)
-      : await deliverInvite(env, {
-          link,
-          helper,
-          scoutName: scout.name,
-          summary: lines.vouch,
-        });
+      ? await timed(db, questId, { kind: "tool", name: `delivery.${via}`, purpose: "invite" }, () => contactHelper(env, helper, intro), (report) => report.available)
+      : await timed(
+          db,
+          questId,
+          { kind: "tool", name: "delivery.link", purpose: "invite" },
+          () => deliverInvite(env, { link, helper, scoutName: scout.name, summary: lines.vouch }),
+          (report) => report.available,
+        );
   appendEvent(
     db,
     quest,

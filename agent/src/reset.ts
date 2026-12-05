@@ -22,7 +22,7 @@ export function resetDemo(db: DatabaseSync, env: Env): ResetCounts {
   };
   db.exec("BEGIN IMMEDIATE");
   try {
-    db.exec("DELETE FROM ledger; DELETE FROM stripe_payments; DELETE FROM events; DELETE FROM quests;");
+    db.exec("DELETE FROM ledger; DELETE FROM stripe_payments; DELETE FROM events; DELETE FROM calls; DELETE FROM quests;");
     db.exec("COMMIT");
   } catch (err) {
     db.exec("ROLLBACK");

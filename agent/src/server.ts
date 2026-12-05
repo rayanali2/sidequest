@@ -6,12 +6,14 @@ import { invitePage } from "./html.js";
 import { majorToCents } from "./money.js";
 import { resetDemo } from "./reset.js";
 import { contactsFromCsv, contactsFromJson, createUser, importContacts, listOwnedContacts, listUsers } from "./graph.js";
-import { allMetrics } from "./metrics.js";
+import { allMetrics, callMetrics } from "./metrics.js";
+import { parseAsk, defaultPlace, defaultRewardCents, defaultTime } from "./ask.js";
+import { cleanLine, speak, voiceEnabled } from "./voice.js";
 import { runPipeline } from "./pipeline.js";
 import type { Scenario } from "./scenario.js";
 import { acceptByToken } from "./stages/accept.js";
 import { checkIn } from "./stages/checkin.js";
-import { settleTransfers } from "./stripe.js";
+import { finishQuest } from "./outcome.js";
 import type { Person, QuestRow } from "./types.js";
 import { questResource } from "./view.js";
 
@@ -108,11 +110,11 @@ async function handle(
   const url = new URL(req.url ?? "/", env.publicBaseUrl);
   const path = url.pathname;
   if (req.method === "GET" && path === "/health") {
-    send(res, 200, { ok: true, mode: env.demoMode });
+    send(res, 200, { ok: true, mode: env.demoMode, voice: voiceEnabled(env) });
     return;
   }
   if (req.method === "GET" && path === "/metrics") {
-    send(res, 200, { runs: allMetrics(db) });
+    send(res, 200, { runs: allMetrics(db), calls: callMetrics(db) });
     return;
   }
   if (req.method === "GET" && path === "/users") {
@@ -153,18 +155,42 @@ async function handle(
     send(res, 200, { reset: resetDemo(db, env) });
     return;
   }
+  if (req.method === "POST" && path === "/voice") {
+    const body = await readJson(req);
+    const line = cleanLine(body.text);
+    if (!line) {
+      send(res, 400, { error: "text is required" });
+      return;
+    }
+    const audio = await speak(db, env, typeof body.quest === "string" ? body.quest : "", line);
+    // 204 means "speak it yourself": no key, or the call failed. The run never waits on a voice.
+    if (!audio) {
+      res.writeHead(204, cors());
+      res.end();
+      return;
+    }
+    res.writeHead(200, { "Content-Type": "audio/mpeg", "Content-Length": audio.length, "Cache-Control": "no-store", ...cors() });
+    res.end(audio);
+    return;
+  }
   if (req.method === "POST" && path === "/quests/run") {
     const body = await readJson(req);
+    const heard = stringField(body, "text");
+    // Place, time and reward are optional. What the person said fills them in, then the demo defaults do.
+    const parsed = parseAsk(heard);
     const input = {
-      text: stringField(body, "text"),
-      place: stringField(body, "place"),
-      time: stringField(body, "time"),
-      reward_cents: asReward(body.reward),
+      text: parsed.text,
+      place: typeof body.place === "string" && body.place.trim() ? body.place.trim() : parsed.place ?? defaultPlace,
+      time: typeof body.time === "string" && body.time.trim() ? body.time.trim() : parsed.time ?? defaultTime,
+      reward_cents:
+        body.reward === undefined || body.reward === null || body.reward === ""
+          ? parsed.reward_cents ?? defaultRewardCents
+          : asReward(body.reward),
       currency: typeof body.currency === "string" && body.currency.trim() ? body.currency.trim().toUpperCase() : "CAD",
       dry_run: body.dry_run === true,
     };
     const quest = createQuest(db, input, Date.now());
-    void runPipeline(db, quest.id, env, secret(), { scenario });
+    void runPipeline(db, quest.id, env, secret(), { scenario, heard });
     send(res, 202, {
       id: quest.id,
       status: quest.status,
@@ -184,7 +210,7 @@ async function handle(
     const body = await readJson(req);
     const pin = typeof body.pin === "string" ? body.pin : "";
     const result = checkIn(db, id, pin, Date.now());
-    if (result.ok) await settleTransfers(db, env, id);
+    if (result.ok) await finishQuest(db, env, id, undefined, false);
     if (!result.ok) {
       send(res, result.http, { error: result.error, quest: result.quest ? questResource(db, result.quest, env.publicBaseUrl) : undefined });
       return;
@@ -275,7 +301,7 @@ async function handle(
       pin = new URLSearchParams(raw).get("pin") ?? "";
     }
     const result = checkIn(db, found.id, pin, Date.now());
-    if (result.ok) await settleTransfers(db, env, found.id);
+    if (result.ok) await finishQuest(db, env, found.id, undefined, false);
     const wantsJson = (req.headers.accept ?? "").includes("application/json");
     if (wantsJson) {
       if (!result.ok) {
@@ -335,7 +361,12 @@ function streamEvents(req: IncomingMessage, res: ServerResponse, db: DatabaseSyn
       current.status === "EXPIRED" ||
       current.step === "stalled" ||
       current.step === "error";
-    if (terminal) {
+    // A completed run ends on one model-written sentence. Hold the end for it, but never for long.
+    const awaitingSummary =
+      current.status === "COMPLETED" &&
+      Date.now() - (current.completed_at ?? 0) < 9000 &&
+      !db.prepare("SELECT 1 AS found FROM events WHERE quest_id = ? AND stage = 'summary' LIMIT 1").get(questId);
+    if (terminal && !awaitingSummary) {
       res.write("event: end\n");
       res.write(`data: ${JSON.stringify({ status: current.status, waiting: null })}\n\n`);
       closed = true;

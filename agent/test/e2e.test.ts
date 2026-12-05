@@ -217,7 +217,7 @@ function assertSplit(quest: Resource): void {
 test("simulated mode: the AI stand-ins accept and check in, and the quest completes with an 80/20 split", async () => {
   const agent = await boot({ DEMO_MODE: "simulated" });
   const health = await json<{ ok: boolean; mode: string }>(await fetch(`${agent.base}/health`));
-  assert.deepEqual(health, { ok: true, mode: "simulated" });
+  assert.deepEqual(health, { ok: true, mode: "simulated", voice: false });
 
   const id = await startRun(agent);
   const done = await waitFor(agent, id, "COMPLETED", (quest) => quest.status === "COMPLETED");
@@ -236,12 +236,61 @@ test("simulated mode: the AI stand-ins accept and check in, and the quest comple
     "accept",
     "checkin",
     "reward",
+    "summary",
   ]);
   const accept = frames.find((frame) => frame.data.stage === "accept");
   assert.equal(accept?.data.evidence?.actor, "model");
   assert.equal(accept?.data.evidence?.simulated, true);
   const invite = frames.find((frame) => frame.data.stage === "invite");
   assert.equal(invite?.data.evidence?.mode, "simulated");
+
+  // Every hop says which tool acted. With no key they are recorded, and they say so.
+  type Act = { id: string; tool: string; live: boolean; ms: number };
+  const actsOf = (stage: string) => (frames.find((frame) => frame.data.stage === stage)?.data.evidence?.acts ?? []) as Act[];
+  assert.deepEqual(actsOf("structure").map((act) => act.id), ["understand"]);
+  assert.deepEqual(actsOf("scouts").map((act) => act.id), ["rank"]);
+  assert.deepEqual(actsOf("helpers").map((act) => act.id), ["rank"]);
+  assert.deepEqual(actsOf("invite").map((act) => act.id), ["draft", "channel"]);
+  assert.deepEqual(actsOf("summary").map((act) => act.id), ["summary"]);
+  assert.equal(actsOf("scouts")[0].live, false);
+  // The Helper is ranked against the rest of the Scout's contacts, so the pick is a real choice.
+  const ranked = frames.find((frame) => frame.data.stage === "helpers")?.data.evidence?.ranked as { name: string; reason: string }[];
+  assert.equal(ranked[0].name, "Runbo Li");
+  assert.ok(ranked.length >= 3);
+  assert.ok(ranked.every((person) => person.reason.length > 0));
+  // The drafted Helper message and the vouch reach the invite as text.
+  assert.equal(typeof invite?.data.evidence?.message, "string");
+  assert.equal(typeof invite?.data.evidence?.vouch, "string");
+
+  // The summary ends the stream, ahead of the end frame, and /metrics counts every call.
+  const summaryAt = frames.findIndex((frame) => frame.data.stage === "summary");
+  assert.equal(frames[summaryAt + 1]?.event, "end");
+  const metrics = await json<{ runs: { model_calls: number }[]; calls: { by_name: { name: string; count: number }[]; totals: { model_calls: number } } }>(
+    await fetch(`${agent.base}/metrics`),
+  );
+  assert.ok(metrics.calls.totals.model_calls >= 5);
+  assert.ok(metrics.calls.by_name.some((row) => row.name === "openrouter.rank" && row.count >= 2));
+  assert.ok(metrics.runs[0].model_calls >= 5);
+});
+
+test("a dictated ask with filler, a time and a reward becomes a clean quest", async () => {
+  const agent = await boot({ DEMO_MODE: "simulated" });
+  const response = await fetch(`${agent.base}/quests/run`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: "Um, so I need an intro to a CEO tomorrow afternoon, I'll pay thirty dollars, thanks" }),
+  });
+  assert.equal(response.status, 202);
+  const { id } = await json<{ id: string }>(response);
+  const quest = await waitFor(agent, id, "an invite", (row) => Boolean(row.invite_url));
+  assert.equal((quest as unknown as { ask: { text: string; time: string } }).ask.time, "tomorrow afternoon");
+  assert.equal((quest as unknown as { reward: { total_cents: number } }).reward.total_cents, 3000);
+  assert.equal((quest as unknown as { ask: { text: string } }).ask.text.startsWith("Um"), false);
+  const { frames } = await readStream(agent, id, { stopAfter: 1 });
+  const evidence = frames[0].data.evidence as { heard: string; ask: { reward_cents: number; place: string } };
+  assert.match(evidence.heard, /^Um, so/);
+  assert.equal(evidence.ask.reward_cents, 3000);
+  assert.equal(evidence.ask.place, "Toronto");
 });
 
 test("an event stream that drops resumes from Last-Event-ID without losing or repeating events", async () => {
