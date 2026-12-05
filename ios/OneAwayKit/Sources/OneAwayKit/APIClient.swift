@@ -41,6 +41,13 @@ public struct APIClient: Sendable {
     public func createFriendInvite() async throws -> FriendInvite { try await post("invites/friend") }
     public func confirmFriend(_ id: Int) async throws -> Friendship { try await post("friends/\(id)/confirm") }
 
+    /// Ignore a pending request or remove a friend. Routing through them stops at once.
+    public func removeFriend(_ id: Int) async throws {
+        var request = URLRequest(url: url("friends/\(id)"))
+        request.httpMethod = "DELETE"
+        let _: Nothing = try await send(request)
+    }
+
     // MARK: Quests
 
     public func splitPreview(rewardCents: Int, currency: String) async throws -> Split {
@@ -53,6 +60,11 @@ public struct APIClient: Sendable {
     /// The one button. Safe to call twice: the second call returns the running quest.
     public func run(_ id: UUID) async throws -> Quest { try await post("quests/\(id.apiString)/run") }
     public func cancel(_ id: UUID) async throws -> Quest { try await post("quests/\(id.apiString)/cancel") }
+
+    /// A new time, place or call link, before check-in. A Helper who already said yes is asked again.
+    public func reschedule(_ id: UUID, _ changes: Reschedule) async throws -> Quest {
+        try await post("quests/\(id.apiString)/reschedule", body: changes)
+    }
     public func scoutLink(_ id: UUID) async throws -> ScoutLink { try await post("quests/\(id.apiString)/scout-link") }
     public func receipt(_ id: UUID) async throws -> Receipt { try await get("quests/\(id.apiString)/receipt") }
 
@@ -131,6 +143,7 @@ public struct APIClient: Sendable {
             (data, status) = try await perform(request, with: fresh)
         }
         guard (200..<300).contains(status) else { throw APIError.from(status: status, body: data) }
+        if T.self == Nothing.self { return Nothing() as! T }  // 204: nothing to read
         do {
             return try OneAwayJSON.decoder().decode(T.self, from: data)
         } catch {
@@ -154,6 +167,9 @@ public struct APIClient: Sendable {
         }
     }
 }
+
+/// The answer to a call that returns no body.
+struct Nothing: Decodable {}
 
 extension UUID {
     /// Django prints UUIDs in lowercase.

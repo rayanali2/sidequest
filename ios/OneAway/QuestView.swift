@@ -6,6 +6,9 @@ import SwiftUI
 struct QuestView: View {
     @State var model: QuestModel
     @Environment(\.scenePhase) private var scenePhase
+    @State private var showingCheckin = false
+    @State private var rescheduling = false
+    @State private var confirmingCancel = false
 
     var body: some View {
         List {
@@ -42,13 +45,20 @@ struct QuestView: View {
             if let problem = model.problem, model.status != .created {
                 Section { Text(problem).foregroundStyle(.red) }
             }
+            meetupSection
+            if model.status.isFinal {
+                Section {
+                    NavigationLink("Receipt") { ReceiptView(questID: model.quest.id) }
+                }
+            }
 
             Section {
                 if model.timeline.rows.isEmpty {
                     Text(model.status == .created ? "Nothing has happened yet." : "Waiting for the first step…")
                         .foregroundStyle(.secondary)
                 }
-                ForEach(model.timeline.rows) { row in
+                // Newest first: the step that just happened is always on screen, without scrolling.
+                ForEach(model.timeline.rows.reversed()) { row in
                     TimelineRowView(row: row)
                 }
             } header: {
@@ -61,6 +71,32 @@ struct QuestView: View {
         }
         .navigationTitle("Quest")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if !model.status.isFinal {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        if model.status != .checkedIn && model.status != .created {
+                            Button("Reschedule", systemImage: "calendar") {
+                                model.problem = nil
+                                rescheduling = true
+                            }
+                        }
+                        Button("Cancel quest", systemImage: "xmark.circle", role: .destructive) { confirmingCancel = true }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .accessibilityLabel("More")
+                }
+            }
+        }
+        .confirmationDialog("Cancel this quest?", isPresented: $confirmingCancel, titleVisibility: .visible) {
+            Button("Cancel quest", role: .destructive) { Task { await model.cancel() } }
+            Button("Keep it", role: .cancel) {}
+        } message: {
+            Text("Everyone's link stops working and they're told. No reward goes out, and any card hold is released.")
+        }
+        .sheet(isPresented: $showingCheckin) { CheckinView(model: model) }
+        .sheet(isPresented: $rescheduling) { RescheduleView(model: model) }
         .refreshable { await model.refresh() }
         .task {
             model.follow()
@@ -72,6 +108,44 @@ struct QuestView: View {
             if phase == .active { model.follow() } else if phase == .background { model.pause() }
         }
         .onDisappear { model.pause() }
+    }
+
+    /// Once a Helper has said yes: who, where and when, then check in (in person) and confirm.
+    @ViewBuilder
+    private var meetupSection: some View {
+        if let meetup = model.quest.meetup, !model.status.isFinal {
+            Section("Meetup") {
+                LabeledContent("Helper", value: meetup.helper.displayName)
+                if let brief = meetup.brief {
+                    Text(brief.brief).font(.subheadline)
+                }
+                if model.quest.mode == .remote, let link = URL(string: model.quest.callLink), !model.quest.callLink.isEmpty {
+                    Link(destination: link) { Label("Open the call", systemImage: "video") }
+                }
+                if model.quest.needsCheckin {
+                    Button {
+                        showingCheckin = true
+                    } label: {
+                        Label("Show check-in code", systemImage: "qrcode")
+                    }
+                }
+                if model.quest.canConfirm {
+                    Button {
+                        Task { await model.confirm() }
+                    } label: {
+                        Label("It happened", systemImage: "checkmark.circle.fill")
+                    }
+                    .disabled(model.working)
+                    if meetup.helperConfirmed {
+                        Text("\(meetup.helper.displayName) confirmed. Waiting for you.").font(.footnote).foregroundStyle(.secondary)
+                    }
+                } else if meetup.requesterConfirmed && !meetup.helperConfirmed {
+                    Label("You confirmed. Waiting for \(meetup.helper.displayName) to confirm.", systemImage: "hourglass")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
     }
 
     @ViewBuilder

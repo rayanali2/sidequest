@@ -12,13 +12,17 @@
 		1AAB936EF01402C4342074B9 /* RequesterFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 197607821F36CC133F297F5F /* RequesterFlowTests.swift */; };
 		35B5BDEC3ED77F7BD281048B /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56369B7C360DA5A96ACD2C24 /* ContentView.swift */; };
 		49A6614C12C56A81E512182F /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = DFD2465F323620F5F76B72B5 /* Supabase */; };
+		7E9DD991B8C011258DF149AC /* CheckinView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A0B72B5C5D2126839F28887 /* CheckinView.swift */; };
 		803B23302DB5756C38FBB5B4 /* OneAwayApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 820AA2A43B1E079038013538 /* OneAwayApp.swift */; };
+		93259A1437F82672FECC1461 /* ReceiptView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B29B45C57B7AF2E19831861B /* ReceiptView.swift */; };
 		9E80EDD47716FBBDA5CAD6D2 /* QuestView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1505A3D23DE3727932636B4A /* QuestView.swift */; };
 		A99FD415686515D02FD816A9 /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C86408887E1264A1C900F871 /* SignInView.swift */; };
 		B37387705F84A56354D71E67 /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85A573DABDE8D687E46F10FD /* SessionStore.swift */; };
 		B8C19CE94DBF75F1E6EB5B23 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = C87616E8819ADB4CC084E052 /* AppConfig.swift */; };
 		DD609631D01640074550FBF7 /* OneAwayKit in Frameworks */ = {isa = PBXBuildFile; productRef = 46334BA15B8532B30494C2E3 /* OneAwayKit */; };
+		E0BA42657E680775BAA905F5 /* RescheduleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67BCEA01BCD6EA1A13846072 /* RescheduleView.swift */; };
 		E2C3B5F69360E74B2DF0803E /* QuestModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61905961C640D4E56301B63C /* QuestModel.swift */; };
+		ED37E98DF044EE4488BE40F5 /* FriendsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 899723263C342C5492903179 /* FriendsView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -36,14 +40,18 @@
 		1505A3D23DE3727932636B4A /* QuestView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuestView.swift; sourceTree = "<group>"; };
 		16A2E7EE14857837CA295459 /* OneAway.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = OneAway.entitlements; sourceTree = "<group>"; };
 		197607821F36CC133F297F5F /* RequesterFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RequesterFlowTests.swift; sourceTree = "<group>"; };
+		1A0B72B5C5D2126839F28887 /* CheckinView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckinView.swift; sourceTree = "<group>"; };
 		33FBED8B30E2AFD5247188C7 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		377B7D68AB52FFD825FE46F7 /* OneAwayKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = OneAwayKit; path = OneAwayKit; sourceTree = SOURCE_ROOT; };
 		3DBC5BCBEB5BB19630F7F625 /* OneAway.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OneAway.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		56369B7C360DA5A96ACD2C24 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		61905961C640D4E56301B63C /* QuestModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuestModel.swift; sourceTree = "<group>"; };
+		67BCEA01BCD6EA1A13846072 /* RescheduleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RescheduleView.swift; sourceTree = "<group>"; };
 		820AA2A43B1E079038013538 /* OneAwayApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OneAwayApp.swift; sourceTree = "<group>"; };
 		85A573DABDE8D687E46F10FD /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
+		899723263C342C5492903179 /* FriendsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FriendsView.swift; sourceTree = "<group>"; };
 		9F8364D1EEE2595FA9A77AB3 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		B29B45C57B7AF2E19831861B /* ReceiptView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptView.swift; sourceTree = "<group>"; };
 		C86408887E1264A1C900F871 /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
 		C87616E8819ADB4CC084E052 /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
 		EA39BBE9F5002EEBB9684E57 /* OneAwayUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = OneAwayUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -102,7 +110,9 @@
 			isa = PBXGroup;
 			children = (
 				C87616E8819ADB4CC084E052 /* AppConfig.swift */,
+				1A0B72B5C5D2126839F28887 /* CheckinView.swift */,
 				56369B7C360DA5A96ACD2C24 /* ContentView.swift */,
+				899723263C342C5492903179 /* FriendsView.swift */,
 				9F8364D1EEE2595FA9A77AB3 /* HomeView.swift */,
 				33FBED8B30E2AFD5247188C7 /* Info.plist */,
 				F131D87CDE741A7EC16B2D94 /* NewQuestView.swift */,
@@ -110,6 +120,8 @@
 				820AA2A43B1E079038013538 /* OneAwayApp.swift */,
 				61905961C640D4E56301B63C /* QuestModel.swift */,
 				1505A3D23DE3727932636B4A /* QuestView.swift */,
+				B29B45C57B7AF2E19831861B /* ReceiptView.swift */,
+				67BCEA01BCD6EA1A13846072 /* RescheduleView.swift */,
 				85A573DABDE8D687E46F10FD /* SessionStore.swift */,
 				C86408887E1264A1C900F871 /* SignInView.swift */,
 			);
@@ -210,12 +222,16 @@
 			buildActionMask = 2147483647;
 			files = (
 				B8C19CE94DBF75F1E6EB5B23 /* AppConfig.swift in Sources */,
+				7E9DD991B8C011258DF149AC /* CheckinView.swift in Sources */,
 				35B5BDEC3ED77F7BD281048B /* ContentView.swift in Sources */,
+				ED37E98DF044EE4488BE40F5 /* FriendsView.swift in Sources */,
 				0EDF2EDAF4471AEB1C9A985C /* HomeView.swift in Sources */,
 				175B74FED032F0836AAC72E3 /* NewQuestView.swift in Sources */,
 				803B23302DB5756C38FBB5B4 /* OneAwayApp.swift in Sources */,
 				E2C3B5F69360E74B2DF0803E /* QuestModel.swift in Sources */,
 				9E80EDD47716FBBDA5CAD6D2 /* QuestView.swift in Sources */,
+				93259A1437F82672FECC1461 /* ReceiptView.swift in Sources */,
+				E0BA42657E680775BAA905F5 /* RescheduleView.swift in Sources */,
 				B37387705F84A56354D71E67 /* SessionStore.swift in Sources */,
 				A99FD415686515D02FD816A9 /* SignInView.swift in Sources */,
 			);

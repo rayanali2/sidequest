@@ -101,6 +101,21 @@ final class ClientTests: XCTestCase {
         }
     }
 
+    func testRescheduleSendsOnlyWhatChangedAndRemoveFriendNeedsNoBody() async throws {
+        let quest = try fixture("quest_accepted")
+        let (session, key) = StubProtocol.session { request in
+            request.httpMethod == "DELETE" ? .init(status: 204) : .init(body: quest)
+        }
+        let client = APIClient(baseURL: base, credentials: StaticCredentials(.bearer("t")), session: session)
+        _ = try await client.reschedule(questID, Reschedule(location: "Front desk"))
+        try await client.removeFriend(7)
+        let sent = StubProtocol.requests(key)
+        XCTAssertEqual(sent.map { $0.url!.path }, ["/api/quests/\(questID.apiString)/reschedule", "/api/friends/7"])
+        XCTAssertEqual(sent.map { $0.httpMethod }, ["POST", "DELETE"])
+        let body = try XCTUnwrap(sent[0].httpBodyStream.map { Data(reading: $0) } ?? sent[0].httpBody)
+        XCTAssertEqual(try JSONSerialization.jsonObject(with: body) as? [String: String], ["location": "Front desk"])
+    }
+
     func testCreateSendsTheDraftAndRunConfirmAndPaymentHitTheirPaths() async throws {
         let quest = try fixture("quest_created"), confirm = try fixture("confirm"), payment = try fixture("payment")
         let split = try fixture("split_preview")

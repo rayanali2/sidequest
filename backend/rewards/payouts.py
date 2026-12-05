@@ -189,7 +189,9 @@ def share_view(row: LedgerEntry | None) -> dict | None:
         "simulated": True,  # Stripe test mode at most: never real money
         "status": row.status,
         "transfer_id": row.stripe_transfer_id or None,
-        "label": f"{role} share: {money_text(row.amount_cents, row.currency)} · {state} · Stripe test mode",
+        # Without Stripe the share is only a ledger line: "simulated" says it all.
+        "label": f"{role} share: {money_text(row.amount_cents, row.currency)} · {state}"
+        + (" · Stripe test mode" if gateway.enabled() else ""),
     }
 
 

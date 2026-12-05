@@ -60,14 +60,14 @@ class ReceiptTests(TestCase):
         self.assertIsNone(body["vouch"])
         self.assertNotIn("Runbo", str(body))
         self.assertFalse(body["reward"]["allocated"])
-        self.assertIn("Paid only when both people confirm: $16.00 CAD to the Helper", body["reward"]["message"])
+        self.assertIn("Released only when both people confirm: $16.00 CAD to the Helper", body["reward"]["message"])
 
     def test_cancelled_quest_says_no_reward_was_paid(self) -> None:
         accept(pick(self, self.runbo))
         lifecycle.cancel(Quest.objects.get(pk=self.quest.pk), actor="Rayan")
         body = self.receipt()
         self.assertEqual(body["outcome"]["label"], "Cancelled")
-        self.assertEqual(body["reward"]["message"], "No reward was paid: the quest was cancelled.")
+        self.assertEqual(body["reward"]["message"], "No reward went out: the quest was cancelled.")
         self.assertEqual(body["reward"]["shares"], [])
         self.assertTrue(body["summary"]["text"].startswith("Rayan cancelled this quest."))
 

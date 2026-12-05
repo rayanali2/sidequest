@@ -10,6 +10,7 @@ struct HomeView: View {
     @State private var loaded = false
     @State private var problem: String?
     @State private var composing = false
+    @State private var showingFriends = false
     @State private var path: [Opened] = []
 
     /// A quest pushed onto the stack, with why its run didn't start (if it didn't).
@@ -43,6 +44,7 @@ struct HomeView: View {
                     NavigationLink(value: Opened(quest: quest)) { QuestRow(quest: quest) }
                 }
             }
+            .navigationDestination(isPresented: $showingFriends) { FriendsView() }
             .navigationDestination(for: Opened.self) { opened in
                 QuestView(model: QuestModel(quest: opened.quest, session: session, startProblem: opened.startProblem))
             }
@@ -54,6 +56,7 @@ struct HomeView: View {
                 }
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
+                        Button("Friends", systemImage: "person.2") { showingFriends = true }
                         Button("Sign out", role: .destructive) { Task { await session.signOut() } }
                     } label: {
                         Image(systemName: "person.crop.circle")

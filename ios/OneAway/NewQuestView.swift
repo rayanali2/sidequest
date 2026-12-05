@@ -192,7 +192,7 @@ struct SplitPreview: View {
             if let split {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(split.total.text) → \(split.helper.text) Helper / \(split.scout.text) Scout")
-                    Text("Stripe test mode. Not real money. Paid only when you both confirm it happened.")
+                    Text("Stripe test mode. Not real money. Released only when you both confirm it happened.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
