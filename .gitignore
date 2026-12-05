@@ -1,0 +1,26 @@
+# Secrets: keys live in local .env files only
+.env
+.env.*
+!.env.example
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+
+# Python (backend/)
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.sqlite3
+backend/staticfiles/
+
+# Node (web/, agent/ have their own too)
+node_modules/
+
+# Xcode (ios/)
+xcuserdata/
+DerivedData/
+*.xcuserstate
