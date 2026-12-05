@@ -213,8 +213,7 @@ export async function asVisitor(
 /** PKCE for the Google redirect: the verifier waits in an httpOnly cookie until Supabase sends the code back. */
 export async function startPkce(): Promise<string> {
   const verifier = randomBytes(48).toString("base64url");
-  // Long enough for someone to find the sign-in email and tap its link.
-  (await cookies()).set(VERIFIER, verifier, await options(3600));
+  (await cookies()).set(VERIFIER, verifier, await options(600));
   return createHash("sha256").update(verifier).digest("base64url");
 }
 

@@ -46,6 +46,7 @@ REFRESH: dict[str, dict] = {}  # refresh token -> user
 CODES: dict[str, dict] = {}  # one-time auth code -> {user, challenge}
 LINKS: dict[str, str] = {}  # email -> the link the sign-in email would carry
 PASSWORDS: dict[str, str] = {}  # email -> password, for accounts made through /signup
+NAMES: dict[str, str] = {}  # email -> the name given at sign-up (user_metadata.full_name)
 
 
 def b64(data: bytes) -> str:
@@ -127,12 +128,14 @@ def handle(path: str, query: dict, body: dict) -> tuple[int, dict]:
         if email in PASSWORDS:
             return 422, {"error_code": "user_already_exists", "msg": "User already registered"}
         PASSWORDS[email] = password
-        return 200, session(person(email))
+        name = str((body.get("data") or {}).get("full_name") or "").strip()
+        NAMES[email] = name
+        return 200, session({"email": email, "name": name} if name else person(email))
     if path == "/auth/v1/token" and query.get("grant_type") == ["password"]:
         email = str(body.get("email", "")).strip().lower()
         if PASSWORDS.get(email) != str(body.get("password", "")) or email not in PASSWORDS:
             return 400, {"error_code": "invalid_credentials", "msg": "Invalid login credentials"}
-        return 200, session(person(email))
+        return 200, session({"email": email, "name": NAMES[email]} if NAMES.get(email) else person(email))
     if path == "/auth/v1/logout":  # Supabase says 204; this writes a body, so 200. Nothing to forget here.
         return 200, {}
     if path == "/auth/v1/token" and query.get("grant_type") == ["refresh_token"]:
