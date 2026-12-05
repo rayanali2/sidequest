@@ -1664,6 +1664,7 @@ components:
       - scout_picked
       - dispatched
       - invite_sent
+      - send_failed
       - scout_opened
       - helper_opened
       - opted_out
@@ -1711,6 +1712,7 @@ components:
         * `scout_picked` - Scout Picked
         * `dispatched` - Dispatched
         * `invite_sent` - Invite Sent
+        * `send_failed` - Send Failed
         * `scout_opened` - Scout Opened
         * `helper_opened` - Helper Opened
         * `opted_out` - Opted Out
