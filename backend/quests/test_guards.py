@@ -162,7 +162,7 @@ class ConsentAndSuppressionTests(TestCase):
     def test_send_for_me_never_emails_someone_who_opted_out_after_the_vouch(self) -> None:
         scout.vouch(self.route, contact_id=self.runbo.pk, new_person=None, text="Runbo fits")
         Suppression.suppress(self.runbo.email, None)
-        with mock.patch("quests.scout.send_email") as email, mock.patch("quests.scout.send_sms") as sms:
+        with mock.patch("core.messaging.send_email") as email, mock.patch("core.messaging.send_sms") as sms:
             with self.assertRaises(InvalidTransition):
                 scout.forward(self.route, channel="SEND_FOR_ME")
         email.assert_not_called()
@@ -170,12 +170,13 @@ class ConsentAndSuppressionTests(TestCase):
 
     def test_stand_in_message_names_the_scout_only_with_mention_allowed(self) -> None:
         scout.vouch(self.route, contact_id=self.runbo.pk, new_person=None, text="Runbo fits")
-        with mock.patch("quests.scout.send_email", return_value=SENT) as email:
+        with mock.patch("core.messaging.send_email", return_value=SENT) as email:
             scout.forward(self.route, channel="SEND_FOR_ME", stand_in=True)
         self.assertIn("Sent by an AI stand-in for a friend of Rayan.", email.call_args.args[2])
         self.assertNotIn("Rythm", email.call_args.args[2])
         RoutingConsent.objects.filter(scout=self.rythm, requester=self.rayan).update(mention_allowed=True)
-        with mock.patch("quests.scout.send_email", return_value=SENT) as email:
+        Invite.objects.filter(role="HELPER").update(created_at=timezone.now() - timedelta(minutes=5))
+        with mock.patch("core.messaging.send_email", return_value=SENT) as email:
             scout.forward(self.route, channel="SEND_FOR_ME", stand_in=True)
         self.assertIn("Sent by an AI stand-in for Rythm.", email.call_args.args[2])
 

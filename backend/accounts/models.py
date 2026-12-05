@@ -13,6 +13,8 @@ class User(AbstractUser):
     supabase_sub = models.CharField(max_length=64, unique=True, null=True, blank=True)
     display_name = models.CharField(max_length=120, blank=True)
     photo_url = models.URLField(blank=True)
+    # Optional, E.164. Only used to text this person their own Scout link; never shown to anyone else.
+    phone = models.CharField(max_length=32, blank=True)
     # Scout-level consent (SID-144): may OneAway look up public work info about my contacts?
     enrichment_allowed = models.BooleanField(default=False)
     # Seeded/rehearsal personas (SID-33). `seed_demo --reset` deletes these and everything they own.

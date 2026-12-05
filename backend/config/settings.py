@@ -159,6 +159,10 @@ RESEND_FROM = os.environ.get("RESEND_FROM", "")
 TWILIO_ACCOUNT_SID = os.environ.get("TWILIO_ACCOUNT_SID", "")
 TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN", "")
 TWILIO_FROM = os.environ.get("TWILIO_FROM", "")
+# A Twilio trial account only delivers to numbers verified in its console. List them here (E.164, comma
+# separated) so everyone else goes straight to email instead of waiting on a text that never arrives.
+# "*" = any number (a paid account).
+TWILIO_VERIFIED_NUMBERS = set(env_list("TWILIO_VERIFIED_NUMBERS"))
 
 # Stripe, TEST MODE ONLY (SID-136). No secret key: cash quests use the simulated ledger alone. With a
 # test key, the Requester's card is held before dispatch and charged only on COMPLETED (rewards/payments.py).

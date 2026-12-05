@@ -118,3 +118,40 @@ def helper_invite(route: Route, link: str, expires_at: datetime, *, stand_in: bo
         text=text,
         html=_html(lines, button=("See the request", link), footer=footer),
     )
+
+
+# --- Texts (SID-117): the same wording rules, short, with the link last so it's never cut -------------------
+
+
+def _short(text: str, limit: int) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def _short_share(quest: Quest, role: str) -> str:
+    from quests.scout import reward_view
+
+    reward = reward_view(quest, role)
+    if reward["type"] == "CASH":
+        return f" ${reward['share_cents'] / 100:,.2f} {reward['currency']} for you (Stripe test mode)."
+    return ""
+
+
+def scout_sms(quest: Quest, link: str) -> str:
+    requester = _first(quest.requester.display_name, "A friend")
+    ask = _short((quest.structured or {}).get("structured_ask") or quest.ask, 90)
+    return f"{requester} needs a quick favor: {ask}.{_short_share(quest, 'SCOUT')} Pick someone and vouch: {link}"
+
+
+def helper_sms(route: Route, link: str, *, stand_in: bool = False) -> str:
+    from quests.scout import referrer_label, stand_in_for
+
+    quest = route.quest
+    requester = _first(quest.requester.display_name, "a friend")
+    referrer = referrer_label(route)
+    ask = _short((quest.structured or {}).get("structured_ask") or quest.ask, 90)
+    prefix = f"AI stand-in for {stand_in_for(route)}: " if stand_in else ""
+    return (
+        f"{prefix}{referrer[0].upper()}{referrer[1:]} referred you for {requester}'s request: {ask}."
+        f"{_short_share(quest, 'HELPER')} Details, accept or opt out: {link}"
+    )

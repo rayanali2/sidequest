@@ -382,7 +382,7 @@ class ForwardTwiceTests(TestCase):
     def test_share_then_send_for_me_is_one_forward_two_channel_events(self) -> None:
         build_world(self)
         pick(self, self.runbo, forward="COPY")
-        with mock.patch("quests.scout.send_email", return_value=SendResult(True, "EMAIL")):
+        with mock.patch("core.messaging.send_email", return_value=SendResult(True, "EMAIL")):
             result = scout.forward(self.route, channel="SEND_FOR_ME")
         self.assertEqual(result["status"], "FORWARDED")
         self.assertEqual(Event.objects.filter(type="route_forwarded").count(), 1)
