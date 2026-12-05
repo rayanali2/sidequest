@@ -11,6 +11,7 @@ import { runPipeline } from "./pipeline.js";
 import type { Scenario } from "./scenario.js";
 import { acceptByToken } from "./stages/accept.js";
 import { checkIn } from "./stages/checkin.js";
+import { settleTransfers } from "./stripe.js";
 import type { Person, QuestRow } from "./types.js";
 import { questResource } from "./view.js";
 
@@ -183,6 +184,7 @@ async function handle(
     const body = await readJson(req);
     const pin = typeof body.pin === "string" ? body.pin : "";
     const result = checkIn(db, id, pin, Date.now());
+    if (result.ok) await settleTransfers(db, env, id);
     if (!result.ok) {
       send(res, result.http, { error: result.error, quest: result.quest ? questResource(db, result.quest, env.publicBaseUrl) : undefined });
       return;
@@ -273,6 +275,7 @@ async function handle(
       pin = new URLSearchParams(raw).get("pin") ?? "";
     }
     const result = checkIn(db, found.id, pin, Date.now());
+    if (result.ok) await settleTransfers(db, env, found.id);
     const wantsJson = (req.headers.accept ?? "").includes("application/json");
     if (wantsJson) {
       if (!result.ok) {

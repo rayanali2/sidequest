@@ -144,7 +144,7 @@ Scout onboarding and privacy for the v5 story: a Scout onboards once and connect
 
 Stand-in labeling for this scenario: if Rythm Panchal does not supply the vouch before the demo window closes, the vouch is an AI stand-in. If Runbo Li does not accept on a phone before the demo window closes, the acceptance is an AI stand-in. If both time out, name both in one sentence: “Both Rythm Panchal's vouch and Runbo Li's acceptance were AI stand-ins.”
 
-Money language for this scenario: say “Stripe in test mode — test card, no real money” whenever the reward appears. Even when a rehearsal build records the split in a local test ledger, do not present it as a real payout.
+Money language for this scenario: say “Stripe in test mode — test card, no real money” whenever the reward appears. Even when a rehearsal build records the split in a local test ledger, do not present it as a real payout. With `STRIPE_SECRET_KEY` (sk_test_) in `agent/.env`, the receipt shows the Stripe test PaymentIntent id; without it, or if Stripe errors, the run falls back to the simulated ledger.
 
 Tell judges when a participant is pre-arranged: “We pre-arranged willing participants for a live room demo, but the routing, link acceptance, check-in, and receipt are happening live. If either person does not answer in the demo window, the answer is labeled AI stand-in.”
 

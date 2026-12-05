@@ -1,0 +1,303 @@
+"""What a Scout can do from their signed link (SID-76..81). No account needed.
+
+The Scout sees the ask, their share and QuestMaster's suggestions from their OWN contacts, picks a
+Helper (or names someone new), writes a one-line vouch that QuestMaster checks (at most one
+clarification; it never certifies truth), and forwards. Server guards keep roles pairwise distinct,
+honour the do-not-contact list, and never expose the Helper's contact details to the Requester.
+"""
+
+from __future__ import annotations
+
+from django.db import transaction
+from rest_framework.exceptions import ValidationError
+
+from contacts import identity
+from contacts.models import Contact, Suppression
+from core.errors import InvalidTransition
+from core.messaging import send_email, send_sms
+from questmaster.fallbacks import vouch_check_fallback, with_fallback
+from questmaster.llm import data_block
+from quests.event_types import EventType
+from quests.events import record_event, sanitize_text
+from quests.models import Invite, Quest, Route
+from quests.state import transition, transition_route
+from quests.tokens import invite_url, mint_invite
+from rewards.split import split_reward
+
+OPEN_FOR_SCOUT = (Route.Status.PENDING, Route.Status.VOUCHED)
+
+
+def reward_view(quest: Quest, role: str) -> dict:
+    if quest.reward_type == Quest.RewardType.CASH:
+        split = split_reward(quest.reward_cents, quest.currency, quest.helper_share_pct)
+        share = split.scout_cents if role == "SCOUT" else split.helper_cents
+        return {
+            "type": "CASH",
+            "simulated": True,
+            "currency": split.currency,
+            "total_cents": split.total_cents,
+            "share_cents": share,
+            "label": "Stripe test mode, not real money",
+        }
+    if quest.reward_type == Quest.RewardType.PERK and quest.perk:
+        return {"type": "PERK", "perk": quest.perk, "label": quest.perk}
+    return {"type": "FREE", "label": "No cash reward"}
+
+
+def _suggestions(route: Route) -> list[dict]:
+    """QuestMaster's picks, refreshed from the Scout's own contacts (deleted/declined/suppressed dropped)."""
+    ids = [s.get("contact_id") for s in route.suggested_contacts or []]
+    contacts = {c.pk: c for c in Contact.objects.filter(owner=route.scout, pk__in=ids)}
+    rows = []
+    for entry in route.suggested_contacts or []:
+        contact = contacts.get(entry.get("contact_id"))
+        if contact is None or contact.pk in (route.declined_helpers or []) or not allowed_helper(route, contact):
+            continue
+        rows.append(
+            {
+                "contact_id": contact.pk,
+                "display_name": contact.display_name,
+                "title": contact.title or None,
+                "company": contact.company or None,
+                "reason": entry.get("reason", ""),
+                "evidence": entry.get("evidence", []),
+                "confidence": entry.get("confidence", "medium"),
+            }
+        )
+    return rows
+
+
+def scout_card(route: Route) -> dict:
+    quest = route.quest
+    is_open = route.status in OPEN_FOR_SCOUT and not quest.is_final
+    return {
+        "status": "OPEN" if is_open else "CLOSED",
+        "message": None if is_open else "Thanks, this quest has moved on.",
+        "requester": {"display_name": quest.requester.display_name or "A friend"},
+        "quest": {
+            "ask": quest.ask,
+            "mode": quest.mode,
+            "location": quest.location,
+            "window_start": quest.window_start,
+            "window_end": quest.window_end,
+            "duration_minutes": quest.duration_minutes,
+        },
+        "reward": reward_view(quest, "SCOUT"),
+        "suggested_helpers": _suggestions(route) if is_open else [],
+        "stand_in": route.actor == Route.Actor.STAND_IN,
+        "clarification": (route.vouch_check or {}).get("clarification")
+        if route.status == Route.Status.PENDING
+        else None,
+    }
+
+
+def allowed_helper(route: Route, contact: Contact) -> bool:
+    """Pairwise-distinct roles and the do-not-contact list (SID-81)."""
+    hashes = set(contact.identifier_hashes())
+    quest = route.quest
+    blocked = set(identity.identifier_hashes(quest.requester.email, None)) | set(
+        identity.identifier_hashes(route.scout.email, None)
+    )
+    # Anyone already invited on another route of this quest isn't asked twice.
+    for other in Route.objects.filter(quest=quest, helper_contact__isnull=False).exclude(pk=route.pk):
+        if contact.pk and other.helper_contact_id == contact.pk:
+            return False
+        blocked.update(other.helper_contact.identifier_hashes())
+    if hashes & blocked:
+        return False
+    return not Suppression.is_suppressed(list(hashes))
+
+
+def search_own_contacts(route: Route, query: str) -> list[dict]:
+    contacts = Contact.objects.filter(owner=route.scout).order_by("display_name")
+    if query:
+        contacts = (
+            contacts.filter(display_name__icontains=query)
+            | contacts.filter(title__icontains=query)
+            | contacts.filter(company__icontains=query)
+        )
+    rows = []
+    for contact in contacts[:50]:
+        if contact.pk in (route.declined_helpers or []) or not allowed_helper(route, contact):
+            continue
+        rows.append(
+            {
+                "contact_id": contact.pk,
+                "display_name": contact.display_name,
+                "title": contact.title or None,
+                "company": contact.company or None,
+            }
+        )
+    return rows
+
+
+def _resolve_helper(route: Route, contact_id: int | None, new_person: dict | None) -> tuple[Contact, str]:
+    if contact_id:
+        contact = Contact.objects.filter(owner=route.scout, pk=contact_id).first()
+        if contact is None:
+            raise ValidationError({"contact_id": ["That isn't one of your contacts."]})
+        suggested = {s.get("contact_id") for s in route.suggested_contacts or []}
+        choice = Route.HelperChoice.SUGGESTED if contact.pk in suggested else Route.HelperChoice.SCOUT_CHOSEN
+    else:
+        person = new_person or {}
+        email, phone = (person.get("email") or "").strip(), (person.get("phone") or "").strip()
+        if not person.get("name") or not (identity.normalize_email(email) or identity.normalize_phone(phone)):
+            raise ValidationError({"new_person": ["Give a name and a valid email or phone."]})
+        existing = Contact.objects.filter(
+            owner=route.scout, contact_hash__in=identity.identifier_hashes(email, phone)
+        ).first()
+        if existing is not None:  # already in their contacts: reuse, don't duplicate
+            contact, choice = existing, Route.HelperChoice.SCOUT_CHOSEN
+        else:
+            contact = Contact(
+                owner=route.scout,
+                source=Contact.Source.MANUAL,
+                display_name=person["name"][:200],
+                email=email,
+                phone=phone,
+                provenance={"email": "MANUAL", "phone": "MANUAL", "added_on_quest": str(route.quest_id)},
+            )
+            choice = Route.HelperChoice.NEW_PERSON
+    if contact.pk in (route.declined_helpers or []):
+        raise ValidationError({"contact_id": ["That person already passed on this quest."]})
+    if not allowed_helper(route, contact):
+        # Neutral wording: don't reveal whether someone opted out.
+        raise ValidationError({"contact_id": ["That person can't be invited for this quest."]})
+    if contact.pk is None:
+        contact.save()
+    return contact, choice
+
+
+def vouch(
+    route: Route, *, contact_id: int | None, new_person: dict | None, text: str, actor_kind: str = "HUMAN"
+) -> dict:
+    """Pick a Helper + one-line vouch. QuestMaster may ask ONE clarification; the second try always goes."""
+    route = Route.objects.select_related("quest", "scout", "quest__requester").get(pk=route.pk)
+    if route.status not in OPEN_FOR_SCOUT or route.quest.is_final:
+        raise InvalidTransition("This quest has moved on.")
+    text = " ".join((text or "").split())
+    if not text:
+        raise ValidationError({"vouch": ["Write one line about why they fit."]})
+    if sanitize_text(text) != text:
+        # The vouch is shown to the Helper and on the receipt; contact details must never ride along.
+        raise ValidationError({"vouch": ["Leave out emails and phone numbers."]})
+    contact, choice = _resolve_helper(route, contact_id, new_person)
+    already_clarified = bool((route.vouch_check or {}).get("clarification"))
+
+    check, used_fallback = with_fallback(
+        "vouch_check",
+        "Check this vouch against the ask:\n"
+        + data_block(
+            {
+                "ask": route.quest.ask,
+                "criteria": route.quest.criteria,
+                "helper": {"title": contact.title, "company": contact.company},
+                "vouch": text,
+            }
+        ),
+        vouch_check_fallback,
+        quest=route.quest,
+    )
+    record_event(
+        quest=route.quest,
+        type=EventType.VOUCH_CHECKED,
+        actor="QuestMaster",
+        actor_kind="SYSTEM" if used_fallback else "AI",
+        reference=str(route.pk),
+        summary="Vouch checked against the ask."
+        if check.fits or already_clarified
+        else "QuestMaster asked one question.",
+        data={"fits": check.fits, "clarification_asked": bool(check.clarification) and not already_clarified},
+    )
+    if check.clarification and not already_clarified:
+        route.vouch_check = {"fits": check.fits, "clarification": check.clarification}
+        route.save(update_fields=["vouch_check", "updated_at"])
+        return {"status": "CLARIFY", "clarification": check.clarification}
+
+    with transaction.atomic():
+        route.helper_contact, route.helper_choice, route.vouch = contact, choice, text[:280]
+        route.vouch_check = {"fits": check.fits, "clarification": None, "checked_against_ask": True}
+        if actor_kind == "STAND_IN":
+            route.actor = Route.Actor.STAND_IN
+        route.save(update_fields=["helper_contact", "helper_choice", "vouch", "vouch_check", "actor", "updated_at"])
+        transition_route(
+            route.pk,
+            Route.Status.VOUCHED,
+            actor=route.scout.display_name or "Scout",
+            actor_kind=actor_kind,
+            reason=f"{route.scout.display_name or 'The Scout'} vouched for a Helper.",
+        )
+        transition(
+            route.quest_id, Quest.Status.VOUCHED, actor=route.scout.display_name or "Scout", actor_kind=actor_kind
+        )
+        _, raw = mint_invite(route, Invite.Role.HELPER)
+    return {"status": "VOUCHED", "helper_link": invite_url(Invite.Role.HELPER, raw), "share_text": share_text(route)}
+
+
+def _referrer(route: Route) -> str:
+    from accounts.services import consent_for
+
+    requester = route.quest.requester.display_name or "A friend"
+    if consent_for(route.scout, route.quest.requester).mention_allowed:
+        return f"{route.scout.display_name or 'A friend'} (a friend of {requester})"
+    return f"a friend of {requester}"
+
+
+def share_text(route: Route) -> str:
+    return f"{route.quest.requester.display_name or 'A friend'} is looking for: {route.quest.ask} — I thought of you."
+
+
+def forward(route: Route, *, channel: str, helper_link: str = "") -> dict:
+    """Record how the Scout forwarded. "SEND_FOR_ME" emails/texts the Helper, naming the Requester and
+    the referrer (the Scout only if mention_allowed). Copy/share is done on the Scout's device."""
+    route = Route.objects.select_related("quest", "scout", "quest__requester", "helper_contact").get(pk=route.pk)
+    if route.status != Route.Status.VOUCHED:
+        raise InvalidTransition("Vouch for a Helper first.")
+    sent = None
+    if channel == "SEND_FOR_ME":
+        _, raw = mint_invite(route, Invite.Role.HELPER, Invite.Channel.EMAIL)
+        link = invite_url(Invite.Role.HELPER, raw)
+        helper = route.helper_contact
+        subject = f"{route.quest.requester.display_name or 'Someone'} would love a quick favor"
+        body = (
+            f"Hi {helper.display_name.split()[0]}, {_referrer(route)} thought you'd be a great fit.\n\n"
+            f"The ask: {route.quest.ask}\n\nSee details and accept or decline (no account needed):\n{link}\n\n"
+            "Don't want messages like this? You can opt out on that page."
+        )
+        result = send_email(helper.email, subject, body)
+        if not result.sent and helper.phone:
+            result = send_sms(helper.phone, f"{subject}: {link}")
+        sent = result.sent
+        if not sent:
+            return {"status": "NOT_SENT", "message": "We couldn't send it. Copy the link and send it yourself."}
+    transition_route(
+        route.pk,
+        Route.Status.FORWARDED,
+        actor=route.scout.display_name or "Scout",
+        actor_kind="HUMAN",
+        reason="Forwarded to the Helper.",
+        data={"channel": channel},
+    )
+    record_event(
+        quest=route.quest,
+        type=EventType.INVITE_SENT,
+        actor="system",
+        actor_kind="SYSTEM",
+        reference=str(route.pk),
+        summary="Helper invite sent." if sent else "Scout shared the Helper link.",
+        data={"channel": channel},
+    )
+    return {"status": "FORWARDED"}
+
+
+def decline(route: Route, *, reason: str) -> dict:
+    from quests.dispatch import move_to_next_scout
+
+    route = Route.objects.select_related("quest").get(pk=route.pk)
+    if route.status not in OPEN_FOR_SCOUT:
+        raise InvalidTransition("This quest has moved on.")
+    route.decline_reason = "NO_FIT" if reason == "no_fit" else "CANT_HELP"
+    route.save(update_fields=["decline_reason", "updated_at"])
+    # The Requester only ever sees a neutral line, never the reason (protects the friendship).
+    move_to_next_scout(route.quest, reason="Trying someone else.", declined=True)
+    return {"status": "DECLINED", "message": "Thanks for letting us know."}

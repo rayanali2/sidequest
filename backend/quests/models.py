@@ -64,6 +64,7 @@ class Quest(models.Model):
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.CREATED, db_index=True)
     stand_in_enabled = models.BooleanField(default=False)
     is_test = models.BooleanField(default=False, help_text="Seeded/rehearsal data; excluded from /metrics by default")
+    run_started_at = models.DateTimeField(null=True, blank=True, help_text="Set once by the one-button run (guard)")
     structured = models.JSONField(null=True, blank=True, help_text="QuestMaster structuring/screening output")
     scout_ranking = models.JSONField(null=True, blank=True, help_text="Ordered Scout ids from ranking")
     payment_intent_id = models.CharField(max_length=64, blank=True)
@@ -123,6 +124,10 @@ class Route(models.Model):
     helper_choice = models.CharField(max_length=16, choices=HelperChoice.choices, blank=True)
     vouch = models.CharField(max_length=280, blank=True)
     vouch_check = models.JSONField(null=True, blank=True)
+    # Helpers who declined (or were replaced) on this route, so the Scout isn't offered them again.
+    declined_helpers = models.JSONField(default=list, blank=True)
+    # Why the Scout declined (CANT_HELP / NO_FIT). Kept off the Requester's timeline; feeds ranking history.
+    decline_reason = models.CharField(max_length=16, blank=True)
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
     actor = models.CharField(max_length=8, choices=Actor.choices, default=Actor.HUMAN)
     created_at = models.DateTimeField(auto_now_add=True)

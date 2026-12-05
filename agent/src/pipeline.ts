@@ -24,6 +24,7 @@ import { formatMoney, splitCents } from "./money.js";
 import { personView, rankPeople, type ModelScore } from "./rank.js";
 import type { Scenario, ScenarioScript } from "./scenario.js";
 import { postReward } from "./stages/checkin.js";
+import { createPayment, settleTransfers } from "./stripe.js";
 import type { AdapterReport, FixtureFile, Person, QuestRow, StructuredAsk } from "./types.js";
 
 export interface RunOptions {
@@ -111,11 +112,14 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
   let quest = mustGetQuest(db, questId);
   if (quest.status === "CHECKED_IN") {
     postReward(db, questId, Date.now());
+    await settleTransfers(db, env, questId);
     return;
   }
   if (quest.status !== "CREATED" && quest.status !== "SCOUTING") return;
   if (quest.step === "stalled" || quest.step === "error" || quest.step === "nominated") return;
 
+  // Quest creation: put the reward on a Stripe test PaymentIntent. Falls back to the simulated ledger on any problem.
+  await createPayment(db, env, questId);
   const now = () => Date.now();
   const fixture = quest.dry_run ? loadFixture(env.fixturePath) : null;
   const grok = options.grok ?? defaultGrok(env);

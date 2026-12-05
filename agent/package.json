@@ -13,8 +13,8 @@
     "record-demo": "tsx src/index.ts record-demo",
     "demo:reset": "tsx src/index.ts reset",
     "dry-run": "tsx src/index.ts run --dry-run",
-    "test": "tsx --test test/state-machine.test.ts test/split.test.ts test/invite.test.ts test/accept.test.ts test/pipeline.test.ts test/scenario.test.ts test/cast.test.ts test/graph.test.ts test/human.test.ts test/llm.test.ts test/discovery.test.ts test/e2e.test.ts",
-    "test:e2e": "tsx --test test/e2e.test.ts",
+    "test": "tsx --test test/state-machine.test.ts test/split.test.ts test/invite.test.ts test/accept.test.ts test/pipeline.test.ts test/scenario.test.ts test/cast.test.ts test/graph.test.ts test/human.test.ts test/llm.test.ts test/discovery.test.ts test/e2e.test.ts test/stripe.test.ts",
+    "test:e2e": "tsx --test test/e2e.test.ts test/stripe.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

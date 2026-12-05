@@ -563,6 +563,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/QuestEventPage'
           description: ''
+  /api/quests/{quest_id}/run:
+    post:
+      operationId: quest_run
+      description: 'The one button: rank Scouts and dispatch to the best one, in the
+        background. Watch the live timeline. Safe to call twice (200 with the current
+        state, no second run).'
+      parameters:
+      - in: path
+        name: quest_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - quests
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quest'
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quest'
+          description: ''
   /api/quests/{quest_id}/scout:
     post:
       operationId: quest_pick_scout
@@ -656,6 +688,152 @@ paths:
               schema:
                 $ref: '#/components/schemas/Split'
           description: ''
+  /api/scout/{token}:
+    get:
+      operationId: scout_card
+      description: 'What the Scout sees: the ask, their share, and suggested Helpers
+        from their own contacts.'
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - scout
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScoutCard'
+          description: ''
+  /api/scout/{token}/contacts:
+    get:
+      operationId: scout_contacts
+      description: Search the Scout's own contacts to pick someone other than the
+        suggestions.
+      parameters:
+      - in: query
+        name: search
+        schema:
+          type: string
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - scout
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ScoutContact'
+          description: ''
+  /api/scout/{token}/decline:
+    post:
+      operationId: scout_decline
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - scout
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeclineRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DeclineRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DeclineRequestRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScoutActionResult'
+          description: ''
+  /api/scout/{token}/forward:
+    post:
+      operationId: scout_forward
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - scout
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForwardRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ForwardRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ForwardRequestRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScoutActionResult'
+          description: ''
+  /api/scout/{token}/vouch:
+    post:
+      operationId: scout_vouch
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - scout
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VouchRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VouchRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VouchRequestRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VouchResult'
+          description: ''
   /api/quests/{quest_id}/events/stream:
     get:
       operationId: quest_event_stream
@@ -718,6 +896,16 @@ components:
         * `AI` - Ai
         * `STAND_IN` - Stand In
         * `SYSTEM` - System
+    ChannelEnum:
+      enum:
+      - SHARE
+      - COPY
+      - SEND_FOR_ME
+      type: string
+      description: |-
+        * `SHARE` - SHARE
+        * `COPY` - COPY
+        * `SEND_FOR_ME` - SEND_FOR_ME
     Consent:
       type: object
       properties:
@@ -831,6 +1019,13 @@ components:
       description: |-
         * `ok` - ok
         * `unreachable` - unreachable
+    DeclineRequestRequest:
+      type: object
+      properties:
+        reason:
+          $ref: '#/components/schemas/ReasonEnum'
+      required:
+      - reason
     EligibleScout:
       type: object
       properties:
@@ -932,6 +1127,13 @@ components:
           format: binary
       required:
       - file
+    ForwardRequestRequest:
+      type: object
+      properties:
+        channel:
+          $ref: '#/components/schemas/ChannelEnum'
+      required:
+      - channel
     FriendInvite:
       type: object
       properties:
@@ -1448,6 +1650,14 @@ components:
         * `COMPLETED` - Completed
         * `CANCELLED` - Cancelled
         * `EXPIRED` - Expired
+    ReasonEnum:
+      enum:
+      - cant_help
+      - no_fit
+      type: string
+      description: |-
+        * `cant_help` - cant_help
+        * `no_fit` - no_fit
     RewardTypeEnum:
       enum:
       - CASH
@@ -1458,6 +1668,77 @@ components:
         * `CASH` - Cash
         * `FREE` - Free
         * `PERK` - Perk
+    ScoutActionResult:
+      type: object
+      properties:
+        status:
+          type: string
+        message:
+          type: string
+      required:
+      - status
+    ScoutCard:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/ScoutCardStatusEnum'
+        message:
+          type: string
+          nullable: true
+        requester:
+          type: object
+          additionalProperties: {}
+        quest:
+          type: object
+          additionalProperties: {}
+        reward:
+          type: object
+          additionalProperties: {}
+        suggested_helpers:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        stand_in:
+          type: boolean
+        clarification:
+          type: string
+          nullable: true
+      required:
+      - clarification
+      - message
+      - quest
+      - requester
+      - reward
+      - stand_in
+      - status
+      - suggested_helpers
+    ScoutCardStatusEnum:
+      enum:
+      - OPEN
+      - CLOSED
+      type: string
+      description: |-
+        * `OPEN` - OPEN
+        * `CLOSED` - CLOSED
+    ScoutContact:
+      type: object
+      properties:
+        contact_id:
+          type: integer
+        display_name:
+          type: string
+        title:
+          type: string
+          nullable: true
+        company:
+          type: string
+          nullable: true
+      required:
+      - company
+      - contact_id
+      - display_name
+      - title
     ScoutDispatch:
       type: object
       properties:
@@ -1513,6 +1794,44 @@ components:
       - scout_cents
       - simulated
       - total_cents
+    VouchRequestRequest:
+      type: object
+      properties:
+        contact_id:
+          type: integer
+          nullable: true
+        new_person:
+          type: object
+          additionalProperties: {}
+          description: '{name, email?, phone?} for someone not in your contacts'
+        vouch:
+          type: string
+          minLength: 1
+          maxLength: 280
+      required:
+      - vouch
+    VouchResult:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/VouchResultStatusEnum'
+        clarification:
+          type: string
+        helper_link:
+          type: string
+          format: uri
+        share_text:
+          type: string
+      required:
+      - status
+    VouchResultStatusEnum:
+      enum:
+      - VOUCHED
+      - CLARIFY
+      type: string
+      description: |-
+        * `VOUCHED` - VOUCHED
+        * `CLARIFY` - CLARIFY
     ErrorCode:
       type: string
       enum:
