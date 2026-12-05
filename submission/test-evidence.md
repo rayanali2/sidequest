@@ -167,3 +167,27 @@ Screenshots, all in `web/screenshots/` at 1920, 1280 and 390 (`-1920`, `-1280`, 
 - Regression on the same stack after the web changes: `npm run e2e:django` PASS (21 checks), `npm run e2e:django-onboarding` PASS (9 checks), `npm test` 0 failures, `make check-secrets` ok.
 
 Not proven here: a real text or email arriving, Supabase sign-in, Stripe's hosted form, a public URL, iPhone Safari. See `real-run.md` for the checklist a person runs for those.
+
+## Stage flow verified end to end on the agent stack (2026-12-05, `912e1a2`)
+
+Branch `fm/sq-final-pass`, on `main` at `912e1a2` (#72 to #76, #79, #80 merged). macOS, Node 26.13, headless Chrome through `playwright-core` with `--mute-audio`, production web build on the LAN address, `ONEAWAY_BACKEND=agent`. No OpenRouter key was set, so every model stage used its recorded answer; Grok ran live through the logged-in CLI in the screenshot runs only. Nothing in `backend/`, `ios/` or `contract/` was touched and no code changed: nothing regressed.
+
+| Check | Result |
+| --- | --- |
+| `agent`: `tsc --noEmit`, `npm test` | clean; 88/88 in 22.7 s |
+| `web`: `npm run build`, `npm test` | build ok; 18/18 |
+| `npm run smoke` | 13/13 in 27.6 s. Ask sent 3.6 s, invite visible 25.1 s, Helper yes and PIN 25.3 s, wrong PIN refused 26.3 s, checked in 26.4 s, receipt 27.2 s. Receipt, requester screen and stage view carry no AI, simulated or test-money text. The Pastry chef ask ended on "Nobody one away yet." in 129 ms with no Helper link |
+| `npm run e2e:mobile` | 11/11. Requester return metric 3, Helper page on slow 3G 25.5 s, tap to yes on slow 3G 5.9 s |
+| `npm run smoke:takeover` | 10/10 in 88.1 s for both stacks (timings are cumulative across them). Takeover: Helper link 24.7 s, phone opened it 24.8 s, phone tapped yes 52.2 s, checked in 56.4 s, receipt 57.3 s; the stand-in did not overtake the open page. No phone: the stand-in answered and the run reached the receipt with no PIN asked |
+| `npm run e2e:sound` | 4/4. A full run: 33 ticks (at most 6 in a second), 2 resolves, 2 locks, 1 yes, 1 split, silent before the first tap; muted plays nothing; the yes floods the screen and the PIN box stays in view; reduced motion gives a still colour |
+| Preset routes (recorded scores) | CEO: Rythm Panchal → Runbo Li (921 ms to the Helper). Designer: Jimmy Chung → Sammy (923 ms). Video: Rythm Panchal → Nitya (919 ms). The same video ask typed lower case with an exclamation mark routed the same (913 ms). Pastry chef: no route, cancelled with no invite in 18 ms |
+| Simulated run with a Stripe test key | The key was read into the agent process environment only, never printed, copied or committed. Completed in 16.6 s (`SIM_DELAY_MS=1500`): PaymentIntent for 2000 CAD confirmed, test connected accounts for the Scout and the Helper, Transfers of 1600 (Helper) and 400 (Scout) cents CAD. The receipt shows the three ids |
+
+Not run here: a real iPhone, venue Wi-Fi, a live OpenRouter model (so live ranking latency for the presets, and a non-preset ask such as Jay or Jack, were not measured), the Django stack, and the real run (`real-run.md`).
+
+**Screenshots re-shot.** All 68 files below are in `web/screenshots/` at 1920, 1280 and 390 (`-1920`, `-1280`, `-390`) unless noted, from headless muted Chrome on the agent stack, and each was read against the bar. A scan of the rendered text, titles and aria labels found no AI, simulated, test-money or Stripe-test-mode text visible on any demo screen. Hidden elements still exist in the page for the Django build (a `display: none` stand-in mark and test-money line), and the aria-hidden shortlist hover reasons can say "AI video company"; none is shown. The found-fact line is the Helper's own public description (here "builds AI video and image…", from magichour.ai), so it can say "AI" when their company does. The receipt shows plain "Stripe charge" and transfer ids when Stripe ran.
+
+- Same names as before, re-shot: `requester`, `search`, `reveal-scout`, `reveal-helper`, `invite`, `helper`, `helper-accepted`, `accepted` (now a phone's yes with the PIN, not a stand-in's), `checkin`, `complete`, `receipt` (with Stripe ids from the test-key run), `stage`, `loop`.
+- New: `reveal-scout-designer`, `reveal-helper-designer`, `invite-designer`, `reveal-scout-video`, `reveal-helper-video`, `invite-video` (each preset's route), `no-match`, `stage-qr` (1920 and 1280 only: the QR is hidden at phone width by design), `helper-yes` (the phone's green flood, held at 260 ms of its 800 ms), `found` (the line and source host under "Asking Runbo.").
+- Loop shots show model cells as "recorded" (no model key) and the Grok cell live. `django-*` and `links-*` are untouched.
+- Known nit, not a regression: at 390 the found line sits close to the invite message under the faces.
