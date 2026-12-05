@@ -33,6 +33,12 @@ try {
   const email = page.locator("#signin-email");
   if (!(await email.waitFor({ timeout: 30000 }).then(() => true, () => false))) throw new Error("No email sign-in on this stack (is the fake Supabase configured on the web?)");
   check("with real sign-in configured, no test personas are offered", (await page.getByRole("button", { name: /Continue as/ }).count()) === 0);
+  check("only providers the project has switched on are offered (Google here, not Apple)", (await page.getByRole("link", { name: /Continue with Google/ }).count()) === 1 && (await page.getByRole("link", { name: /Continue with Apple/ }).count()) === 0);
+  await page.goto(origin + "/auth/apple?next=/friends", { waitUntil: "domcontentloaded" });
+  await page.getByText("Sign-in didn’t finish. Try again.").waitFor({ timeout: 30000 });
+  check("a provider that is off goes back to the page, not to an error", new URL(page.url()).origin === origin);
+  await page.goto(origin + "/friends", { waitUntil: "domcontentloaded" });
+  await email.waitFor({ timeout: 30000 });
 
   // Email code: a wrong code is refused, the right one signs in.
   await email.fill("nitya.demo@example.com");
@@ -73,6 +79,22 @@ try {
   await page.getByText(/Signed in as Google Person/).waitFor({ timeout: 30000 });
   clock.lap("signed in with Google");
   check("back on the page it started from, with no code left in the address", new URL(page.url()).pathname === "/friends" && !page.url().includes("code="), page.url());
+
+  // The link in the sign-in email, opened in the browser that asked for it, signs in without typing the code.
+  await page.getByRole("button", { name: "Sign out" }).tap();
+  await email.waitFor({ timeout: 30000 });
+  await email.fill("link.person@example.com");
+  await page.getByRole("button", { name: /Email me a code/ }).tap();
+  await code.waitFor({ timeout: 30000 });
+  const mail = await (await page.request.post((process.env.FAKE_SUPABASE_URL ?? "http://127.0.0.1:54321") + "/auth/v1/last-link", { data: { email: "link.person@example.com" }, headers: { apikey: process.env.FAKE_SUPABASE_ANON ?? "anon-fake" } })).json();
+  check("the email's link comes back to this site's callback", String(mail.link).startsWith(origin + "/auth/callback?"), String(mail.link).replace(/code=.*/, "code=…"));
+  await page.goto(mail.link, { waitUntil: "domcontentloaded" });
+  await page.getByText(/Signed in as Link Person/).waitFor({ timeout: 30000 });
+  clock.lap("signed in from the email's link");
+  // The same link in a different browser has no verifier, so it signs no one in there.
+  const elsewhere = await (await browser.newContext({ ...phone })).newPage();
+  await elsewhere.goto(mail.link, { waitUntil: "domcontentloaded" });
+  check("the email's link does nothing in another browser", (await elsewhere.request.get(origin + "/api/me/friends")).status() === 401);
 
   // A callback nobody started (no PKCE verifier) signs no one in.
   const other = await (await browser.newContext({ ...phone })).newPage();

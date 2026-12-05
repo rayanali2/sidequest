@@ -1,4 +1,4 @@
-import { appleSignIn, go, publicOrigin, safeNext, startPkce, supabase } from "@/lib/session";
+import { go, publicOrigin, safeNext, signInProviders, startPkce, supabase } from "@/lib/session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,7 +13,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ prov
   const config = supabase();
   const url = new URL(request.url);
   const next = safeNext(url.searchParams.get("next"));
-  if (!config || (provider !== "google" && !(provider === "apple" && appleSignIn()))) return go(request, next);
+  // Only a provider the project has switched on; anything else goes back with a note instead of an error page.
+  const on = await signInProviders();
+  if (!config || !((provider === "google" && on.google) || (provider === "apple" && on.apple))) {
+    return go(request, `${next}${next.includes("?") ? "&" : "?"}signin=failed`);
+  }
   const contacts = provider === "google" && url.searchParams.get("contacts") === "1";
   const back = new URL("/auth/callback", publicOrigin(request));
   back.searchParams.set("next", next);

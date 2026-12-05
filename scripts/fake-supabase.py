@@ -10,6 +10,7 @@ It answers the calls the web makes (web/lib/session.ts):
   POST /auth/v1/otp                              "sends" a code; the code is always 123456
   POST /auth/v1/verify                           that code -> a session
   POST /auth/v1/token?grant_type=refresh_token   a new session; the old refresh token stops working
+  GET  /auth/v1/settings                         which providers are on (FAKE_SUPABASE_PROVIDERS, default email,google)
   GET  /auth/v1/authorize?provider=google|apple  straight back to redirect_to with a one-time code
   POST /auth/v1/token?grant_type=pkce            that code plus the PKCE verifier -> a session
 Access tokens are HS256 JWTs signed with the secret above, which is how the backend verifies them.
@@ -33,12 +34,15 @@ SECRET = os.environ.get("SUPABASE_JWT_SECRET", "fake-supabase-secret-for-local-r
 ANON = os.environ.get("FAKE_SUPABASE_ANON", "anon-fake")
 TTL = int(os.environ.get("FAKE_SUPABASE_TTL", "3600"))
 CODE = "123456"
+# Which providers the fake project has switched on, like a real project's public settings.
+PROVIDERS = set(os.environ.get("FAKE_SUPABASE_PROVIDERS", "email,google").split(","))
 GOOGLE_USER = {"email": "google.person@example.com", "name": "Google Person"}
 
 LOCK = threading.Lock()
 SENT: set[str] = set()  # emails a code was "sent" to
 REFRESH: dict[str, dict] = {}  # refresh token -> user
 CODES: dict[str, dict] = {}  # one-time auth code -> {user, challenge}
+LINKS: dict[str, str] = {}  # email -> the link the sign-in email would carry
 
 
 def b64(data: bytes) -> str:
@@ -85,7 +89,15 @@ def handle(path: str, query: dict, body: dict) -> tuple[int, dict]:
         if "@" not in str(body.get("email", "")):
             return 400, {"error": "validation_failed"}
         SENT.add(body["email"])
+        # The link in the "email": with PKCE it comes back to redirect_to with a one-time code.
+        if body.get("code_challenge") and query.get("redirect_to"):
+            code = secrets.token_urlsafe(12)
+            CODES[code] = {"user": person(body["email"]), "challenge": body["code_challenge"]}
+            back = urlsplit(query["redirect_to"][0])
+            LINKS[body["email"]] = urlunsplit(back._replace(query=(back.query + "&" if back.query else "") + urlencode({"code": code})))
         return 200, {}
+    if path == "/auth/v1/last-link":  # not Supabase: lets a test "open the email" for an address
+        return 200, {"link": LINKS.get(str(body.get("email", "")), "")}
     if path == "/auth/v1/verify":
         email = str(body.get("email", ""))
         if email not in SENT or body.get("token") != CODE:
@@ -110,8 +122,26 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         url = urlsplit(self.path)
         query = parse_qs(url.query)
-        if url.path != "/auth/v1/authorize" or query.get("provider") not in (["google"], ["apple"]):
+        if url.path == "/auth/v1/settings":
+            external = {name: name in PROVIDERS for name in ("email", "google", "apple", "github")}
+            data = json.dumps({"external": external, "disable_signup": False}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        provider = (query.get("provider") or [""])[0]
+        if url.path != "/auth/v1/authorize" or provider not in ("google", "apple"):
             self.send_error(404)
+            return
+        if provider not in PROVIDERS:  # what a real project answers for a provider that is off
+            data = json.dumps({"code": 400, "error_code": "validation_failed", "msg": "Unsupported provider: provider is not enabled"}).encode()
+            self.send_response(400)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
             return
         code = secrets.token_urlsafe(12)
         with LOCK:
