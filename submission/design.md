@@ -59,7 +59,19 @@ Every screen was captured from a live run (the agent with its OpenRouter models,
 | Agent loop, 1920x1080 | ![](design/pass2-before-loop-1920.png) | ![](../web/screenshots/loop-1920.png) |
 | Helper's phone | ![](design/pass2-before-helper-390.png) | ![](../web/screenshots/helper-390.png) |
 
-Every file in `web/screenshots/` was re-captured from live runs for this pass: the agent stack for the run, stage, loop, receipt and Helper screens, and the Django backend (human-driven and with AI stand-ins) for `django-*.png` and `links-*.png`. The runner-up names that older screenshots showed no longer appear anywhere: the ranking now lists only people in the data (Jack, Jay, Nitya).
+Every file in `web/screenshots/` was re-captured from live runs for this pass: the agent stack for the run, stage, loop, receipt and Helper screens, and the Django backend (human-driven and with AI stand-ins) for `django-*.png` and `links-*.png`. The agent-stack files were re-shot again in the third pass below. The runner-up names that older screenshots showed no longer appear anywhere: the ranking now lists only people in the data (Jack, Jay, Nitya).
+
+## Third pass: nothing small, nothing scattered (2026-12-05)
+
+The agent demo screens now carry no AI mark, no "simulated" label and no test-money line (#72); `npm run smoke` fails if the receipt, the requester screen or the stage view say otherwise. What was added instead is meant to be seen or heard, not read:
+
+- **A yes you can see.** On the Helper's phone, a yes floods the screen in the one signal green and buzzes where the phone allows; with reduced motion it is a still colour. ([`helper-yes-390`](../web/screenshots/helper-yes-390.png))
+- **Sound, quiet.** Five tones (tick while it searches, lock, resolve, yes, split), made in the browser with no files. They are on by default, the agent's voice is off by default, and one icon cycles tones, voice and off.
+- **The found fact.** When a live lookup finds something about the Helper, one line of at most 90 characters and the host it came from sit under "Asking Runbo." Nothing shows for a recorded answer, or when there is no real source. ([`found-1280`](../web/screenshots/found-1280.png))
+- **The stage QR.** The room-sized view shows the Helper QR while the Helper has not answered, so the room can scan from the projector. ([`stage-qr-1920`](../web/screenshots/stage-qr-1920.png))
+- **Any ask.** Four preset chips under the input; each route is its own set of faces ([Designer](../web/screenshots/reveal-helper-designer-1280.png), [Video](../web/screenshots/reveal-helper-video-1280.png)). An ask nobody fits ends on one line and no invite ([`no-match-1280`](../web/screenshots/no-match-1280.png)).
+
+Every file named in the screenshot list in `test-evidence.md` was re-shot from headless Chrome (audio muted) on the agent stack and read against the same bar: one line per moment, faces first, no small text. The scan for AI, simulated, test-mode and Stripe text found none on any demo screen. The one exception to expect is the found fact itself, which is the Helper's own public description and can say "AI" when their company does.
 
 ## How it was checked
 
