@@ -169,12 +169,24 @@ def _resolve_helper(route: Route, contact_id: int | None, new_person: dict | Non
     return contact, choice
 
 
+TAKEOVER_STATUSES = (Route.Status.VOUCHED, Route.Status.FORWARDED, Route.Status.ACCEPTED)
+
+
 def vouch(
     route: Route, *, contact_id: int | None, new_person: dict | None, text: str, actor_kind: str = "HUMAN"
 ) -> dict:
-    """Pick a Helper + one-line vouch. QuestMaster may ask ONE clarification; the second try always goes."""
-    route = Route.objects.select_related("quest", "scout", "quest__requester").get(pk=route.pk)
-    if route.status not in OPEN_FOR_SCOUT or route.quest.is_final:
+    """Pick a Helper + one-line vouch. QuestMaster may ask ONE clarification; the second try always goes.
+
+    An AI stand-in (SID-96) vouches only while the route still waits on the Scout, and skips the check
+    (its vouch is grounded in the contact's fields already). A real Scout's vouch after a stand-in's
+    replaces it (SID-97): before the Helper accepted it may also change the Helper; after, only the words."""
+    from quests.helper import take_over
+
+    stand_in = actor_kind == "STAND_IN"
+    route = Route.objects.select_related("quest", "scout", "quest__requester", "helper_contact").get(pk=route.pk)
+    takeover = not stand_in and route.actor == Route.Actor.STAND_IN and route.status in TAKEOVER_STATUSES
+    allowed = (Route.Status.PENDING,) if stand_in else OPEN_FOR_SCOUT
+    if (route.status not in allowed and not takeover) or route.quest.is_final:
         raise InvalidTransition("This quest has moved on.")
     text = " ".join((text or "").split())
     if not text:
@@ -182,69 +194,93 @@ def vouch(
     if sanitize_text(text) != text:
         # The vouch is shown to the Helper and on the receipt; contact details must never ride along.
         raise ValidationError({"vouch": ["Leave out emails and phone numbers."]})
-    contact, choice = _resolve_helper(route, contact_id, new_person)
-    already_clarified = bool((route.vouch_check or {}).get("clarification"))
+    if takeover and route.status == Route.Status.ACCEPTED:
+        contact, choice = route.helper_contact, route.helper_choice  # never undo the Helper's yes
+    else:
+        contact, choice = _resolve_helper(route, contact_id, new_person)
 
-    check, used_fallback = with_fallback(
-        "vouch_check",
-        "Check this vouch against the ask:\n"
-        + data_block(
-            {
-                "ask": route.quest.ask,
-                "criteria": route.quest.criteria,
-                "helper": {"title": contact.title, "company": contact.company},
-                "vouch": text,
-            }
-        ),
-        vouch_check_fallback,
-        quest=route.quest,
-    )
-    record_event(
-        quest=route.quest,
-        type=EventType.VOUCH_CHECKED,
-        actor="QuestMaster",
-        actor_kind="SYSTEM" if used_fallback else "AI",
-        reference=str(route.pk),
-        summary="Vouch checked against the ask."
-        if check.fits or already_clarified
-        else "QuestMaster asked one question.",
-        data={"fits": check.fits, "clarification_asked": bool(check.clarification) and not already_clarified},
-    )
-    if check.clarification and not already_clarified:
-        route.vouch_check = {"fits": check.fits, "clarification": check.clarification}
-        route.save(update_fields=["vouch_check", "updated_at"])
-        return {"status": "CLARIFY", "clarification": check.clarification}
+    fits = True
+    if not stand_in:
+        already_clarified = bool((route.vouch_check or {}).get("clarification"))
+        check, used_fallback = with_fallback(
+            "vouch_check",
+            "Check this vouch against the ask:\n"
+            + data_block(
+                {
+                    "ask": route.quest.ask,
+                    "criteria": route.quest.criteria,
+                    "helper": {"title": contact.title, "company": contact.company},
+                    "vouch": text,
+                }
+            ),
+            vouch_check_fallback,
+            quest=route.quest,
+        )
+        record_event(
+            quest=route.quest,
+            type=EventType.VOUCH_CHECKED,
+            actor="QuestMaster",
+            actor_kind="SYSTEM" if used_fallback else "AI",
+            reference=str(route.pk),
+            summary="Vouch checked against the ask."
+            if check.fits or already_clarified
+            else "QuestMaster asked one question.",
+            data={"fits": check.fits, "clarification_asked": bool(check.clarification) and not already_clarified},
+        )
+        if check.clarification and not already_clarified:
+            route.vouch_check = {"fits": check.fits, "clarification": check.clarification}
+            route.save(update_fields=["vouch_check", "updated_at"])
+            return {"status": "CLARIFY", "clarification": check.clarification}
+        fits = check.fits
 
     with transaction.atomic():
-        # Lock order everywhere: quest, then route, then invite (matches quests.helper.accept_helper).
-        Quest.objects.select_for_update().get(pk=route.quest_id)
+        # Lock order everywhere: quest, then route, then invite (matches quests.helper.accept_invite).
+        quest = Quest.objects.select_for_update().get(pk=route.quest_id)
         locked = Route.objects.select_for_update().get(pk=route.pk)
-        if locked.status not in OPEN_FOR_SCOUT:
+        if stand_in:
+            still_open = locked.status == Route.Status.PENDING
+        elif takeover:
+            still_open = locked.actor == Route.Actor.STAND_IN and locked.status in TAKEOVER_STATUSES
+        else:
+            still_open = locked.status in OPEN_FOR_SCOUT
+        if not still_open or quest.is_final:
             raise InvalidTransition("This quest has moved on.")
         if locked.helper_contact_id and locked.helper_contact_id != contact.pk:
-            # The Scout changed their mind before forwarding: the old Helper link stops working.
+            # A different Helper now: the old Helper link stops working.
             Invite.objects.filter(route=route, role=Invite.Role.HELPER, revoked_at__isnull=True).update(
                 revoked_at=timezone.now()
             )
         route.helper_contact, route.helper_choice, route.vouch = contact, choice, text[:280]
-        route.vouch_check = {"fits": check.fits, "clarification": None, "checked_against_ask": True}
-        if actor_kind == "STAND_IN":
-            route.actor = Route.Actor.STAND_IN
+        route.vouch_check = {
+            "fits": fits,
+            "clarification": None,
+            "checked_against_ask": not stand_in,
+            "by": actor_kind,
+        }
+        route.actor = Route.Actor.STAND_IN if stand_in else Route.Actor.HUMAN
         route.save(update_fields=["helper_contact", "helper_choice", "vouch", "vouch_check", "actor", "updated_at"])
-        transition_route(
-            route.pk,
-            Route.Status.VOUCHED,
-            actor=route.scout.display_name or "Scout",
-            actor_kind=actor_kind,
-            reason=f"{route.scout.display_name or 'The Scout'} vouched for a Helper.",
-            # Only the Helper's role until they accept; their name follows on route_accepted.
-            data={"helper": {"title": contact.title or None}},
-        )
-        transition(
-            route.quest_id, Quest.Status.VOUCHED, actor=route.scout.display_name or "Scout", actor_kind=actor_kind
-        )
-        _, raw = mint_invite(route, Invite.Role.HELPER)
-    return {"status": "VOUCHED", "helper_link": invite_url(Invite.Role.HELPER, raw), "share_text": share_text(route)}
+        scout_name = route.scout.display_name or "The Scout"
+        actor = f"AI stand-in for {first_name(scout_name)}" if stand_in else scout_name
+        if takeover:
+            take_over(quest, locked, f"{first_name(scout_name)} wrote their own vouch, replacing the AI stand-in's.")
+        if locked.status in (Route.Status.PENDING, Route.Status.VOUCHED):
+            transition_route(
+                route.pk,
+                Route.Status.VOUCHED,
+                actor=actor,
+                actor_kind=actor_kind,
+                reason=f"An AI stand-in vouched for {first_name(scout_name)}'s pick."
+                if stand_in
+                else f"{scout_name} vouched for a Helper.",
+                # Only the Helper's role until they accept; their name follows on route_accepted.
+                data={"helper": {"title": contact.title or None}, "stand_in": stand_in},
+            )
+            transition(route.quest_id, Quest.Status.VOUCHED, actor=actor, actor_kind=actor_kind)
+        link = None
+        if locked.status != Route.Status.ACCEPTED:
+            _, raw = mint_invite(route, Invite.Role.HELPER)
+            link = invite_url(Invite.Role.HELPER, raw)
+    return {"status": "VOUCHED", "helper_link": link, "share_text": share_text(route), "took_over": takeover}
 
 
 def first_name(name: str) -> str:
@@ -265,7 +301,7 @@ def share_text(route: Route) -> str:
     return f"{route.quest.requester.display_name or 'A friend'} is looking for: {route.quest.ask} — I thought of you."
 
 
-def forward(route: Route, *, channel: str, helper_link: str = "") -> dict:
+def forward(route: Route, *, channel: str, stand_in: bool = False) -> dict:
     """Record how the Scout forwarded. "SEND_FOR_ME" emails/texts the Helper, naming the Requester and
     the referrer (the Scout only if mention_allowed). Copy/share is done on the Scout's device."""
     route = Route.objects.select_related("quest", "scout", "quest__requester", "helper_contact").get(pk=route.pk)
@@ -278,7 +314,8 @@ def forward(route: Route, *, channel: str, helper_link: str = "") -> dict:
         link = invite_url(Invite.Role.HELPER, raw)
         helper = route.helper_contact
         subject = f"{route.quest.requester.display_name or 'Someone'} would love a quick favor"
-        body = (
+        label = f"Sent by an AI stand-in for {first_name(route.scout.display_name)}.\n\n" if stand_in else ""
+        body = label + (
             f"Hi {first_name(helper.display_name)}, {referrer_label(route)} thought you'd be a great fit.\n\n"
             f"The ask: {route.quest.ask}\n\nSee details and accept or decline (no account needed):\n{link}\n\n"
             "Don't want messages like this? You can opt out on that page."
@@ -294,10 +331,12 @@ def forward(route: Route, *, channel: str, helper_link: str = "") -> dict:
     transition_route(
         route.pk,
         Route.Status.FORWARDED,
-        actor=route.scout.display_name or "Scout",
-        actor_kind="HUMAN",
+        actor=f"AI stand-in for {first_name(route.scout.display_name)}"
+        if stand_in
+        else route.scout.display_name or "Scout",
+        actor_kind="STAND_IN" if stand_in else "HUMAN",
         reason="Forwarded to the Helper.",
-        data={"channel": channel},
+        data={"channel": channel, "stand_in": stand_in},
     )
     record_event(
         quest=route.quest,
@@ -306,19 +345,22 @@ def forward(route: Route, *, channel: str, helper_link: str = "") -> dict:
         actor_kind="SYSTEM",
         reference=str(route.pk),
         summary="Helper invite sent." if sent else "Scout shared the Helper link.",
-        data={"channel": channel},
+        data={"channel": channel, "stand_in": stand_in},
     )
     return {"status": "FORWARDED"}
 
 
-def decline(route: Route, *, reason: str) -> dict:
+def decline(route: Route, *, reason: str, actor_kind: str = "HUMAN") -> dict:
     from quests.dispatch import move_to_next_scout
 
-    route = Route.objects.select_related("quest").get(pk=route.pk)
-    if route.status not in OPEN_FOR_SCOUT:
-        raise InvalidTransition("This quest has moved on.")
-    route.decline_reason = "NO_FIT" if reason == "no_fit" else "CANT_HELP"
-    route.save(update_fields=["decline_reason", "updated_at"])
-    # The Requester only ever sees a neutral line, never the reason (protects the friendship).
-    move_to_next_scout(route.quest, reason="Trying someone else.", declined=True)
+    allowed = (Route.Status.PENDING,) if actor_kind == "STAND_IN" else OPEN_FOR_SCOUT
+    with transaction.atomic():
+        quest = Quest.objects.select_for_update().get(pk=route.quest_id)
+        locked = Route.objects.select_for_update().get(pk=route.pk)
+        if locked.status not in allowed or quest.is_final:
+            raise InvalidTransition("This quest has moved on.")
+        locked.decline_reason = "NO_FIT" if reason == "no_fit" else "CANT_HELP"
+        locked.save(update_fields=["decline_reason", "updated_at"])
+        # The Requester only ever sees a neutral line, never the reason (protects the friendship).
+        move_to_next_scout(quest, reason="Trying someone else.", declined=True)
     return {"status": "DECLINED", "message": "Thanks for letting us know."}

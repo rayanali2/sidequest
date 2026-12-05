@@ -57,6 +57,13 @@ class QuestCreateSerializer(serializers.Serializer):
     reward_cents = serializers.IntegerField(min_value=0, max_value=100_000, default=0)
     currency = serializers.RegexField(r"^[A-Za-z]{3}$", default="CAD")
     idempotency_key = serializers.CharField(required=False, allow_blank=True, max_length=64)
+    stand_in_enabled = serializers.BooleanField(
+        required=False,
+        allow_null=True,
+        default=None,
+        help_text="AI stand-ins answer if a Scout/Helper times out. Only possible when the server runs with "
+        "STAND_IN_MODE=demo (then on unless you send false); always off otherwise.",
+    )
 
     def validate(self, data: dict) -> dict:
         from django.utils import timezone
@@ -85,6 +92,10 @@ class QuestCreateSerializer(serializers.Serializer):
         if errors:
             raise serializers.ValidationError(errors)
         data["currency"] = data["currency"].upper()
+        from django.conf import settings
+
+        wanted = data.get("stand_in_enabled")
+        data["stand_in_enabled"] = settings.STAND_IN_DEMO and wanted is not False
         return data
 
 
@@ -96,6 +107,11 @@ class MeetupSerializer(serializers.Serializer):
     helper_confirmed = serializers.BooleanField()
 
 
+class DeadlineSerializer(serializers.Serializer):
+    step = serializers.ChoiceField(choices=["SCOUT", "HELPER", "CHECKIN"])
+    due_at = serializers.DateTimeField()
+
+
 class QuestSerializer(serializers.ModelSerializer):
     """What the Requester sees. Never includes routes, contacts or anyone's email/phone."""
 
@@ -105,13 +121,17 @@ class QuestSerializer(serializers.ModelSerializer):
     meetup = serializers.SerializerMethodField(
         help_text="Once a Helper accepts: their name (never contact details), the brief, check-in and confirmations"
     )
+    deadline = serializers.SerializerMethodField(
+        help_text="The step being waited on and when it times out ({step, due_at}), for a countdown"
+    )
 
     class Meta:
         model = Quest
         fields = [
             "id", "ask", "criteria", "success_condition", "mode", "location", "call_link", "window_start",
             "window_end", "duration_minutes", "reward_type", "perk", "reward_cents", "currency", "helper_share_pct",
-            "status", "payment_status", "split", "structured", "meetup", "viewer_token", "created_at",
+            "status", "payment_status", "split", "structured", "meetup", "deadline", "stand_in_enabled",
+            "viewer_token", "created_at",
         ]  # fmt: skip
         read_only_fields = fields
 
@@ -129,6 +149,12 @@ class QuestSerializer(serializers.ModelSerializer):
         from quests.checkin import requester_view
 
         return requester_view(quest)
+
+    @extend_schema_field(DeadlineSerializer(allow_null=True))
+    def get_deadline(self, quest: Quest) -> dict | None:
+        from quests.deadlines import current
+
+        return current(quest)
 
     def get_viewer_token(self, quest: Quest) -> str:
         from quests.access import viewer_token

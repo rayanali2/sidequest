@@ -58,6 +58,8 @@ make help        # everything else
 
 **Completion**: the Requester and the Helper each confirm the favor happened. Only then is the quest completed and the reward split written (80% Helper, 20% Scout, integer cents, simulated / Stripe test mode). Remote quests skip check-in.
 
+**Timeouts and AI stand-ins**: every human step has a deadline (`TIMEOUT_SCOUT_S`, `TIMEOUT_HELPER_S`, `TIMEOUT_CHECKIN_S`; use 30 / 30 / 60 for the stage), fired by the `timeouts` service (`make timeouts` without Docker). With `STAND_IN_MODE=demo`, new quests get AI stand-ins: when a Scout or Helper times out, a stand-in answers through the same paths, labeled "AI stand-in" on every event, and the person's own later answer replaces it. With it off (the default), a Scout timeout asks the next Scout and a Helper timeout goes back to the Scout. A check-in timeout is only logged.
+
 **Bounds**: a Scout can try `MAX_HELPERS_PER_SCOUT` Helpers (2), a quest tries `MAX_SCOUTS_PER_QUEST` Scouts (3), then it expires with an honest "no one fits" message.
 
 ## Team rules

@@ -8,6 +8,7 @@ from django.db import transaction
 from accounts.models import User
 from core.errors import InvalidTransition
 from core.messaging import send_email
+from quests import deadlines
 from quests.event_types import EventType
 from quests.events import record_event
 from quests.models import Event, Invite, Quest, Route
@@ -40,6 +41,7 @@ def open_route(
     Returns (route, scout_link). The link is always returned so it can be copied."""
     with transaction.atomic():
         route = Route.objects.create(quest=quest, scout=scout, position=position, suggested_contacts=suggestions)
+        deadlines.start(route, deadlines.Step.SCOUT)
         _, raw = mint_invite(route, Invite.Role.SCOUT)
         link = invite_url(Invite.Role.SCOUT, raw)
         if quest.status == Quest.Status.CREATED or quest.status == Quest.Status.VOUCHED:

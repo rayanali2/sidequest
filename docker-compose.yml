@@ -40,6 +40,20 @@ services:
       retries: 20
       start_period: 10s
 
+  # Fires Scout/Helper/check-in timeouts every second (SID-95): stand-ins in demo mode, reroutes otherwise.
+  timeouts:
+    build: ./backend
+    entrypoint: ["python", "manage.py", "run_timeouts"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-oneaway}:${POSTGRES_PASSWORD:-oneaway}@db:5432/${POSTGRES_DB:-oneaway}
+    depends_on:
+      backend:
+        condition: service_healthy  # migrations have run
+    restart: unless-stopped
+
   web:
     build: ./web
     env_file:
