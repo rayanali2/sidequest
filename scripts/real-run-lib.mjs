@@ -106,7 +106,7 @@ export async function bootRealStack({ log = console.log } = {}) {
     close();
     throw new Error(`${error.message}\n${logs.join("").slice(-3000)}`);
   }
-  return { webOrigin: `http://${host}:${webPort}`, sink: `http://127.0.0.1:${sinkPort}`, logs, close };
+  return { webOrigin: `http://${host}:${webPort}`, backend: `http://127.0.0.1:${backendPort}`, sink: `http://127.0.0.1:${sinkPort}`, logs, close };
 }
 
 /** Every message the sink was handed, oldest first: { id, channel, to, subject, text }. */
