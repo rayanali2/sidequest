@@ -18,8 +18,8 @@ export default async function StripeReturnPage({ searchParams }: { searchParams:
           <h1 className="display stub-title" id="stripe-title">{expired ? "That link expired." : "You’re set."}</h1>
           <p className="lede">
             {expired
-              ? "Go back to your OneAway link and tap Claim again for a fresh one."
-              : "Go back to your OneAway link. Your share is sent as soon as Stripe says the account is ready."}
+              ? "Go back to OneAway and tap the Stripe button again for a fresh link."
+              : "Go back to OneAway. Shares are sent as soon as Stripe says the account is ready."}
           </p>
           <p className="helper-text">Test mode: no real bank details and no real money.</p>
           <ClaimReturn />

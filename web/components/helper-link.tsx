@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { leaveForStripe } from "@/lib/stripe-host";
 import { ArrowRight, ArrowUpRight, Check } from "@/components/icons";
 import { type CheckInStatus, Closed, InviteCard, Opening, PinStep, Thanks } from "@/components/invite-card";
 import { useKeepAwake } from "@/lib/wake-lock";
@@ -44,17 +45,6 @@ function when(start?: string | null) {
   const date = start ? new Date(start) : null;
   if (!date || Number.isNaN(date.getTime())) return "";
   return date.toLocaleString("en-CA", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-}
-
-/** Only ever leave for Stripe's hosted onboarding (or a local fake of it during development). */
-function onboardingHost(url: string) {
-  try {
-    const { protocol, hostname } = new URL(url);
-    if (protocol === "https:" && (hostname === "stripe.com" || hostname.endsWith(".stripe.com"))) return true;
-    return protocol === "http:" && (hostname === "127.0.0.1" || hostname === "localhost");
-  } catch {
-    return false;
-  }
 }
 
 async function post(token: string, action: string, body?: unknown) {
@@ -156,10 +146,7 @@ export function HelperLink({ token }: { token: string }) {
       setClaim(data);
       setClaimStep("idle");
       // Stripe's own hosted page (test mode). It sends them back to /stripe/return, which offers this link again.
-      if (url && onboardingHost(url)) {
-        try { localStorage.setItem("oneaway:claim-return", window.location.pathname); } catch { /* the return page still explains */ }
-        window.location.assign(url);
-      }
+      if (url) leaveForStripe(url);
     } catch {
       setClaimStep("error");
     } finally {

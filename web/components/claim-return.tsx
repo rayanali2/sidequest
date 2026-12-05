@@ -10,11 +10,11 @@ export function ClaimReturn() {
   useEffect(() => {
     try {
       const path = localStorage.getItem("oneaway:claim-return") ?? "";
-      if (/^\/h\/[A-Za-z0-9._~-]+$/.test(path)) setHref(path);
+      if (/^\/h\/[A-Za-z0-9._~-]+$/.test(path) || path === "/onboarding") setHref(path);
     } catch {
       // No storage: the text above already says where to go.
     }
   }, []);
   if (!href) return null;
-  return <Link className="button" href={href}>Back to your reward <ArrowRight /></Link>;
+  return <Link className="button" href={href}>{href === "/onboarding" ? "Back to your setup" : "Back to your reward"} <ArrowRight /></Link>;
 }

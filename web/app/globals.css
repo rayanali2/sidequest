@@ -435,6 +435,18 @@ body > .masthead { position: relative; inset: auto; }
 .consent span { color: var(--muted-foreground); font-size: var(--text-sm); line-height: 1.4; }
 .consent b { display: block; color: var(--foreground); font-weight: 600; }
 .helper-text .quiet { min-height: 0; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+/* Scout setup: one page of steps, each saying where it stands. */
+.setup-step { display: grid; gap: var(--space-3); width: 100%; padding-top: var(--space-5); border-top: 1px solid var(--rule); }
+.setup-step h2 { margin: 0; font: 400 var(--text-xl)/1.15 var(--font-display); letter-spacing: -0.01em; }
+.setup-step[data-done="true"] h2::after { content: " ✓"; color: var(--accent); }
+.setup-state { margin: 0; color: var(--muted-foreground); font-size: var(--text-base); line-height: 1.4; }
+.setup-step .helper-text { margin: 0; }
+.setup-step .consent { border-top: 0; padding-top: 0; }
+.setup-friend { display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--rule); }
+.setup-friend .pick-name { margin: 0; }
+.file-button { position: relative; cursor: pointer; }
+.file-button input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.file-button[data-busy="true"] { opacity: 0.6; }
 /* Picking someone other than the suggestions: a search of the Scout's own contacts, or a name typed in. */
 .pick-other { display: grid; gap: var(--space-2); width: 100%; animation: reveal-rise var(--dur-3) var(--ease) both; }
 .pick-other .helper-text { margin: 0; }
