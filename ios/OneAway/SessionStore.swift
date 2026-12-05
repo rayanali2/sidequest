@@ -29,7 +29,14 @@ final class SessionStore {
 
     init(config: AppConfig = .load()) {
         self.config = config
-        if let url = config.supabaseURL, config.hasSupabase {
+        var asTestPersona = false
+        #if DEBUG
+        // `--test-persona` (UI tests, screenshots) runs this launch as the test persona even when a
+        // Supabase project is configured. Otherwise the UI tests skip themselves on any machine that has
+        // real sign-in set up. Debug builds only; the backend accepts the persona only in its debug mode.
+        asTestPersona = ProcessInfo.processInfo.arguments.contains("--test-persona") && config.devUser != nil
+        #endif
+        if let url = config.supabaseURL, config.hasSupabase, !asTestPersona {
             supabase = SupabaseClient(supabaseURL: url, supabaseKey: config.supabaseAnonKey)
         } else {
             supabase = nil

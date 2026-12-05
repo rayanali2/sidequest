@@ -1,4 +1,4 @@
-import { appleSignIn, asVisitor, auth, devSignIn, signInAsPersona, signInWithTokens, signOut, supabase } from "@/lib/session";
+import { asVisitor, auth, devSignIn, publicOrigin, safeNext, signInAsPersona, signInProviders, signInWithTokens, signOut, startPkce, supabase } from "@/lib/session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +12,7 @@ export async function GET() {
   return Response.json(
     {
       me: data ? { id: data.id, display_name: data.display_name ?? "", photo_url: data.photo_url ?? null } : null,
-      ways: { email: Boolean(supabase()), google: Boolean(supabase()), apple: appleSignIn(), personas: devSignIn() ? ["demo_rythm", "demo_jimmy", "demo_rayan"] : [] },
+      ways: { ...(await signInProviders()), personas: devSignIn() ? ["demo_rythm", "demo_jimmy", "demo_rayan"] : [] },
     },
     { headers: { "Cache-Control": "no-store" } },
   );
@@ -20,12 +20,13 @@ export async function GET() {
 
 /**
  * Sign in. One of:
- *   {"email"}            Supabase emails a six-digit code (and a link that lands on /auth/callback)
+ *   {"email", "next"}    Supabase emails a six-digit code, and a link that lands on /auth/callback and
+ *                        then on `next` (a page of this site)
  *   {"email", "code"}    the code from that email
  *   {"persona"}          a seeded test persona, only when Supabase is not configured
  */
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => null)) as { email?: unknown; code?: unknown; persona?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { email?: unknown; code?: unknown; persona?: unknown; next?: unknown } | null;
   if (typeof body?.persona === "string") {
     if (!(await signInAsPersona(body.persona))) return Response.json({ error: { code: "NOT_OFFERED", message: "Test personas are off here." } }, { status: 400 });
     // Django is the gate: it accepts a persona only in DEBUG, and only a seeded test user.
@@ -42,7 +43,16 @@ export async function POST(request: Request) {
   if (!supabase()) return Response.json({ error: { code: "NOT_OFFERED", message: "Email sign-in isn’t set up here." } }, { status: 400 });
 
   if (typeof body?.code !== "string") {
-    const sent = await auth("otp", { email: address, create_user: true });
+    // PKCE, so the link in the email comes back to /auth/callback with a one-time code that only this
+    // browser can exchange. The typed code works without it.
+    const back = new URL("/auth/callback", publicOrigin(request));
+    back.searchParams.set("next", safeNext(typeof body?.next === "string" ? body.next : null));
+    const sent = await auth(`otp?redirect_to=${encodeURIComponent(back.toString())}`, {
+      email: address,
+      create_user: true,
+      code_challenge: await startPkce(),
+      code_challenge_method: "s256",
+    });
     if (sent?.status === 429) return Response.json({ error: { code: "SLOW_DOWN", message: "Wait a minute, then ask for a new code." } }, { status: 429 });
     if (!sent || sent.status >= 400) return Response.json({ error: { code: "NOT_SENT", message: "Couldn’t send the code. Try again." } }, { status: 502 });
     return Response.json({ sent: true });

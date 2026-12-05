@@ -16,9 +16,12 @@ The SwiftUI app the Requester uses: sign in, invite and confirm friends, press t
 ```sh
 brew install xcodegen                 # once
 make ios                              # regenerates ios/OneAway.xcodeproj
-make backend seed                     # the API on localhost:8000 with the test personas
+make migrate seed                     # once: the database and the test personas
+make backend-offline                  # the API on localhost:8000, with no outside service (see below)
 open ios/OneAway.xcodeproj            # run the OneAway scheme on a simulator
 ```
+
+`make backend-offline` blanks every outside-service key, so tapping around can't charge the Stripe sandbox or send an email or text. `make backend` uses whatever keys are in `.env`: with a Stripe test key, a cash quest then asks for the card hold before anyone is asked.
 
 With no Supabase project configured, a Debug build offers "Continue as test persona" (`demo_rayan`). That only works against a local backend running with `DJANGO_DEBUG` and `DEV_AUTH_ENABLED`, and never exists in a Release build.
 
@@ -36,7 +39,7 @@ Edit `project.yml`, not the `.xcodeproj`, then run `make ios`. The generated pro
 
 ```sh
 make ios-test        # swift test in ios/OneAwayKit (no simulator, no backend)
-make ios-ui          # real taps in a simulator through the whole loop (needs `make migrate seed backend`)
+make ios-ui          # real taps in a simulator through the whole loop (needs `make migrate seed`, then `make backend-offline` running)
 ```
 
 `make ios-ui` taps everything the Requester does (new quest, the one button, check-in code, "It happened", receipt, friends) while the test plays the Scout and the Helper over the API. It skips itself when no local backend with seeded personas is running. `make ios-ui SHOTS=/some/folder` also saves a screenshot of each screen there.

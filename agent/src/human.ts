@@ -16,23 +16,29 @@ export function expireStaleHumanQuests(db: DatabaseSync, env: Env, now: number):
     .all(now - env.humanTimeoutMs) as { id: string; status: string }[];
   const expired: QuestRow[] = [];
   for (const row of rows) {
-    try {
-      const quest = transition(db, row.id, "EXPIRED", now);
-      const waited = row.status === "NOMINATED" ? "the Helper to accept" : "the PIN check-in";
-      appendEvent(
-        db,
-        quest,
-        "expire",
-        `Nobody answered in time. Waited ${Math.round(env.humanTimeoutMs / 1000)}s for ${waited}, so the quest expired.`,
-        { quest_id: quest.id, was: row.status, timeout_ms: env.humanTimeoutMs },
-        now,
-      );
-      expired.push(mustGetQuest(db, quest.id));
-    } catch {
-      /* a phone moved the quest at the same moment, so it is no longer waiting */
-    }
+    const quest = expireQuest(db, env, row.id, row.status, now);
+    if (quest) expired.push(quest);
   }
   return expired;
+}
+
+/** Ends a quest nobody answered. Null when a phone moved it at the same moment, so it is no longer waiting. */
+export function expireQuest(db: DatabaseSync, env: Env, questId: string, was: string, now: number): QuestRow | null {
+  try {
+    const quest = transition(db, questId, "EXPIRED", now);
+    const waited = was === "NOMINATED" ? "the Helper to accept" : "the PIN check-in";
+    appendEvent(
+      db,
+      quest,
+      "expire",
+      `Nobody answered in time. Waited ${Math.round(env.humanTimeoutMs / 1000)}s for ${waited}, so the quest expired.`,
+      { quest_id: quest.id, was, timeout_ms: env.humanTimeoutMs },
+      now,
+    );
+    return mustGetQuest(db, quest.id);
+  } catch {
+    return null;
+  }
 }
 
 /** Checks on a short tick so a stopped agent that restarts still expires quests that waited through the gap. */

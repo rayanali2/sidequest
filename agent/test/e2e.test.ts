@@ -273,6 +273,62 @@ test("simulated mode: the AI stand-ins accept and check in, and the quest comple
   assert.ok(metrics.runs[0].model_calls >= 5);
 });
 
+test("simulated mode: a phone that opens the link and taps yes takes over the Helper and checks in with the PIN", async () => {
+  const agent = await boot({ DEMO_MODE: "simulated", SIM_DELAY_MS: "400", SIM_CHECKIN_MS: "400", SIM_OPEN_GRACE_MS: "6000" });
+  const id = await startRun(agent);
+  const nominated = await waitFor(agent, id, "an invite", (quest) => quest.status === "NOMINATED" && Boolean(quest.invite_url));
+  const token = nominated.invite_url!.split("/").at(-1)!;
+
+  // The phone has the page open. The plain window (400 ms) passes, and the stand-in still holds back.
+  const opened = await fetch(`${agent.base}/invite/${token}/open`, { method: "POST" });
+  assert.equal(opened.status, 204);
+  await sleep(1500);
+  assert.equal((await getQuest(agent, id)).status, "NOMINATED", "a stand-in overtook a person who had the link open");
+
+  const accepted = await fetch(`${agent.base}/invite/${token}/accept`, { method: "POST", headers: { Accept: "application/json" } });
+  assert.equal(accepted.status, 200);
+  assert.equal((await json<{ takeover: boolean }>(accepted)).takeover, true);
+  // The same phone retrying after a lost answer is told the same thing.
+  const retry = await fetch(`${agent.base}/invite/${token}/accept`, { method: "POST", headers: { Accept: "application/json" } });
+  assert.equal(retry.status, 409);
+  assert.equal((await json<{ takeover: boolean }>(retry)).takeover, true);
+
+  // No stand-in checks in for them: the quest waits for the PIN.
+  await sleep(2500);
+  const locked = await getQuest(agent, id);
+  assert.equal(locked.status, "ACCEPTED");
+  assert.equal(locked.waiting, "checkin");
+  assert.deepEqual(locked.ledger, []);
+
+  const checkin = (pin: string) =>
+    fetch(`${agent.base}/invite/${token}/checkin`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ pin }),
+    });
+  assert.equal((await checkin(locked.pin === "000000" ? "111111" : "000000")).status, 401);
+  assert.equal((await checkin(locked.pin!)).status, 200);
+  assertSplit(await waitFor(agent, id, "COMPLETED", (quest) => quest.status === "COMPLETED"));
+
+  const { frames, ended } = await readStream(agent, id);
+  assert.equal(ended, true);
+  const accept = frames.find((frame) => frame.data.stage === "accept");
+  assert.equal(accept?.data.evidence?.actor, "phone");
+  assert.equal(accept?.data.evidence?.pin, locked.pin);
+  assert.equal(frames.some((frame) => JSON.stringify(frame.data).includes('"actor":"model"')), false, "no stand-in may speak for the Helper");
+  assert.deepEqual(stages(frames).filter((stage) => ["accept", "checkin", "reward"].includes(stage)), ["accept", "checkin", "reward"]);
+});
+
+test("simulated mode: a link that was only opened still falls to the stand-in once the grace window closes", async () => {
+  const agent = await boot({ DEMO_MODE: "simulated", SIM_DELAY_MS: "300", SIM_CHECKIN_MS: "300", SIM_OPEN_GRACE_MS: "1200" });
+  const id = await startRun(agent);
+  const nominated = await waitFor(agent, id, "an invite", (quest) => quest.status === "NOMINATED" && Boolean(quest.invite_url));
+  await fetch(`${agent.base}/invite/${nominated.invite_url!.split("/").at(-1)}/open`, { method: "POST" });
+  assertSplit(await waitFor(agent, id, "COMPLETED", (quest) => quest.status === "COMPLETED", 20_000));
+  const { frames } = await readStream(agent, id);
+  assert.equal(frames.find((frame) => frame.data.stage === "accept")?.data.evidence?.actor, "model");
+});
+
 test("a dictated ask with filler, a time and a reward becomes a clean quest", async () => {
   const agent = await boot({ DEMO_MODE: "simulated" });
   const response = await fetch(`${agent.base}/quests/run`, {

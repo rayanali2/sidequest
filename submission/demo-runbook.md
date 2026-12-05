@@ -55,7 +55,7 @@ export OPENROUTER_API_KEY=...   # from your password manager, not from git
 SIM_DELAY_MS=30000 npm run demo
 ```
 
-`SIM_DELAY_MS=30000` is the window a real phone has to scan the QR and tap yes before the AI stand-in answers for the Helper. `npm run demo` auto-detects the laptop LAN IPv4 address, prints the agent origin it is using, and plays one warm-up run at boot; clear the warm-up with `npm run demo:reset` before a rehearsal. `PUBLIC_BASE_URL` matters for `npm start`, but the demo command currently derives the origin itself.
+`SIM_DELAY_MS=30000` is the window a real phone has to scan the QR and tap yes before the AI stand-in answers for the Helper. A phone that takes over is the Helper from then on: see "Phone Helper takeover" below. `npm run demo` auto-detects the laptop LAN IPv4 address, prints the agent origin it is using, and plays one warm-up run at boot; clear the warm-up with `npm run demo:reset` before a rehearsal. `PUBLIC_BASE_URL` matters for `npm start`, but the demo command currently derives the origin itself.
 
 Terminal 1 alternative, agent in **human real-run mode**:
 
@@ -89,6 +89,18 @@ Seed/reset: there is no separate seed step. The scenario is `agent/demo/scenario
 
 Health check: `curl http://LAN_IP:8787/health` returns `{"ok":true,"mode":"simulated"}` or `"human"`. `curl http://LAN_IP:8787/metrics` lists per-quest timings and model/tool call latency. `agent/data/demo.log` records every stage that fell back to the recorded fixture; it is local evidence only and is not committed.
 
+### Phone Helper takeover (simulated mode)
+
+The Scout stays an **AI stand-in** (say so out loud). The Helper is **a person on a phone** if one answers; otherwise the Helper is also an AI stand-in, as before.
+
+1. Open the requester screen and `/stage/<questId>` on the **LAN address** (not `localhost`): the QR only shows on an origin a phone can reach. Both show the same Helper QR while the Helper has not answered.
+2. A person scans it, opens the page and taps **Yes, I'll help** inside the `SIM_DELAY_MS` window. A phone that has only opened the page gets `SIM_OPEN_GRACE_MS` more (default 20 s), so someone mid-tap is not overtaken.
+3. No stand-in accepts or checks in for the Helper. The requester screen shows the 6-digit PIN large; read it out, the person types it on the phone and taps **Check in**. The receipt and the Stripe test flow follow as normal, with nothing automated on the Helper's side.
+4. If nobody scans, nothing changes: the stand-in accepts after `SIM_DELAY_MS`, checks in. Say out loud that it was an AI stand-in (see "Helper does not respond").
+5. If a phone says yes and then never checks in, the quest expires after `HUMAN_TIMEOUT_MS` (default 30 min). Run `npm run demo:reset` and start again; no stand-in completes it for them.
+
+Rehearse it with `cd web && npm run smoke:takeover` (phone takeover and no-takeover, simulated mode, no keys).
+
 ## One-command rehearsal test
 
 From `web/`:
@@ -105,7 +117,7 @@ make smoke
 
 This boots its own agent and production web stack on the LAN address, drives three browser contexts with real clicks/taps (requester laptop, Helper phone emulation, Scout phone emulation on the stage view), uses `DEMO_MODE=human`, tries a wrong PIN before the right one, and verifies the receipt split. Google Chrome must be installed. Evidence: it passed from a fresh `git clone` + `npm ci` with 8/8 checks in 34.7 seconds, including the initial build. Record a fresh result before the show:
 
-`[[FILL: date/time, machine, npm run smoke result and seconds]]`
+2026-12-05 19:12 UTC, the dev laptop (macOS, Node 26, headless Chrome, production web build, LAN address): `npm run smoke` passed 8/8 checks in 26.7 s (invite visible at 24.5 s, Helper yes to PIN 0.2 s, check-in to receipt 0.8 s). `npm run e2e:mobile` passed 11/11. Not the filming machine: repeat it there before the show.
 
 Useful deeper checks from `web/` when time allows:
 
@@ -116,6 +128,8 @@ DJANGO_WEB_URL=http://LAN_IP:3000 npm run e2e:django-mobile
 ```
 
 ## Django backend path (only when rehearsed)
+
+For the genuine run with real people on their own phones (Rythm vouches, Runbo accepts, real texts, a Stripe test split), follow [`real-run.md`](real-run.md); `make real-rehearsal` rehearses it first with nothing delivered.
 
 The Django path is real and browser-tested, but it is not the default stable demo. Use it when a both-human Scout+Helper flow matters more than the simplicity of the agent path and Jimmy confirms the backend is ready.
 
@@ -214,7 +228,7 @@ Document cast key: `[SCOUT]` = Rythm Panchal; `[HELPER]` = Runbo Li. Use the nam
 
 Scout onboarding and privacy for the v5 story: a Scout onboards once and connects contacts with consent. Those contacts stay private to the Scout and are never shown to the requester. OpenRouter ranks Helper candidates from the Scout's own contacts; in this scenario Runbo Li is ranked from Rythm Panchal's contacts. Grok may add public context, but it is not the source of the private contact graph.
 
-Stand-in labeling for this scenario: if Rythm Panchal does not supply the vouch, the vouch is an AI stand-in. If Runbo Li does not accept on a phone before the simulated demo window closes, the acceptance is an AI stand-in. In agent human mode, no AI stand-in accepts or checks in for Runbo Li; if he does not answer, the quest expires.
+Stand-in labeling for this scenario: if Rythm Panchal does not supply the vouch, the vouch is an AI stand-in. If Runbo Li does not accept on a phone before the simulated demo window closes, the acceptance is an AI stand-in. If a phone does accept in simulated mode, that person is the Helper: no AI stand-in accepts or checks in for them, and they check in with the PIN. In agent human mode, no AI stand-in accepts or checks in for Runbo Li; if he does not answer, the quest expires.
 
 Tell judges when a participant is pre-arranged: “We pre-arranged willing participants for a live room demo, but the routing, link acceptance, check-in, and receipt are happening live. If a person does not answer in the mode's demo window, the answer is labeled AI stand-in or the quest expires in human mode.”
 

@@ -28,9 +28,28 @@ export function supabase(): { url: string; anon: string } | null {
   return url && anon ? { url, anon } : null;
 }
 
-/** Apple is offered once its provider is switched on in Supabase (ONEAWAY_APPLE_SIGNIN=true). */
-export function appleSignIn(): boolean {
-  return Boolean(supabase()) && process.env.ONEAWAY_APPLE_SIGNIN === "true";
+export type Providers = { email: boolean; google: boolean; apple: boolean };
+let providers: { at: number; value: Providers } | undefined;
+
+/**
+ * Which ways of signing in the Supabase project actually has switched on, from its public settings.
+ * A button for a provider that is off leads to a raw error page, so only what is on is offered.
+ * Remembered for a minute; when the project can't be reached, only the emailed code is assumed.
+ */
+export async function signInProviders(): Promise<Providers> {
+  const config = supabase();
+  if (!config) return { email: false, google: false, apple: false };
+  if (providers && Date.now() - providers.at < 60_000) return providers.value;
+  let value: Providers = { email: true, google: false, apple: false };
+  try {
+    const response = await fetch(`${config.url}/auth/v1/settings`, { headers: { apikey: config.anon }, cache: "no-store", signal: AbortSignal.timeout(5000) });
+    const external = response.ok ? (((await response.json()) as { external?: Record<string, unknown> }).external ?? {}) : null;
+    if (external) value = { email: external.email === true, google: external.google === true, apple: external.apple === true };
+    providers = { at: Date.now(), value };
+  } catch {
+    // Not remembered: ask again next time.
+  }
+  return value;
 }
 
 /** Test personas are offered only when there is no real sign-in to use. */
@@ -194,7 +213,8 @@ export async function asVisitor(
 /** PKCE for the Google redirect: the verifier waits in an httpOnly cookie until Supabase sends the code back. */
 export async function startPkce(): Promise<string> {
   const verifier = randomBytes(48).toString("base64url");
-  (await cookies()).set(VERIFIER, verifier, await options(600));
+  // Long enough for someone to find the sign-in email and tap its link.
+  (await cookies()).set(VERIFIER, verifier, await options(3600));
   return createHash("sha256").update(verifier).digest("base64url");
 }
 

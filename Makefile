@@ -1,6 +1,6 @@
 # Same commands for everyone. Run `make help` for the list.
 .DEFAULT_GOAL := help
-.PHONY: help install backend backend-offline timeouts enrich eval web migrate test ios ios-test ios-ui contract up down reset logs compose-smoke fake-stripe fake-supabase check-secrets lint fmt seed reseed smoke
+.PHONY: help install backend backend-offline timeouts enrich eval web migrate test ios ios-test ios-ui contract up down reset logs compose-smoke fake-stripe fake-delivery real-stack real-rehearsal fake-supabase check-secrets lint fmt seed reseed smoke
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -50,6 +50,15 @@ timeouts: ## Fire Scout/Helper/check-in timeouts every second (run next to `make
 fake-stripe: ## A local stand-in for Stripe's API on :12111, to run the hold, claim and Transfers with no Stripe account
 	python3 scripts/fake-stripe.py 12111
 
+fake-delivery: ## A local stand-in for Resend and Twilio on :12112: texts and emails land in a sink you can read at /outbox (see scripts/fake-delivery.py for the backend env that points at it)
+	python3 scripts/fake-delivery.py 12112
+
+real-stack: ## The whole local stack for the genuine run, nothing delivered: Django + test people, fake Resend/Twilio/Stripe, the web build. Prints the origin; Ctrl-C stops it
+	node scripts/real-run-stack.mjs
+
+real-rehearsal: ## Rehearse the genuine two-hop run end to end in headless Chrome (laptop + two 390 px phones), every message to the local sink
+	cd web && npm run e2e:real
+
 fake-supabase: ## A local stand-in for Supabase Auth on :54321 (email code 123456, a Google redirect), to run sign-in with no project
 	python3 scripts/fake-supabase.py 54321
 
@@ -77,7 +86,7 @@ ios: ## Regenerate the Xcode project from ios/project.yml
 ios-test: ## Test the iOS API client (models, client, live events) on this Mac
 	cd ios/OneAwayKit && swift test
 
-ios-ui: ## Tap through the iOS app in a simulator (needs `make migrate seed backend` running; SIM="iPhone 17e", SHOTS=folder for screenshots, API=http://localhost:8010 for a second, key-free backend)
+ios-ui: ## Tap through the iOS app in a simulator (needs `make migrate seed` then `make backend-offline` running; SIM="iPhone 17e", SHOTS=folder for screenshots, API=http://localhost:8010 for a second, key-free backend)
 	cd ios && TEST_RUNNER_SCREENSHOT_DIR="$(SHOTS)" $(if $(API),TEST_RUNNER_API_BASE_URL="$(API)") xcodebuild test -project OneAway.xcodeproj -scheme OneAway -destination 'platform=iOS Simulator,name=$(or $(SIM),iPhone 17e)' CODE_SIGNING_ALLOWED=NO $(if $(API),API_BASE_URL="$(API)") | grep -E "Test Case|error:|TEST (SUCCEEDED|FAILED)|skipped"
 
 contract: ## Regenerate contract/openapi.yaml from the DRF code (commit the result)

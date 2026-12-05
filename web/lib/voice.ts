@@ -96,6 +96,7 @@ export function createVoice(initiallyMuted: boolean): Voice {
   }
 
   function start(line: string, quest?: string) {
+    // Automated browsers (tests, screenshots) stay silent: macOS speech synthesis ignores --mute-audio.
     if (typeof navigator !== "undefined" && navigator.webdriver) return;
     const mine = turn;
     speaking = true;
@@ -123,7 +124,7 @@ export function createVoice(initiallyMuted: boolean): Voice {
     },
     stop: silence,
     say(line, quest) {
-      // Automated browsers stay silent: speechSynthesis on macOS ignores --mute-audio.
+      // Automated browsers stay silent: speechSynthesis on macOS ignores --mute-audio and would read the run aloud.
       if (typeof navigator !== "undefined" && navigator.webdriver) return;
       if (muted || !line) return;
       if (speaking) pending = { line, quest };

@@ -25,7 +25,7 @@ npm run demo
 `npm run demo` checks `demo/scenario.json`, listens on `0.0.0.0`, runs that scenario, and prints the LAN URL plus a terminal QR code for the helper invite.
 The preset cast is Rayan asking for an intro to a CEO, friend Rythm Panchal as the Scout, and Runbo Li (CEO, Magic Hour) as the Helper. Rythm works at Magic Hour too.
 Edit those names in the scenario before you show it.
-After the invite is up, the models wait `SIM_DELAY_MS` (default 3 seconds), then accept, wait `SIM_CHECKIN_MS` (default 4 seconds) and check in. A phone that accepts ends the wait at once and the model checks in about 2.5 seconds later.
+After the invite is up, the models wait `SIM_DELAY_MS` (default 3 seconds), then accept, wait `SIM_CHECKIN_MS` (default 4 seconds) and check in. A phone that accepts ends the wait at once and becomes the Helper: the model does not check in for it, and the run waits for the phone's PIN (a quest whose phone never checks in expires after `HUMAN_TIMEOUT_MS`). A phone that has only opened the link (`POST /invite/:token/open`) gets `SIM_OPEN_GRACE_MS` (default 20000) more before the model answers.
 `npm start` serves the same API and does not auto-run the scenario.
 A `POST /quests/run` on that server still uses the scenario cast and plays through.
 The default port is 8787.
@@ -80,6 +80,7 @@ Do not commit `.env`.
 | `OPENROUTER_RANK_MODEL` | Strong model for ranking. Default `anthropic/claude-sonnet-5.5`. |
 | `OPENROUTER_DRAFT_MODEL` | Writes the Scout vouch and Helper line. Default is the structure model. Pick one that can run without mandatory reasoning. |
 | `SIM_DELAY_MS` | The accept window: how long a real Helper has before the model accepts for them. Default 3000. |
+| `SIM_OPEN_GRACE_MS` | Extra accept time, only while a phone has opened the Helper link. Default 20000. |
 | `SIM_CHECKIN_MS` | Pause between the accept and the simulated PIN check-in. Default 4000. |
 | `REVEAL_MS` | Hold after the Scout and after the Helper are named, so the room can read who was found. Default 3400. |
 | `XAI_API_KEY` | Optional API path when `GROK_CLI=0` or the CLI errors before the fixture is used. |

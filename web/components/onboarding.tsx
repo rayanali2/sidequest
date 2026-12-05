@@ -39,12 +39,14 @@ export function Onboarding() {
   const [payoutNote, setPayoutNote] = useState("");
   const [profileNote, setProfileNote] = useState("");
   const [busy, setBusy] = useState("");
-  const [person, setPerson] = useState({ name: "", reach: "", title: "", company: "" });
+  const [person, setPerson] = useState({ name: "", reach: "", also: "", title: "", company: "" });
   const [adding, setAdding] = useState(false);
   const [sure, setSure] = useState(false);
   const [phone, setPhone] = useState("");
+  const [name, setName] = useState("");
   const working = useRef(false);
   const typing = useRef(false);
+  const typingName = useRef(false);
 
   const load = useCallback(async () => {
     const [mine_, counts, allowed, account] = await Promise.all([
@@ -54,7 +56,11 @@ export function Onboarding() {
       mine<Payouts>("me/payouts"),
     ]);
     // Reading the account again must not wipe a number that is being typed.
-    if (mine_.data) { setProfile(mine_.data); if (!typing.current) setPhone(mine_.data.phone ?? ""); }
+    if (mine_.data) {
+      setProfile(mine_.data);
+      if (!typing.current) setPhone(mine_.data.phone ?? "");
+      if (!typingName.current) setName(mine_.data.display_name ?? "");
+    }
     if (counts.data) setSummary(counts.data);
     if (allowed.data) setConsents(allowed.data);
     if (account.data) setPayouts(account.data);
@@ -105,11 +111,15 @@ export function Onboarding() {
     const reach = person.reach.trim();
     await once("add", async () => {
       setContactNote("");
-      const body = { name: person.name.trim(), title: person.title.trim(), company: person.company.trim(), ...(reach.includes("@") ? { email: reach } : reach ? { phone: reach } : {}) };
+      // One field is enough; a second lets an invite fall back to email when a text can't be sent.
+      const reaches = [reach, person.also.trim()].filter(Boolean);
+      const email = reaches.find((one) => one.includes("@"));
+      const mobile = reaches.find((one) => !one.includes("@"));
+      const body = { name: person.name.trim(), title: person.title.trim(), company: person.company.trim(), ...(email ? { email } : {}), ...(mobile ? { phone: mobile } : {}) };
       const result = await mine<Imported>("contacts", "POST", body);
       if (!result.data) return setContactNote(result.message);
       setContactNote(result.data.created ? `Added ${body.name}.` : `${body.name} was already there; details updated.`);
-      setPerson({ name: "", reach: "", title: "", company: "" });
+      setPerson({ name: "", reach: "", also: "", title: "", company: "" });
     });
   }
 
@@ -136,6 +146,16 @@ export function Onboarding() {
       setProfileNote("");
       const result = await mine<Profile>("me", "PATCH", { phone: phone.trim() });
       if (result.data) { typing.current = false; setProfile(result.data); setPhone(result.data.phone ?? ""); setProfileNote(result.data.phone ? "Saved." : "Removed."); }
+      else setProfileNote(result.message);
+    });
+  }
+
+  /** Signing in with an emailed code names someone after the start of their address; this is how they say who they are. */
+  async function saveName() {
+    await once("name", async () => {
+      setProfileNote("");
+      const result = await mine<Profile>("me", "PATCH", { display_name: name.trim() });
+      if (result.data) { typingName.current = false; setProfile(result.data); setName(result.data.display_name ?? ""); setProfileNote("Saved."); void refresh(); }
       else setProfileNote(result.message);
     });
   }
@@ -195,6 +215,8 @@ export function Onboarding() {
             <input id="contact-name" className="pin-input vouch-input" autoComplete="off" maxLength={200} placeholder="Name" value={person.name} onChange={(event) => setPerson({ ...person, name: event.target.value })} />
             <label className="sr-only" htmlFor="contact-reach">Email or phone</label>
             <input id="contact-reach" className="pin-input vouch-input" autoComplete="off" maxLength={200} placeholder="Email or phone" value={person.reach} onChange={(event) => setPerson({ ...person, reach: event.target.value })} />
+            <label className="sr-only" htmlFor="contact-also">A second way to reach them</label>
+            <input id="contact-also" className="pin-input vouch-input" autoComplete="off" maxLength={200} placeholder="A second way: email, or phone (optional)" value={person.also} onChange={(event) => setPerson({ ...person, also: event.target.value })} />
             <label className="sr-only" htmlFor="contact-title">What they do</label>
             <input id="contact-title" className="pin-input vouch-input" autoComplete="off" maxLength={200} placeholder="What they do (optional)" value={person.title} onChange={(event) => setPerson({ ...person, title: event.target.value })} />
             <label className="sr-only" htmlFor="contact-company">Where</label>
@@ -236,12 +258,17 @@ export function Onboarding() {
             <span><b>Look up public work info about my contacts</b>Job, company and public projects, from public pages, to find better matches. Never home addresses, family or personal social accounts. Switching it off deletes what was found.</span>
           </label>
         </fieldset>
+        <form className="pick-other" onSubmit={(event) => { event.preventDefault(); void saveName(); }}>
+          <label className="sr-only" htmlFor="my-name">Your name</label>
+          <input id="my-name" className="pin-input vouch-input" autoComplete="name" maxLength={120} placeholder="Your name, as friends know you" value={name} onChange={(event) => { typingName.current = true; setName(event.target.value); }} />
+          {name.trim() && name.trim() !== (profile?.display_name ?? "") && <button className="button quiet-button" type="submit" disabled={Boolean(busy)}>Save name <ArrowRight /></button>}
+        </form>
         <form className="pick-other" onSubmit={(event) => { event.preventDefault(); void savePhone(); }}>
           <label className="sr-only" htmlFor="my-phone">Your mobile number</label>
           <input id="my-phone" className="pin-input vouch-input" type="tel" autoComplete="tel" maxLength={32} placeholder="Your mobile number (optional)" value={phone} onChange={(event) => { typing.current = true; setPhone(event.target.value); }} />
           {phone.trim() !== (profile?.phone ?? "") && <button className="button quiet-button" type="submit" disabled={Boolean(busy)}>Save number <ArrowRight /></button>}
         </form>
-        <p className="helper-text">With a number, a friend’s ask is texted to you when possible. Otherwise it’s emailed.</p>
+        <p className="helper-text">Your name is what friends and the people you refer see in a text or email. With a number, a friend’s ask is texted to you when possible. Otherwise it’s emailed.</p>
         {profileNote && <p className="helper-text" role="status">{profileNote}</p>}
       </section>
 

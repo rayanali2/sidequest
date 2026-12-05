@@ -46,6 +46,12 @@ export function HelperAccept({ token, ask, requester, scout, where, share }: {
   const ready = useHydrated();
   useKeepAwake(status === "accepted" && checkIn !== "done");
 
+  // Tell the agent a person has the page open, so a simulated run gives them a moment longer before a stand-in answers.
+  useEffect(() => {
+    if (!token) return;
+    void fetch("/api/invite/" + encodeURIComponent(token) + "/open", { method: "POST", keepalive: true }).catch(() => undefined);
+  }, [token]);
+
   useEffect(() => {
     if (!token) return;
     const saved = remembered(token);
