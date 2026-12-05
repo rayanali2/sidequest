@@ -165,3 +165,75 @@ export function CancelQuest({ questId }: { questId: string }) {
     </div>
   );
 }
+
+const cad = (cents: number, currency: string) => new Intl.NumberFormat("en-CA", { style: "currency", currency }).format(cents / 100);
+
+/**
+ * Before anyone is asked, a cash reward is held on a card (Stripe test mode). The whole product runs on
+ * test money, so the hold uses one of Stripe's own test cards and needs no card form: the server confirms
+ * it. Charged only when both people confirm; released if the quest is cancelled or expires.
+ * `onHeld` fires once the hold is in and the quest is running; `onDropped` after the requester backs out.
+ */
+export function HoldReward({ questId, split, onHeld, onDropped }: {
+  questId: string;
+  split: { total_cents: number; helper_cents: number; scout_cents: number; currency: string };
+  onHeld: () => void;
+  onDropped: () => void;
+}) {
+  const [step, setStep] = useState<"idle" | "busy">("idle");
+  const [note, setNote] = useState("");
+  const busy = useRef(false);
+  const total = `${cad(split.total_cents, split.currency)} ${split.currency}`;
+
+  async function hold(card: "pm_card_visa" | "pm_card_chargeDeclined") {
+    if (busy.current) return;
+    busy.current = true;
+    setStep("busy");
+    setNote("");
+    try {
+      const held = await ask(questId, "hold", { test_card: card });
+      if (held.data?.status !== "AUTHORIZED") {
+        // A decline comes back as FAILED with Stripe's reason; anything else is Stripe or the server being away.
+        const why = typeof held.data?.error === "string" && held.data.error ? held.data.error : "";
+        return setNote(held.data?.status === "FAILED" ? `${why || "The card was declined."} Nothing was held.` : "Couldn’t reach Stripe. Try again.");
+      }
+      const started = await ask(questId, "run");
+      if (!started.data) return setNote("The hold is in, but the quest didn’t start. Try again.");
+      onHeld();
+    } catch {
+      setNote("Didn’t go through. Try again.");
+    } finally {
+      busy.current = false;
+      setStep("idle");
+    }
+  }
+
+  async function drop() {
+    if (busy.current) return;
+    busy.current = true;
+    setStep("busy");
+    // Cancelling releases any hold and closes the quest; nobody was asked yet.
+    await ask(questId, "cancel").catch(() => undefined);
+    busy.current = false;
+    onDropped();
+  }
+
+  return (
+    <aside className="handoff hold" aria-label="Hold the reward">
+      <p className="handoff-title">Hold {total} for this quest</p>
+      <p className="checkin-note">
+        {cad(split.helper_cents, split.currency)} to your Helper and {cad(split.scout_cents, split.currency)} to your Scout, only if you both confirm it happened.
+        Released if it’s cancelled or expires.
+      </p>
+      <button className="checkin-confirm" type="button" disabled={step === "busy"} onClick={() => void hold("pm_card_visa")}>
+        {step === "busy" ? "Holding" : "Hold with a test card"}
+      </button>
+      {note && <p className="checkin-note" role="alert">{note}</p>}
+      <p className="checkin-note">Stripe test mode: a test card, not a real payment.</p>
+      <div className="hold-row">
+        <button type="button" disabled={step === "busy"} onClick={() => void hold("pm_card_chargeDeclined")}>Try a declined test card</button>
+        <button type="button" disabled={step === "busy"} onClick={() => void drop()}>Not now</button>
+      </div>
+    </aside>
+  );
+}
