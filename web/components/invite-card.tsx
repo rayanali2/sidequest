@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { TestMoney } from "@/components/test-money";
 import { ArrowRight, Check } from "@/components/icons";
 import { Route } from "@/components/route";
 import { StandIn } from "@/components/stand-in";
@@ -61,7 +62,7 @@ export function InviteCard({ ask, line, quote, quoteByAi, requester, scout, wher
           {where && <div><dt>Where</dt><dd>{where}</dd></div>}
           {when && <div><dt>When</dt><dd>{when}</dd></div>}
           {time && <div><dt>Time</dt><dd>{time}</dd></div>}
-          {share && <div><dt>Your share</dt><dd className="amount">{share}</dd></div>}
+          {share && <div><dt>Your share</dt><dd className="amount">{share}<TestMoney /></dd></div>}
         </dl>
       )}
       <div className="actions">
@@ -141,7 +142,7 @@ export function Thanks({ requester, scout, share, line }: { requester?: string; 
       />
       <h1 className="display stub-title ask">Thank you.</h1>
       <p className="lede">{line}</p>
-      {share && <dl className="stub-detail"><div><dt>Your share</dt><dd className="amount">{share}</dd></div></dl>}
+      {share && <dl className="stub-detail"><div><dt>Your share</dt><dd className="amount">{share}<TestMoney /></dd></div></dl>}
     </article>
   );
 }

@@ -1,10 +1,14 @@
 import Link from "next/link";
 import { ArrowRight } from "@/components/icons";
 import { Masthead } from "@/components/masthead";
+import { DjangoReceiptView } from "@/components/receipt-django";
 import { Route } from "@/components/route";
+import { backendMode } from "@/lib/backend";
+import { djangoReceipt } from "@/lib/django/receipt";
 import { cleanAsk, demoReward, money, queryCents, sampleAsk } from "@/lib/quest";
 
 export const metadata = { title: "OneAway · Receipt" };
+export const dynamic = "force-dynamic";
 
 const first = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
@@ -14,6 +18,27 @@ export default async function ReceiptPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
+  // A Django quest: the receipt is the backend's own record of what happened, never rebuilt from the link.
+  const quest = typeof params.quest === "string" && /^q_[0-9a-f]{16}$/.test(params.quest) ? params.quest : "";
+  if (quest && backendMode() === "django") {
+    const receipt = await djangoReceipt(quest);
+    return (
+      <>
+        <Masthead><span className="mode" data-live={Boolean(receipt)}>Receipt</span></Masthead>
+        <main className="stub-shell" data-screen="receipt">
+          {receipt ? (
+            <DjangoReceiptView receipt={receipt} />
+          ) : (
+            <article className="stub" aria-labelledby="receipt-title">
+              <h1 className="display stub-title" id="receipt-title">Couldn’t load this receipt.</h1>
+              <p className="lede">Check the connection, then open it again.</p>
+              <Link className="button quiet-button" href="/">Home <ArrowRight /></Link>
+            </article>
+          )}
+        </main>
+      </>
+    );
+  }
   const ask = cleanAsk(params.ask) || sampleAsk;
   const requester = cleanAsk(params.from) || "Rayan";
   const helper = cleanAsk(params.helper) || "Runbo Li";

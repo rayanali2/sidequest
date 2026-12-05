@@ -141,6 +141,14 @@ try {
   await requester.waitForURL(/\/receipt/);
   const text = await requester.locator("body").innerText();
   check("receipt shows a split", /\$\d+\.\d\d/.test(text), text.replace(/\s+/g, " ").slice(0, 160));
+  // The receipt is the backend's own record of this quest, not values carried in the link.
+  check("receipt is read from the backend by quest id", /\/receipt\?quest=q_[0-9a-f]{16}$/.test(requester.url()), requester.url());
+  check("receipt names the real Scout and Helper", text.includes("Rythm Panchal") && text.includes("Runbo Li"));
+  check("receipt shows the Scout's own vouch", text.includes("Great at this, and he owes me one."));
+  check("receipt shows the check-in and both confirmations", /Checked in \(PIN\)/.test(text) && (text.match(/confirmed/g) ?? []).length >= 2);
+  check("receipt marks every amount as test money", (text.match(/test money/gi) ?? []).length >= 3);
+  check("no AI stand-in mark on a run people answered", (await requester.locator(".stand-in").count()) === 0);
+  check("the Helper's thank-you marks the share as test money", /test money/i.test(await helper.locator("body").innerText()));
 
   console.log("\ntimings:\n" + table(clock.laps));
   console.log(`\nDJANGO RUN PASS: ${checks.length} checks, ${(clock.total() / 1000).toFixed(1)} s`);

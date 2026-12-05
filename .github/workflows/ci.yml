@@ -52,6 +52,8 @@ jobs:
       - run: npm ci
       - name: Typecheck
         run: npx tsc --noEmit
+      - name: Unit tests (Django event translator)
+        run: npm test
 
   compose:
     # A fresh copy + .env.example + `docker compose up`: everything healthy, seeded, and a quest runs (SID-127).

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUpRight, Check, Copy } from "@/components/icons";
 import { Closed, Opening } from "@/components/invite-card";
+import { TestMoney } from "@/components/test-money";
 import { Portrait } from "@/components/portrait";
 import { Route } from "@/components/route";
 import { useKeepAwake } from "@/lib/wake-lock";
@@ -134,7 +135,7 @@ export function ScoutLink({ token }: { token: string }) {
       <dl className="stub-detail">
         <div><dt>When</dt><dd>{when(card)}</dd></div>
         {card.quest.location && <div><dt>Where</dt><dd>{card.quest.location}</dd></div>}
-        {share && <div><dt>Your share</dt><dd className="amount">{share}</dd></div>}
+        {share && <div><dt>Your share</dt><dd className="amount">{share}{card.reward.type === "CASH" && <TestMoney />}</dd></div>}
       </dl>
 
       {phase === "open" && (

@@ -13,7 +13,7 @@ import { ArrowRight, Phone, Redo, Screen } from "@/components/icons";
 import { InviteQr } from "@/components/invite-qr";
 import { Masthead } from "@/components/masthead";
 import { NetworkField, type NetworkFieldApi } from "@/components/network-field";
-import { RequesterCheckIn, ScoutHandoff } from "@/components/requester-actions";
+import { CancelQuest, RequesterCheckIn, ScoutHandoff } from "@/components/requester-actions";
 import { StandIn } from "@/components/stand-in";
 import { HumanRunStopped, onQuestId, streamAgent } from "@/lib/agent-stream";
 import type { Beat, FieldInput } from "@/lib/field";
@@ -64,6 +64,8 @@ export function QuestRun() {
   const [reachable, setReachable] = useState(false);
   const [questId, setQuestId] = useState("");
   const [agentMode, setAgentMode] = useState<DemoMode>("simulated");
+  // Django runs read their receipt from the backend's own record; agent runs carry it in the link.
+  const [django, setDjango] = useState(false);
   const [stopped, setStopped] = useState<HumanRunStopped["reason"] | "">("");
   // The ranking on screen while the field chooses between people.
   const [listing, setListing] = useState<{ who: "scout" | "helper"; candidates: Candidate[] } | null>(null);
@@ -86,7 +88,10 @@ export function QuestRun() {
     setReachable(!["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname));
     fetch("/api/mode", { cache: "no-store" })
       .then((response) => response.json())
-      .then((body: { mode?: unknown }) => setAgentMode(body.mode === "human" ? "human" : "simulated"))
+      .then((body: { mode?: unknown; backend?: unknown }) => {
+        setAgentMode(body.mode === "human" ? "human" : "simulated");
+        setDjango(body.backend === "django");
+      })
       .catch(() => undefined);
     onQuestId((id) => {
       questRef.current = /^q_[0-9a-f]{16}$/.test(id) ? id : "";
@@ -124,7 +129,7 @@ export function QuestRun() {
 
   const active = status === "running" ? steps.find((step) => !events.some((event) => event.kind === step.kind)) : undefined;
   const helperHref = invite ? demoLink("/helper", submittedAsk, { token: invite, scout: scout?.name ?? "Scout", from: requester }) : "";
-  const receiptHref = demoLink("/receipt", submittedAsk, {
+  const receiptHref = django && questId ? `/receipt?quest=${questId}` : demoLink("/receipt", submittedAsk, {
     from: requester,
     ...(helper && scout ? { helper: reward?.helperName ?? helper.name, scout: reward?.scoutName ?? scout.name } : {}),
     ...(reward ? { helperPay: String(reward.helper), scoutPay: String(reward.scout) } : {}),
@@ -315,7 +320,7 @@ export function QuestRun() {
   let lineByAi = false;
   // The agent's own closing sentence. It is not anyone's words, so it is never set as a quote.
   let closing = "";
-  if (status === "error") headline = stopped === "expired" ? "No one answered in time." : "That run was interrupted.";
+  if (status === "error") headline = stopped === "expired" ? "No one answered in time." : stopped === "cancelled" ? "Quest cancelled." : "That run was interrupted.";
   else if (reward && helper) { headline = `${firstName(helper.name)} said yes.`; closing = outcome?.kind === "outcome" ? outcome.text : ""; }
   else if (checkedIn) headline = "Checking in.";
   else if (accepted && helper) { headline = `${firstName(helper.name)} said yes.`; line = accepted.line ?? ""; lineByAi = accepted.by === "demo"; }
@@ -376,6 +381,13 @@ export function QuestRun() {
           {line && <p className="verdict-line" key={line}>“{line.replace(/^["“]|["”]$/g, "")}” {lineByAi && <StandIn />}</p>}
           {/* The agent's closing sentence is spoken and kept for screen readers; the faces and the split already show it. */}
           {closing && <p className="sr-only" key={closing}>{closing} AI-written.</p>}
+          {/* The amounts under the faces are test money, and a share an AI stand-in answered for is not given. */}
+          {reward && reward.total > 0 && (
+            <p className="verdict-note">
+              Test money, not a real payment.
+              {reward.withheld?.map((role) => <span key={role}> {role === "SCOUT" ? "The Scout’s" : "The Helper’s"} share isn’t given: an AI stand-in answered. <StandIn /></span>)}
+            </p>
+          )}
         </section>
 
         {finale && sent && !accepted && status === "running" && (sent.message || sent.vouch) && (
@@ -397,6 +409,7 @@ export function QuestRun() {
 
         {/* Django runs: the Scout link to hand over, then the PIN and "It happened". Each renders nothing in agent mode. */}
         {human && status === "running" && !sent && <ScoutHandoff questId={questId} scout={scout?.name} reachable={reachable} />}
+        {human && status === "running" && !reward && <CancelQuest questId={questId} />}
         {human && status === "running" && !sent?.pin && (
           <RequesterCheckIn questId={questId} helper={firstName(reward?.helperName ?? helper?.name ?? "your Helper")} accepted={Boolean(accepted)} checkedIn={Boolean(checkedIn)} done={Boolean(reward)} />
         )}
