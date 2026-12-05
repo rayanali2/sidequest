@@ -141,3 +141,22 @@ def exception_handler(exc: Exception, context: dict) -> Response | None:
 
     response.data = error_body(code, message, fields)
     return response
+
+
+def json_404(request, exception=None):
+    """Django-level 404 (no matching URL). API paths get the envelope; others the default page."""
+    from django.http import JsonResponse
+    from django.views.defaults import page_not_found
+
+    if request.path.startswith("/api/"):
+        return JsonResponse(error_body(ErrorCode.NOT_FOUND, "Not found."), status=404)
+    return page_not_found(request, exception)
+
+
+def json_500(request):
+    from django.http import JsonResponse
+    from django.views.defaults import server_error
+
+    if request.path.startswith("/api/"):
+        return JsonResponse(error_body(ErrorCode.SERVER_ERROR, "Something went wrong on our side."), status=500)
+    return server_error(request)
