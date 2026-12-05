@@ -1,8 +1,9 @@
-// What the room hears and sees: the five cues, the mute, the flood on a yes, and the one-line finding.
+// What the room hears and sees: the five cues and each person's note, the mute, the flood on a yes, and the one-line finding.
 //   npm run e2e:sound        boots its own agent stacks (simulated, then human) and a silent headless Chrome
 //
-// Cues are counted by their first oscillator note, read from the page's own Web Audio calls, so nothing in the app
-// exists only for the test. Chrome runs with --mute-audio (see launch() in e2e-lib.mjs): nothing is heard.
+// A cue is every oscillator the page starts in one synchronous call, read from the page's own Web Audio calls, so
+// nothing in the app exists only for the test. Chrome runs with --mute-audio (see launch() in e2e-lib.mjs): nothing is heard.
+import { noteFor, scale } from "../lib/chord.ts";
 import { bootAgentStack, laptop, launch, phone, startAgentQuest } from "./e2e-lib.mjs";
 
 const results = [];
@@ -22,10 +23,33 @@ const spy = () => {
   window.__cues = [];
   window.__contexts = 0;
   window.__voice = 0;
-  const first = { 2100: "tick", 150: "lock", 440: "resolve", 523.25: "yes", 1760: "split" };
+  let group = null;
+  const close = () => {
+    const { freqs, panners } = group;
+    group = null;
+    if (!freqs.length) return;
+    // The fixed cues are told apart by their notes and size; a cue sung by named people has panners on its notes.
+    const cue = freqs[0] === 2100 ? "tick"
+      : freqs.includes(150) ? "lock"
+      : freqs.length === 2 && freqs[1] === 587 ? "resolve"
+      : freqs.length === 3 ? "split" : "yes";
+    window.__cues.push({ cue, t: performance.now(), freqs, pans: panners.map((node) => node.pan.value), sung: panners.length > 0 });
+  };
+  const create = BaseAudioContext.prototype.createOscillator;
+  BaseAudioContext.prototype.createOscillator = function () {
+    if (!group) { group = { freqs: [], panners: [] }; queueMicrotask(close); }
+    return create.call(this);
+  };
+  const pan = BaseAudioContext.prototype.createStereoPanner;
+  BaseAudioContext.prototype.createStereoPanner = function () {
+    const node = pan.call(this);
+    group?.panners.push(node);
+    return node;
+  };
   const set = AudioParam.prototype.setValueAtTime;
   AudioParam.prototype.setValueAtTime = function (value, at) {
-    if (first[value]) window.__cues.push({ cue: first[value], t: performance.now() });
+    // Only oscillator pitches are above 100; gain envelopes sit below 1.
+    if (group && value > 100) group.freqs.push(value);
     return set.call(this, value, at);
   };
   const Context = window.AudioContext;
@@ -49,7 +73,12 @@ async function watchedRun(stack, preset) {
   await page.locator("#ask").fill("Need a camera operator for Saturday");
   await page.getByRole("button", { name: "Start" }).click();
   await page.getByRole("link", { name: /Receipt/ }).waitFor({ timeout: 170000 });
-  const after = await page.evaluate(() => ({ cues: window.__cues, voice: window.__voice, found: document.querySelectorAll(".verdict-found").length }));
+  const after = await page.evaluate(() => ({
+    cues: window.__cues,
+    voice: window.__voice,
+    found: document.querySelectorAll(".verdict-found").length,
+    names: Object.fromEntries(["you", "scout", "helper"].map((who) => [who, document.querySelector(`[data-actor="${who}"] .actor-name`)?.textContent ?? ""])),
+  }));
   await context.close();
   return { before, after, warnings };
 }
@@ -73,6 +102,34 @@ try {
     expect(after.found === 0, "a recorded lookup showed a finding");
     expect(!warnings.some((text) => /audio|autoplay/i.test(text)), "audio warning in the console: " + warnings.join(" | "));
     console.log(`      ${["tick", "resolve", "lock", "yes", "split"].map((name) => `${name} ${count(name)}`).join(", ")}; most ticks in a second: ${busiest}`);
+  });
+
+  await test("every route has its own chord: each person's note, only scale notes, panned to their side", async () => {
+    const { after } = await watchedRun(simulated);
+    const { you, scout, helper } = after.names;
+    expect(you && scout && helper, `names on the screen: ${JSON.stringify(after.names)}`);
+    const of = (name) => after.cues.filter((entry) => entry.cue === name);
+    const [scoutLock, helperLock] = of("lock");
+    const [yes] = of("yes");
+    const [split] = of("split");
+    for (const entry of [...of("lock"), yes, split]) expect(entry.sung, `${entry.cue} was the fixed cue: ${JSON.stringify(entry.freqs)}`);
+    // The low knock stays; the note above it is the person's own.
+    expect(scoutLock.freqs[0] === 150 && scoutLock.freqs[1] === noteFor(scout), `Scout lock ${JSON.stringify(scoutLock.freqs)}, wanted ${noteFor(scout)}`);
+    expect(helperLock.freqs[0] === 150 && helperLock.freqs[1] === noteFor(helper), `Helper lock ${JSON.stringify(helperLock.freqs)}, wanted ${noteFor(helper)}`);
+    // The yes: requester, Scout, Helper in route order, then the same three together.
+    const sung = [yes.freqs[0], yes.freqs[2], yes.freqs[4]];
+    expect(sung.join() === [noteFor(you), noteFor(scout), noteFor(helper)].join(), `yes order ${sung.join()}`);
+    expect([yes.freqs[6], yes.freqs[8], yes.freqs[10]].join() === sung.join(), `yes chord ${yes.freqs.join()}`);
+    // The split: the Scout's note, then the Helper's an octave up.
+    expect(split.freqs[0] === noteFor(scout) && split.freqs[1] === noteFor(helper) * 2, `split ${split.freqs.join()}`);
+    // Nothing off the scale: every pitch is a scale note or the octave above one.
+    const allowed = new Set([...scale, ...scale.map((hz) => hz * 2), 150]);
+    for (const entry of [...of("lock"), yes, split]) for (const hz of entry.freqs) expect(allowed.has(hz), `${entry.cue} played ${hz} Hz`);
+    // Panned, within range, and not all to one place.
+    const pans = [...scoutLock.pans, ...helperLock.pans, ...yes.pans, ...split.pans];
+    expect(pans.length > 0 && pans.every((value) => Math.abs(value) <= 0.8 + 1e-6), `pans ${pans.join()}`);
+    expect(new Set(yes.pans.map((value) => value.toFixed(2))).size > 1, `yes pans all the same: ${yes.pans.join()}`);
+    console.log(`      ${you} ${noteFor(you)} Hz, ${scout} ${noteFor(scout)} Hz, ${helper} ${noteFor(helper)} Hz; yes pans ${[...new Set(yes.pans.map((value) => value.toFixed(2)))].join(" / ")}`);
   });
 
   await test("muted plays nothing", async () => {
