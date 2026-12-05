@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { createServer } from "node:http";
-import { createQuest, inviteSecret, listEvents, mustGetQuest, openDatabase } from "./db.js";
+import { createQuest, getQuest, inviteSecret, listEvents, mustGetQuest, openDatabase } from "./db.js";
 import { loadEnv, type Env } from "./env.js";
 import { lanIPv4 } from "./lan.js";
 import { majorToCents } from "./money.js";
@@ -112,7 +112,11 @@ async function main(): Promise<void> {
         Date.now(),
       );
       await runPipeline(db, quest.id, env, secret, { scenario });
-      const done = mustGetQuest(db, quest.id);
+      const done = getQuest(db, quest.id);
+      if (!done) {
+        process.stdout.write("The first run was cleared by a reset.\n");
+        return;
+      }
       if (done.invite_token) {
         const link = `${env.publicBaseUrl}/invite/${done.invite_token}`;
         const { default: QRCode } = await import("qrcode");

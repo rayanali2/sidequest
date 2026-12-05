@@ -125,7 +125,7 @@ export const streamAgent: QuestEventSource = async function* (ask, signal, resum
   if (resume.cursor > 0) throw new Error("A live run cannot resume");
   const deadline = new AbortController();
   const combined = AbortSignal.any([signal, deadline.signal]);
-  let timer = setTimeout(() => deadline.abort(), connectLimit);
+  let timer = setTimeout(() => deadline.abort(new Error(`no answer from the agent in ${connectLimit}ms`)), connectLimit);
   let limit = searchLimit;
   const map = createFrameMapper();
 
@@ -140,14 +140,14 @@ export const streamAgent: QuestEventSource = async function* (ask, signal, resum
     questIdListener?.(response.headers.get("X-Quest-Id") ?? "");
 
     clearTimeout(timer);
-    timer = setTimeout(() => deadline.abort(), limit);
+    timer = setTimeout(() => deadline.abort(new Error(`agent quiet for ${limit}ms`)), limit);
     for await (const frame of readEventStream(response.body)) {
       const result = map(frame);
       if (result.end) return;
       if (result.limit) limit = result.limit;
       clearTimeout(timer);
       if (result.event) yield result.event;
-      timer = setTimeout(() => deadline.abort(), limit);
+      timer = setTimeout(() => deadline.abort(new Error(`agent quiet for ${limit}ms`)), limit);
     }
   } finally {
     clearTimeout(timer);

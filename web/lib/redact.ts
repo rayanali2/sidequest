@@ -101,6 +101,10 @@ export function redactedStream(body: ReadableStream<Uint8Array>): ReadableStream
   }
 
   return body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    // Send a first byte at once so the browser sees the headers before the first event exists.
+    start(controller) {
+      controller.enqueue(encoder.encode(": open\n\n"));
+    },
     transform(chunk, controller) {
       buffer += decoder.decode(chunk, { stream: true });
       let match: RegExpMatchArray | null;

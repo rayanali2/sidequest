@@ -181,8 +181,9 @@ export function QuestRun() {
     try {
       try {
         await play(streamAgent);
-      } catch {
+      } catch (error) {
         if (runController.signal.aborted) return;
+        console.warn("OneAway: live stream stopped, continuing with the bundled run.", error);
         // Carry on from the same place with the bundled run, so the stage never restarts.
         await play(streamDemo);
       }
