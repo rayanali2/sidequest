@@ -74,6 +74,7 @@ export function ScoutHandoff({ questId, scout, reachable }: { questId: string; s
  */
 export function RequesterCheckIn({ questId, helper, accepted, checkedIn, done }: { questId: string; helper: string; accepted: boolean; checkedIn: boolean; done: boolean }) {
   const [pin, setPin] = useState("");
+  const [scanUrl, setScanUrl] = useState("");
   const [left, setLeft] = useState(0);
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -87,6 +88,8 @@ export function RequesterCheckIn({ questId, helper, accepted, checkedIn, done }:
     const ttl = typeof result.data?.ttl_seconds === "number" ? result.data.ttl_seconds : 60;
     expires.current = Date.now() + ttl * 1000;
     setPin(code);
+    // The same code as a link: its QR opens /c/<code> on the Helper's phone (POST /api/checkin/<code>).
+    setScanUrl(typeof result.data?.url === "string" ? result.data.url : "");
     setLeft(ttl);
   }, [questId]);
 
@@ -116,6 +119,7 @@ export function RequesterCheckIn({ questId, helper, accepted, checkedIn, done }:
       <div className="pin-dock" aria-live="polite">
         <p className="pin-code" aria-label={`PIN ${pin.split("").join(" ")}`}>{pin}</p>
         <p className="checkin-note">Read it to {helper}. {left > 0 ? `Good for ${left}s.` : "Renewing."}</p>
+        {scanUrl && <InviteQr href={scanUrl} label="QR code to check in" caption="Or scan to check in" />}
       </div>
     );
   }

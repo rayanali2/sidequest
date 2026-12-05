@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { StandIn } from "@/components/stand-in";
 
 type Card = {
   status: "OPEN" | "ACCEPTED" | "CHECKED_IN" | "COMPLETED" | "FILLED" | "CLOSED" | "CANCELLED" | "EXPIRED";
@@ -16,6 +17,10 @@ type Card = {
   scout?: { display_name?: string };
   referred_by?: string | null;
   vouch?: string | null;
+  /** An AI stand-in vouched for this Helper (the Scout did not answer in time). */
+  vouch_by_stand_in?: boolean;
+  /** An AI stand-in said yes for this Helper; their own yes or no replaces it (a takeover). */
+  accepted_by_stand_in?: boolean;
   reward?: { share_cents?: number; currency?: string };
   brief?: { brief?: string } | null;
   progress?: { checked_in?: boolean; helper_confirmed?: boolean; requester_confirmed?: boolean };
@@ -168,6 +173,8 @@ export function HelperLink({ token }: { token: string }) {
   const remote = card.mode === "REMOTE";
   const checkedIn = card.status === "CHECKED_IN";
   const helperDone = Boolean(card.progress?.helper_confirmed);
+  // Once they have checked in they are plainly there; the choice only matters before that.
+  const standInYes = Boolean(card.accepted_by_stand_in) && !checkedIn;
 
   if (card.status === "COMPLETED") {
     return (
@@ -188,7 +195,7 @@ export function HelperLink({ token }: { token: string }) {
         <p className="kicker"><span className="signal" aria-hidden="true" /> {scout ? `${scout} vouched for you` : "Someone vouched for you"}</p>
         <article className="stub" aria-labelledby="ask-title">
           <h1 className="display stub-title ask" id="ask-title">{card.ask ?? "A favour, one hop away"}</h1>
-          {card.vouch && <p className="helper-text">“{card.vouch}”</p>}
+          {card.vouch && <p className="helper-text">“{card.vouch}” {card.vouch_by_stand_in && <StandIn />}</p>}
           <dl className="stub-detail">
             {requester && <div><dt>From</dt><dd>{requester}</dd></div>}
             {card.location && <div><dt>Where</dt><dd>{card.location}</dd></div>}
@@ -216,8 +223,18 @@ export function HelperLink({ token }: { token: string }) {
       <article className="stub" aria-labelledby="ask-title">
         <h1 className="display stub-title ask" id="ask-title">{card.ask ?? "A favour, one hop away"}</h1>
         {card.brief?.brief && !checkedIn && <p className="helper-text">{card.brief.brief}</p>}
+        {standInYes && (
+          <>
+            <p className="helper-text" role="status">An AI stand-in <StandIn /> said yes for you, because you hadn’t answered. Is that right?</p>
+            <button className="button" type="button" onClick={accept} disabled={step === "pending"}>
+              {step === "pending" ? "Saying yes" : "Yes, I’ll help"}<span aria-hidden="true">↗</span>
+            </button>
+            <button className="quiet-link" type="button" onClick={decline} disabled={step === "pending"}>Not this time</button>
+            {step === "error" && <p className="helper-text" role="status">Didn’t go through. Tap again.</p>}
+          </>
+        )}
         {remote && card.call_link && <p className="helper-text"><a className="quiet-link" href={card.call_link} target="_blank" rel="noreferrer">Open the call</a></p>}
-        {!remote && !checkedIn && (
+        {!remote && !checkedIn && !standInYes && (
           <form className="pin-form" data-checkin={pinState} onSubmit={(event) => { event.preventDefault(); void sendPin(); }}>
             <label className="sr-only" htmlFor="pin">PIN from {requester}</label>
             <input id="pin" className="pin-input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="PIN" value={pin} disabled={pinState === "pending"} onChange={(event) => { setPin(event.target.value.replace(/\D/g, "").slice(0, 6)); if (pinState !== "pending") setPinState("idle"); }} />
@@ -230,7 +247,7 @@ export function HelperLink({ token }: { token: string }) {
             {pinState === "error" && <p className="helper-text" role="alert">Didn’t go through. Try again.</p>}
           </form>
         )}
-        {(checkedIn || remote) && (helperDone ? (
+        {(checkedIn || remote) && !standInYes && (helperDone ? (
           <p className="helper-text" role="status">Waiting for {requester} to confirm.</p>
         ) : (
           <>

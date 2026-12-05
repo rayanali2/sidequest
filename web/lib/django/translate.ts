@@ -52,6 +52,12 @@ export function scoutNameFrom(event: Pick<DjangoEvent, "summary" | "data">): str
   return text(record(event.data?.scout).display_name) || (/^(.+?) picked as Scout\.?$/.exec(event.summary ?? "")?.[1]?.trim() ?? "");
 }
 
+/** "AI stand-in for the Helper: AI stand-in: happy to do it." reads as the stand-in's own words: "Happy to do it." */
+export function standInLine(summary: string | undefined): string {
+  const words = (summary ?? "").replace(/^AI stand-in for [^:]+:\s*/i, "").replace(/^AI stand-in:\s*/i, "").trim();
+  return words ? words[0].toUpperCase() + words.slice(1) : "";
+}
+
 export function createTranslator(facts: QuestFacts) {
   const done = new Set<Stage>();
   let seq = 0;
@@ -87,14 +93,28 @@ export function createTranslator(facts: QuestFacts) {
     }
   }
 
-  function step(stage: Stage, out: StepFrame[]) {
+  function step(stage: Stage, out: StepFrame[], summary = "") {
     done.add(stage);
-    out.push({ id: ++seq, event: "step", data: { stage, evidence: evidence(stage) } });
+    out.push({ id: ++seq, event: "step", data: { stage, evidence: evidence(stage), ...(summary ? { summary } : {}) } });
   }
 
   /** Emits `stage`, after any earlier stage the log skipped, so the screen's step order always holds. */
   function reach(stage: Stage, out: StepFrame[]) {
-    for (const earlier of ORDER.slice(0, ORDER.indexOf(stage) + 1)) if (!done.has(earlier)) step(earlier, out);
+    for (const earlier of ORDER.slice(0, ORDER.indexOf(stage) + 1)) {
+      if (done.has(earlier)) continue;
+      if (earlier === "accept") flushAccept(out);
+      else step(earlier, out);
+    }
+  }
+
+  // An AI stand-in's yes arrives as quest_accepted, then its own words as stand_in_reply a moment later.
+  // The accept frame waits for those words so the screen can show them with the AI mark; anything that
+  // moves the quest on flushes it, so a stand-in whose reply never comes still shows.
+  let heldAccept = false;
+  let reply = "";
+  function flushAccept(out: StepFrame[]) {
+    heldAccept = false;
+    step("accept", out, standIn ? reply : "");
   }
 
   function stop(stage: "expire" | "cancel" | "error", status: string, out: StepFrame[]) {
@@ -138,9 +158,27 @@ export function createTranslator(facts: QuestFacts) {
           reach("invite", out);
           break;
         case "quest_accepted":
-          reach("accept", out);
+          standIn = event.data?.stand_in === true || event.actor_kind === "STAND_IN" || standIn;
+          // Hold a stand-in's yes for its words (stand_in_reply); a person's yes shows at once.
+          if (standIn && !done.has("accept")) { reach("helpers", out); reach("invite", out); heldAccept = true; }
+          else reach("accept", out);
+          break;
+        case "stand_in_reply":
+          // Only the Helper's yes carries a line to show; the Scout's vouch is already on screen as a vouch.
+          if (heldAccept && event.data?.action === "accept") {
+            reply = standInLine(event.summary);
+            flushAccept(out);
+          }
+          break;
+        case "takeover":
+          // A person replaced a stand-in's answer. The accept frame cannot be taken back (the run screen
+          // never steps backwards), and a yes adds no second quest_accepted, so there is nothing to emit;
+          // a person's "no" sends the quest back to the Scout and the run follows to whatever comes next.
+          // The stand-in's mark is dropped for what follows.
+          standIn = false;
           break;
         case "quest_checked_in":
+          if (heldAccept) flushAccept(out);
           method = event.data?.method === "QR" ? "QR" : "PIN";
           reach("checkin", out);
           break;
