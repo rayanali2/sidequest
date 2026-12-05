@@ -32,12 +32,16 @@ function providerError(status: number, raw: unknown): string {
   return `OpenRouter HTTP ${status}: ${detail.slice(0, 300)}`;
 }
 
-function emptyResult(model: string, raw: unknown): string {
+function finishReason(raw: unknown): string {
   const choice = Array.isArray((raw as Record<string, unknown> | null)?.choices)
     ? (((raw as Record<string, unknown>).choices as unknown[])[0] as Record<string, unknown> | undefined)
     : undefined;
-  const finish = typeof choice?.finish_reason === "string" ? choice.finish_reason : "none";
-  return `OpenRouter returned an empty result (model=${model} finish_reason=${finish} body=${JSON.stringify(raw ?? {}).slice(0, 300)})`;
+  return typeof choice?.finish_reason === "string" ? choice.finish_reason : "none";
+}
+
+function emptyResult(model: string, raw: unknown): string {
+  const finish = finishReason(raw);
+  return `OpenRouter returned an empty or truncated result (model=${model} finish_reason=${finish} body=${JSON.stringify(raw ?? {}).slice(0, 300)})`;
 }
 
 export function openRouterLlm(env: Env, fetchImpl: typeof fetch = fetch): LlmRunner {
@@ -55,8 +59,9 @@ export function openRouterLlm(env: Env, fetchImpl: typeof fetch = fetch): LlmRun
           model,
           messages: [{ role: "user", content: request.prompt }],
           response_format: { type: "json_object" },
-          // Two short lines never need more. A cap also stops a reasoning model from spending the whole budget thinking.
-          ...(request.purpose === "draft" || request.purpose === "summary" ? { max_tokens: 600 } : {}),
+          // The replies are short, but a reasoning model spends tokens thinking before it writes. 600 let finish_reason=length
+          // empty the summary, so the cap leaves room for the thinking and still stops a runaway reply.
+          ...(request.purpose === "draft" || request.purpose === "summary" ? { max_tokens: 4000 } : {}),
         }),
         signal: AbortSignal.timeout(request.timeoutMs),
       });
@@ -65,7 +70,8 @@ export function openRouterLlm(env: Env, fetchImpl: typeof fetch = fetch): LlmRun
       const record = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
       if (record.error) throw new Error(providerError(response.status, raw));
       const text = extractOutputText(raw);
-      if (!text.trim()) throw new Error(emptyResult(model, raw));
+      // A thinking-only reply has no text. A reply cut off by the token limit is not trusted even when some text came back.
+      if (!text.trim() || finishReason(raw) === "length") throw new Error(emptyResult(model, raw));
       return text;
     },
   };

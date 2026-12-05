@@ -1,7 +1,7 @@
 {
   "recorded_at": "2026-12-05T07:33:20.463Z",
   "source": "openrouter+grok-cli",
-  "description": "Recorded by npm run record-demo. The example helper lives in demo/scenario.json. The helper_scores rows for Marcus Chen and Priya Nair were written by hand and are replaced the next time record-demo runs.",
+  "description": "Recorded by npm run record-demo. The example helper lives in demo/scenario.json. The helper_scores rows for Nitya, Jack, Jay and Sammy were written by hand and are replaced the next time record-demo runs.",
   "llm": {
     "structured": {
       "summary": "Request for an introduction to a CEO.",
@@ -39,14 +39,24 @@
         "reason": "Runbo Li is a CEO of Magic Hour, and Rayan knows Runbo personally."
       },
       {
-        "name": "Priya Nair",
-        "score": 18,
-        "reason": "Priya Nair runs growth at Magic Hour but is not the CEO."
+        "name": "Nitya",
+        "score": 12,
+        "reason": "Nitya is a contact Rayan knows personally; nothing else is on record."
       },
       {
-        "name": "Marcus Chen",
+        "name": "Jack",
+        "score": 10,
+        "reason": "Jack is a contact Rayan knows personally; nothing else is on record."
+      },
+      {
+        "name": "Jay",
+        "score": 8,
+        "reason": "Jay is a contact Rayan knows personally; nothing else is on record."
+      },
+      {
+        "name": "Sammy",
         "score": 6,
-        "reason": "Marcus Chen designs product at Magic Hour and has no line to a CEO."
+        "reason": "Sammy is a contact Rayan knows personally; nothing else is on record."
       }
     ],
     "draft": {

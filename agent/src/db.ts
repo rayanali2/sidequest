@@ -210,14 +210,17 @@ function seedDemoGraph(db: DatabaseSync): void {
     "",
     now,
   );
-  // Two more people in Rythm's contacts, so ranking the Helper is a choice and not a lookup. Placeholders.
-  const colleagues: [string, string, string, string, string][] = [
-    ["c_rythm_marcus", "Marcus Chen", "designer", "Designs the product at Magic Hour and works with Rythm. Placeholder contact.", "marcus@example.test"],
-    ["c_rythm_priya", "Priya Nair", "head of growth", "Runs growth at Magic Hour and sits next to Rythm. Placeholder contact.", "priya@example.test"],
+  // Four more people the Helper is ranked against, so the pick is a choice and not a lookup. First names only, nothing else claimed.
+  const others: [string, string][] = [
+    ["c_rythm_nitya", "Nitya"],
+    ["c_rythm_jack", "Jack"],
+    ["c_rythm_jay", "Jay"],
+    ["c_rythm_sammy", "Sammy"],
   ];
-  for (const [id, name, role, notes, email] of colleagues) {
-    insertContact.run(id, "user_rythm", name, role, "Magic Hour", notes, email, "", "", JSON.stringify(["colleague"]), "", "", "", now);
+  for (const [id, name] of others) {
+    insertContact.run(id, "user_rythm", name, "", "", `Rayan knows ${name} personally.`, `${name.toLowerCase()}@example.test`, "", "", JSON.stringify(["friend"]), "", "", "", now);
   }
+  db.exec(`DELETE FROM contacts WHERE id IN ('c_rythm_marcus', 'c_rythm_priya')`);
 }
 
 export function withTx<T>(db: DatabaseSync, fn: () => T): T {

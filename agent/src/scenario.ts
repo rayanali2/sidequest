@@ -17,7 +17,7 @@ export interface ScenarioScript {
 }
 
 export interface Scenario {
-  requester: { name: string };
+  requester: { name: string; photo?: string };
   ask: ScenarioAsk;
   scout_x_handle: string;
   contacts: Person[];
@@ -101,7 +101,10 @@ export function loadScenario(filePath: string): Scenario {
   const scriptRaw = root.script && typeof root.script === "object" ? (root.script as Record<string, unknown>) : {};
   const scoutName = contacts.find((person) => person.x_handle === scoutHandle)?.name ?? contacts[0].name;
   return {
-    requester: { name: requiredString(requester as Record<string, unknown>, "name", "scenario.requester.name") },
+    requester: {
+      name: requiredString(requester as Record<string, unknown>, "name", "scenario.requester.name"),
+      photo: typeof (requester as Record<string, unknown>).photo === "string" ? String((requester as Record<string, unknown>).photo).trim() : "",
+    },
     ask: {
       text: requiredString(ask, "text", "scenario.ask.text"),
       place: requiredString(ask, "place", "scenario.ask.place"),
