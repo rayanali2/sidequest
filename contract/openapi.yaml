@@ -563,6 +563,70 @@ paths:
               schema:
                 $ref: '#/components/schemas/QuestEventPage'
           description: ''
+  /api/quests/{quest_id}/scout:
+    post:
+      operationId: quest_pick_scout
+      description: 'Manual Scout pick (SID-72): the first working path, and the fallback
+        when ranking fails.'
+      parameters:
+      - in: path
+        name: quest_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - quests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManualScoutPickRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ManualScoutPickRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ManualScoutPickRequest'
+        required: true
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScoutDispatch'
+          description: ''
+  /api/quests/{quest_id}/scouts:
+    get:
+      operationId: quest_eligible_scouts
+      description: Friends who could be the Scout for this quest (consent given, has
+        contacts, not tried yet).
+      parameters:
+      - in: path
+        name: quest_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - quests
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EligibleScout'
+          description: ''
   /api/quests/split-preview:
     get:
       operationId: split_preview
@@ -767,6 +831,19 @@ components:
       description: |-
         * `ok` - ok
         * `unreachable` - unreachable
+    EligibleScout:
+      type: object
+      properties:
+        id:
+          type: integer
+        display_name:
+          type: string
+        photo_url:
+          type: string
+      required:
+      - display_name
+      - id
+      - photo_url
     EventTypeEnum:
       enum:
       - quest_created
@@ -969,6 +1046,13 @@ components:
           $ref: '#/components/schemas/PublicUser'
       required:
       - inviter
+    ManualScoutPickRequest:
+      type: object
+      properties:
+        scout_id:
+          type: integer
+      required:
+      - scout_id
     Me:
       type: object
       properties:
@@ -1374,6 +1458,24 @@ components:
         * `CASH` - Cash
         * `FREE` - Free
         * `PERK` - Perk
+    ScoutDispatch:
+      type: object
+      properties:
+        route_id:
+          type: string
+          format: uuid
+        scout:
+          type: object
+          additionalProperties: {}
+          description: '{id, display_name}'
+        scout_link:
+          type: string
+          format: uri
+          description: Copy link for the Scout (always available, even if email failed)
+      required:
+      - route_id
+      - scout
+      - scout_link
     SourceEnum:
       enum:
       - GOOGLE

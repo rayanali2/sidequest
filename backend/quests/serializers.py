@@ -108,3 +108,13 @@ class QuestSerializer(serializers.ModelSerializer):
         from quests.access import viewer_token
 
         return viewer_token(quest)
+
+
+class ManualScoutPickSerializer(serializers.Serializer):
+    scout_id = serializers.IntegerField()
+
+
+class ScoutDispatchSerializer(serializers.Serializer):
+    route_id = serializers.UUIDField()
+    scout = serializers.DictField(help_text="{id, display_name}")
+    scout_link = serializers.URLField(help_text="Copy link for the Scout (always available, even if email failed)")

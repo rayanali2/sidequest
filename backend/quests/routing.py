@@ -1,0 +1,144 @@
+"""Who may be a Scout, which contacts may be considered, and the keyword fallback ranking
+(SID-69, SID-70). These are hard rules in code: the ranking agent (SID-71) only ever sees this pool.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from django.db.models import Q
+
+from accounts.models import Friendship, RoutingConsent, User
+from contacts import identity
+from contacts.models import Contact, Suppression
+from quests.models import Quest, Route
+
+POOL_CAP = 200  # per Scout, so one agent run stays small
+_WORD = re.compile(r"[a-z][a-z0-9+-]{1,}")
+_STOP = {"the", "and", "for", "with", "who", "a", "an", "of", "at", "in", "to", "on", "my", "need", "someone"}
+
+
+def eligible_scouts(requester: User, quest: Quest | None = None) -> list[User]:
+    """Confirmed friends who granted `routing_allowed` to this Requester and have contacts.
+    Scouts already tried on this quest are skipped."""
+    friendships = Friendship.objects.filter(
+        Q(user_a=requester) | Q(user_b=requester), status=Friendship.Status.CONFIRMED
+    ).values_list("user_a_id", "user_b_id")
+    friend_ids = {b if a == requester.pk else a for a, b in friendships}
+    allowed = set(
+        RoutingConsent.objects.filter(scout_id__in=friend_ids, requester=requester, routing_allowed=True).values_list(
+            "scout_id", flat=True
+        )
+    )
+    with_contacts = set(Contact.objects.filter(owner_id__in=allowed).values_list("owner_id", flat=True).distinct())
+    tried = set(Route.objects.filter(quest=quest).values_list("scout_id", flat=True)) if quest else set()
+    ids = (allowed & with_contacts) - tried - {requester.pk}
+    return list(User.objects.filter(pk__in=ids, is_active=True).order_by("pk"))
+
+
+def _blocked_hashes(quest: Quest) -> set[str]:
+    blocked = set(identity.identifier_hashes(quest.requester.email, None))
+    for route in Route.objects.filter(quest=quest).select_related("helper_contact"):
+        if route.helper_contact:
+            blocked.update(route.helper_contact.identifier_hashes())
+    return blocked
+
+
+def candidate_pool(quest: Quest, scouts: list[User] | None = None) -> dict[int, list[Contact]]:
+    """For each eligible Scout, the contacts the ranking may consider. Never includes the Requester,
+    the Scout themselves, suppressed people or anyone already invited for this quest."""
+    scouts = scouts if scouts is not None else eligible_scouts(quest.requester, quest)
+    blocked = _blocked_hashes(quest)
+    invited_ids = set(
+        Route.objects.filter(quest=quest).exclude(helper_contact=None).values_list("helper_contact_id", flat=True)
+    )
+    pool: dict[int, list[Contact]] = {}
+    for scout in scouts:
+        scout_hashes = set(identity.identifier_hashes(scout.email, None))
+        contacts = []
+        for contact in Contact.objects.filter(owner=scout).order_by("pk"):
+            hashes = set(contact.identifier_hashes())
+            if contact.pk in invited_ids or hashes & (blocked | scout_hashes):
+                continue
+            if Suppression.is_suppressed(list(hashes)):
+                continue
+            contacts.append(contact)
+            if len(contacts) >= POOL_CAP:
+                break
+        if contacts:
+            pool[scout.pk] = contacts
+    return pool
+
+
+def ask_terms(quest: Quest) -> set[str]:
+    structured = quest.structured or {}
+    text = " ".join(
+        [
+            quest.ask,
+            quest.criteria,
+            " ".join(structured.get("tags") or []),
+            " ".join(structured.get("qualifications") or []),
+        ]
+    ).lower()
+    return {w for w in _WORD.findall(text) if w not in _STOP}
+
+
+@dataclass
+class ScoredContact:
+    contact: Contact
+    score: int
+    evidence: list[dict] = field(default_factory=list)
+
+
+def score_contact(contact: Contact, terms: set[str]) -> ScoredContact:
+    """Keyword score with the matching fields cited as evidence (title 3, tags 2, company 1, profile 1)."""
+    profile = contact.public_profile or {}
+    fields = [
+        ("title", contact.title, 3),
+        ("tags", " ".join(contact.tags or []), 2),
+        ("company", contact.company, 1),
+        ("public_profile", " ".join([profile.get("summary", "")] + list(profile.get("topics") or [])), 1),
+    ]
+    score, evidence = 0, []
+    for name, value, weight in fields:
+        hits = terms & set(_WORD.findall((value or "").lower()))
+        if hits:
+            score += weight * len(hits)
+            cited = value if name != "public_profile" else ", ".join(sorted(hits))
+            evidence.append({"type": "field", "field": name, "value": cited[:200]})
+    return ScoredContact(contact, score, evidence)
+
+
+def fallback_ranking(quest: Quest, pool: dict[int, list[Contact]] | None = None) -> dict:
+    """Deterministic ranking in the same shape as the agent's `Ranking` output (SID-62 fallback)."""
+    pool = pool if pool is not None else candidate_pool(quest)
+    terms = ask_terms(quest)
+    scouts = []
+    for scout_id, contacts in pool.items():
+        scored = sorted((score_contact(c, terms) for c in contacts), key=lambda s: (-s.score, s.contact.pk))
+        helpers = [
+            {
+                "contact_id": s.contact.pk,
+                "reason": "Matches the ask on " + ", ".join(e["field"] for e in s.evidence) + ".",
+                "evidence": s.evidence,
+                "confidence": "medium" if s.score >= 3 else "low",
+            }
+            for s in scored[:3]
+            if s.score > 0
+        ]
+        best = scored[0].score if scored else 0
+        scouts.append(
+            {
+                "scout_id": scout_id,
+                "reason": f"{len(helpers)} contact(s) match the ask."
+                if helpers
+                else "No clear match in their contacts.",
+                "helpers": helpers,
+                "_score": best,
+            }
+        )
+    scouts.sort(key=lambda s: (-s["_score"], s["scout_id"]))
+    for scout in scouts:
+        scout.pop("_score")
+    return {"scouts": scouts}

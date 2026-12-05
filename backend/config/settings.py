@@ -126,6 +126,18 @@ OPENROUTER_STRONG_MODEL = os.environ.get("OPENROUTER_STRONG_MODEL", "anthropic/c
 # Replay recorded outputs from questmaster/fixtures/ instead of calling the network (offline dev / demo backup).
 QUESTMASTER_FIXTURES = env_bool("QUESTMASTER_FIXTURES", default=False)
 
+# Scout/Helper links expire with the quest, capped at this many hours (SID-73).
+INVITE_TTL_HOURS = int(os.environ.get("INVITE_TTL_HOURS", "48"))
+# Bounded expansion: try at most this many Scouts per quest before saying nobody fits (SID-75).
+MAX_SCOUTS_PER_QUEST = int(os.environ.get("MAX_SCOUTS_PER_QUEST", "3"))
+
+# Messaging (SID-116/117). Without keys nothing is sent; the copy link is always the fallback.
+RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
+RESEND_FROM = os.environ.get("RESEND_FROM", "")
+TWILIO_ACCOUNT_SID = os.environ.get("TWILIO_ACCOUNT_SID", "")
+TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN", "")
+TWILIO_FROM = os.environ.get("TWILIO_FROM", "")
+
 # Server-Sent Events (SID-47): DB poll interval, heartbeat, and max stream lifetime (seconds).
 SSE_POLL_SECONDS = float(os.environ.get("SSE_POLL_SECONDS", "0.5"))
 SSE_HEARTBEAT_SECONDS = float(os.environ.get("SSE_HEARTBEAT_SECONDS", "15"))
