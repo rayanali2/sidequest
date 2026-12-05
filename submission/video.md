@@ -31,7 +31,7 @@ Before filming, create one clean real run. Do not use fictional sample data in t
 - [ ] Set Auto-Lock to Never on the Helper phone and any Scout/QR phone used. The in-page keep-awake fallback is not proven on real iPhone Safari.
 - [ ] Test venue Wi-Fi for client isolation. If phone → laptop fails, use the hotspot and restart the agent with the hotspot LAN IP: `[[FILL: network decision]]`.
 - [ ] Test voice entry on the exact browser/origin. If the mic is missing or unreliable, type the ask in the final take.
-- [ ] Confirm whether Stripe Connect is enabled. If it is not, captions must say PaymentIntent confirmed and split recorded, not Transfers made.
+- [ ] Confirm the take's receipt shows two `tr_...` test Transfers. If Stripe errored, captions must say PaymentIntent confirmed and split recorded, not Transfers made.
 
 ## Shot list and script
 
@@ -50,7 +50,7 @@ Before filming, create one clean real run. Do not use fictional sample data in t
 | **1:20–1:30** | **Camera A horizontal:** real interaction or compressed CEO-introduction favor. Capture the reply, advice, next step, hands/screen/faces with consent. | “Then the important part happens: a real route produces help. In this run, `[[FILL: exact introduction, reply, advice, or next step]]`.” |
 | **1:30–1:37** | **Requester + Helper devices:** PIN entered on agent human mode, or QR/PIN on Django; the mode's confirmations complete. On-screen state strip: created → scouting → vouched → accepted → checked in → completed. | “When the favor is done, the active route is checked in and the intended confirmations close the loop.” |
 | **1:37–1:46** | **Requester screen:** completion timeline and receipt. Zoom into route and split. | “OneAway closes the loop. The receipt shows the path: me, Rythm Panchal, Runbo Li, the completed outcome, and the reward split.” |
-| **1:46–1:52** | **Receipt close-up:** Helper 80%, Scout 20%; overlay **STRIPE TEST MODE — TEST CARD, NO REAL MONEY**. If Connect is disabled, add: `PaymentIntent confirmed; split recorded; no Transfers in this sandbox`. | “In this demo the reward is Stripe in test mode: `$20 CAD` total, represented as `$16` to the Helper and `$4` to the Scout. The PaymentIntent is test mode; the split is a ledger record unless Connect is enabled. No real money moves.” |
+| **1:46–1:52** | **Receipt close-up:** Helper 80%, Scout 20%; overlay **STRIPE TEST MODE — TEST CARD, NO REAL MONEY**. If the receipt shows `tr_...` ids, add: `PaymentIntent confirmed; test Transfers made`. If Stripe errored, add: `PaymentIntent confirmed; split recorded; no Transfers this run`. | “In this demo the reward is Stripe in test mode: `$20 CAD` total, split `$16` to the Helper and `$4` to the Scout. The PaymentIntent and the two Transfers are test mode. No real money moves.” |
 | **1:52–2:00** | **Camera A:** Rayan and Jimmy together at Stan HQ, preferably with the product visible on a screen. End on title card. | “We came looking for teammates. We built a way to reach the right person through someone you already know. OneAway — you're closer than you think.” |
 
 ## Stand-in disclosure inserts

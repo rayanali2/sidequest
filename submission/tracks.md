@@ -100,7 +100,7 @@ Mapped to the weights:
 
 1. **Works live — 35%:** one real typed-or-spoken ask, one action, field-of-faces routing, actual Helper phone, zero-install accept, PIN/QR check-in as appropriate to the chosen stack, visible receipt, exact human/AI-stand-in disclosure. `npm run smoke` is the one-command rehearsal gate; real iPhone Safari, venue network/client isolation, hotspot, and Auto-Lock remain pre-show checks.
 2. **Fits the theme — 30%:** say plainly: OneAway reaches a person you do not know through someone you already do know, then closes the loop in real life.
-3. **Keeps going — 20%:** show a credible Monday path: contact permissions, safety controls, payment compliance, Stripe Connect review, repeat outcomes, and communities/creators as initial networks.
+3. **Keeps going — 20%:** show a credible Monday path: contact permissions, safety controls, payment compliance, Stripe Connect live-mode review (test-mode Transfers already work), repeat outcomes, and communities/creators as initial networks.
 4. **Simplicity/creativity/design — 15%:** one ask, one action, one route, one receipt. Keep the main UI legible and use `/loop/<questId>` as the second-screen evidence view rather than crowding the run screen.
 
 ## Track-specific proof to have ready

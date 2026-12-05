@@ -13,7 +13,7 @@ Use the v5 quest-state names in stage narration: **created, scouting, vouched, a
 | Django stack, `ONEAWAY_BACKEND=django` | Both-human run when the backend is rehearsed and Jimmy approves it | Scout page `/s/<token>`, Helper page `/h/<token>`, QR page `/c/<code>`, PIN, both confirmations | Uses dev auth/fixtures unless a real Supabase sign-in and production configuration are provided |
 | Bundled web fallback | Only when the agent cannot be reached | Visual continuity of the same cast | It is a recorded/bundled run, not live product state |
 
-Default for rehearsal and the stable demo is `agent/` in simulated mode. Use human mode for the real run only after the phone, network, and reset checks below pass.
+The demo runs on the agent stack (`agent/` + `web/` with `ONEAWAY_BACKEND=agent`). The Django stack is the backup. Default for rehearsal is `agent/` in simulated mode. Use human mode for the real run only after the phone, network, and reset checks below pass.
 
 ## Current implementation references
 
@@ -145,7 +145,7 @@ Known Django caveats:
 - Tests used `QUESTMASTER_FIXTURES=true` and DEBUG dev auth (`X-Dev-User`), not a real Supabase sign-in.
 - `/s/<token>` is the human Scout page, `/h/<token>` the Helper page, and `/c/<code>` the QR check-in page.
 - `submission/backend-gaps.md` is the current gap list. In particular, the run screen cannot step backwards after some decline/replacement branches.
-- Jimmy's Django Stripe backend work is open as [PR #34](https://github.com/rayanali2/sidequest/pull/34) and is awaiting his review. Do not treat it as merged stage infrastructure unless it has actually landed and been rehearsed.
+- Jimmy's Django Stripe hold/capture/Connect work has landed (#37, #38; the earlier PR #34 was closed as superseded). The Django stack is still the backup, not the demo stack; rehearse it before relying on it.
 
 ## Stripe test-mode truth
 
@@ -153,11 +153,11 @@ Use this exact mental model:
 
 1. With an `sk_test_` key, the agent creates and confirms a Stripe **test** PaymentIntent for 2000 CAD using a Stripe test payment method.
 2. The split is 1600 cents to the Helper and 400 cents to the Scout.
-3. If connected-account ids are configured, or Stripe Connect is enabled and test connected accounts can be provisioned, completion attempts the $16/$4 Transfers and stamps `tr_...` ids on the ledger rows.
-4. On the current sandbox, Connect is disabled. Stripe returned that accounts cannot be created because Connect is not enabled. The quest still completes: the PaymentIntent is confirmed and the split is recorded in the ledger, but no Transfers are made.
-5. If Stripe is missing or errors, the run keeps the simulated ledger. Never claim a real payout, real card, or real money movement.
+3. Stripe Connect is now enabled on the sandbox. Completion provisions test connected accounts and makes the $16/$4 Transfers, and stamps `tr_...` ids on the ledger rows.
+4. Verified on the agent stack in human mode: PaymentIntent `pi_3UjN9VI4GNe34CQm1ommfyuB` (2000 CAD, succeeded, test mode), Transfer `tr_3UjN9VI4GNe34CQm1yUE0GxO` (1600 CAD to the Helper test account) and `tr_3UjN9VI4GNe34CQm1cl71JLi` (400 CAD to the Scout test account). Details in `test-evidence.md`.
+5. If Stripe is missing or errors, the run keeps the simulated ledger and no Transfers are made. Never claim a real payout, real card, or real money movement.
 
-Stage wording: “Stripe test mode — test card, no real money. PaymentIntent confirmed; split recorded; Transfers only when Connect is enabled.”
+Stage wording: “Stripe test mode — test card, no real money. PaymentIntent confirmed; $16 and $4 test Transfers made.” If Stripe errors, say: “PaymentIntent confirmed; split recorded; no Transfers this run.”
 
 ## Cross-device pre-show check (do once, on the actual network)
 
@@ -209,7 +209,7 @@ Document cast key: `[SCOUT]` = Rythm Panchal; `[HELPER]` = Runbo Li. Use the nam
 - Helper (second degree, from Rythm's own contacts): Runbo Li, CEO of Magic Hour; Rayan knows them personally; placeholder email on file, so set a real one before sending a real invite
 - Quest ask: `I want an intro to a CEO` (Toronto, this week)
 - Reward: `$20 CAD` in Stripe test mode with a Stripe test payment method. No real money moves.
-- Split: `$16 Helper / $4 Scout` (80/20), recorded in the ledger; Transfers only when Connect is enabled/configured.
+- Split: `$16 Helper / $4 Scout` (80/20), recorded in the ledger and sent as two test-mode Transfers (Connect is enabled); if Stripe errors, the split stays ledger-only.
 - Success criterion: the receipt shows the Rayan → Rythm Panchal → Runbo Li path, the outcome, and the split.
 
 Scout onboarding and privacy for the v5 story: a Scout onboards once and connects contacts with consent. Those contacts stay private to the Scout and are never shown to the requester. OpenRouter ranks Helper candidates from the Scout's own contacts; in this scenario Runbo Li is ranked from Rythm Panchal's contacts. Grok may add public context, but it is not the source of the private contact graph.
@@ -233,7 +233,7 @@ Tell judges when a participant is pre-arranged: “We pre-arranged willing parti
 - [ ] Confirm system clock and expiry window are correct.
 - [ ] Clear old quests/receipts that could confuse the demo.
 - [ ] Confirm only Stripe test-mode keys and test-card language are present; no live payment path is enabled.
-- [ ] Confirm whether Connect is enabled. If it is not, rehearse “PaymentIntent confirmed; split recorded; no Transfers in this sandbox.”
+- [ ] Confirm the rehearsal receipt shows two `tr_...` test Transfers. Also rehearse the fallback line: “PaymentIntent confirmed; split recorded; no Transfers this run.”
 - [ ] Rehearse the human/AI stand-in disclosure lines for the exact mode being used.
 - [ ] Check real iPhone Safari rendering once; Chrome emulation is not proof.
 
@@ -253,7 +253,7 @@ Tell judges when a participant is pre-arranged: “We pre-arranged willing parti
 12. Use the mode's real confirmation path. On Django, requester and Helper both confirm completion.
 13. Narrate vouched, accepted, checked in, completed.
 14. Show route timeline, concrete outcome, reward split, and Stripe test-mode evidence.
-15. Say exactly which steps were human, which were AI stand-ins, whether the PaymentIntent was confirmed, whether the split was ledger-only or transferred, and that no real money moved.
+15. Say exactly which steps were human, which were AI stand-ins, whether the PaymentIntent was confirmed, whether the split was transferred (test mode) or ledger-only, and that no real money moved.
 
 ## Fallbacks
 
@@ -302,10 +302,10 @@ Tell judges when a participant is pre-arranged: “We pre-arranged willing parti
 - If the AI stand-in lines are unavailable, say that the participant step did not complete rather than reading a canned line as if it arrived live.
 - Do not hide the failure; judges reward a running product and honesty.
 
-### Stripe fails or Connect is unavailable
+### Stripe errors or Transfers do not appear
 
 - If the PaymentIntent fails, say the reward stayed in the simulated ledger.
-- If Connect is unavailable, say the PaymentIntent was confirmed and the split recorded but no Transfers were made.
+- If the Transfers fail or Connect errors, say the PaymentIntent was confirmed and the split recorded but no Transfers were made.
 - Never improvise `tr_...` ids or call ledger rows Transfers.
 
 ### Total service failure

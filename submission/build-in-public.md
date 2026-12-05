@@ -10,7 +10,7 @@ Rules for every post:
 - Use evidence dates and PR links as internal grounding; public posts do not need every link.
 - Never invent metrics, testimonials, endorsements, traction, or human participation.
 - AI stand-ins are labeled as AI stand-ins.
-- Stripe language stays exact: test mode, test card/payment method, no real money; PaymentIntent confirmed; split recorded; Transfers only if Connect is enabled/configured.
+- Stripe language stays exact: test mode, test card/payment method, no real money; PaymentIntent confirmed; test Transfers made (Connect enabled in the sandbox); if Stripe errors, split recorded only.
 - Redact private contacts, tokens, messages, emails, phone numbers, and unconsented faces.
 - Asset placeholders are intentional. Never substitute stock images, fake metrics, or rehearsed footage presented as spontaneous.
 
@@ -23,7 +23,7 @@ Rules for every post:
 | [ ] | `[[FILL]]` | Type-or-voice face routing | Dec 5, 3:44am; PR [#19](https://github.com/rayanali2/sidequest/pull/19) | `[[FILL]]` |
 | [ ] | `[[FILL]]` | AI failure and fix | Dec 5, 3:48am; PR [#20](https://github.com/rayanali2/sidequest/pull/20) | `[[FILL]]` |
 | [ ] | `[[FILL]]` | Visible agent loop | Dec 5, 4:42am; PR [#27](https://github.com/rayanali2/sidequest/pull/27) | `[[FILL]]` |
-| [ ] | `[[FILL]]` | Django full-stack path and gaps | Dec 5, 3:53–5:02am; PRs [#21](https://github.com/rayanali2/sidequest/pull/21), [#22](https://github.com/rayanali2/sidequest/pull/22), [#28](https://github.com/rayanali2/sidequest/pull/28), [#29](https://github.com/rayanali2/sidequest/pull/29); Stripe backend PR [#34](https://github.com/rayanali2/sidequest/pull/34) still open at drafting time | `[[FILL]]` |
+| [ ] | `[[FILL]]` | Django full-stack path and gaps | Dec 5, 3:53–5:02am; PRs [#21](https://github.com/rayanali2/sidequest/pull/21), [#22](https://github.com/rayanali2/sidequest/pull/22), [#28](https://github.com/rayanali2/sidequest/pull/28), [#29](https://github.com/rayanali2/sidequest/pull/29); Stripe backend work landed in #37 and #38 (PR [#34](https://github.com/rayanali2/sidequest/pull/34) closed as superseded) | `[[FILL]]` |
 | [ ] | `[[FILL]]` | Human/mobile/Stripe reality pass | Dec 5, 5:07–5:57am; PRs [#30](https://github.com/rayanali2/sidequest/pull/30), [#31](https://github.com/rayanali2/sidequest/pull/31), [#33](https://github.com/rayanali2/sidequest/pull/33) | `[[FILL]]` |
 | [ ] | `[[FILL]]` | Design passes | Dec 5, 6:17–7:04am; PRs [#32](https://github.com/rayanali2/sidequest/pull/32), [#35](https://github.com/rayanali2/sidequest/pull/35) | `[[FILL]]` |
 | [ ] | `[[FILL]]` | Demo day final chapter | `[[FILL: final submission time]]` | `[[FILL: final video/repo/Devpost links]]` |
@@ -124,9 +124,9 @@ Draft:
 
 ## Post 6 — Django full-stack path, and the gaps are part of the story
 
-**Internal evidence:** Django wiring in PR [#21](https://github.com/rayanali2/sidequest/pull/21) at 3:53am; Scout and Helper pages in PR [#22](https://github.com/rayanali2/sidequest/pull/22) at 3:59am; full browser quest in PR [#28](https://github.com/rayanali2/sidequest/pull/28) at 4:48am; stand-ins, takeover and `/c/<code>` in PR [#29](https://github.com/rayanali2/sidequest/pull/29) at 5:02am. `submission/backend-gaps.md` documents remaining gaps. Jimmy's Django Stripe work in PR [#34](https://github.com/rayanali2/sidequest/pull/34) was open and awaiting review when this draft was written.
+**Internal evidence:** Django wiring in PR [#21](https://github.com/rayanali2/sidequest/pull/21) at 3:53am; Scout and Helper pages in PR [#22](https://github.com/rayanali2/sidequest/pull/22) at 3:59am; full browser quest in PR [#28](https://github.com/rayanali2/sidequest/pull/28) at 4:48am; stand-ins, takeover and `/c/<code>` in PR [#29](https://github.com/rayanali2/sidequest/pull/29) at 5:02am. `submission/backend-gaps.md` documents remaining gaps. Jimmy's Django Stripe work landed in #37 and #38; PR [#34](https://github.com/rayanali2/sidequest/pull/34) was closed as superseded.
 **Asset needed:** `[ASSET: three-device or three-browser screenshot: requester, Scout, Helper]`
-**Human review:** Jimmy must approve wording about backend status and PR [#34](https://github.com/rayanali2/sidequest/pull/34).
+**Human review:** Jimmy must approve wording about backend status and the Stripe work (#37, #38; PR [#34](https://github.com/rayanali2/sidequest/pull/34) closed as superseded).
 
 Draft:
 
@@ -150,7 +150,7 @@ Draft:
 >
 > So we built the rehearsal around it: `npm run smoke` boots the stack and drives three browser contexts with real clicks/taps. The human-mode runs passed in about half a minute. We fixed idempotent accepts, check-ins, hydration guards, reconnects, tap targets and pacing.
 >
-> Stripe taught the same lesson in a different way. The test PaymentIntent confirmed, but Connect is disabled on the sandbox, so the $16/$4 split is a ledger record rather than completed Transfers. The honest receipt is more valuable than a pretend payout.
+> Stripe taught the same lesson in a different way. The test PaymentIntent confirmed, and the first runs could not make Transfers because Connect was not enabled on the sandbox, so the split was only a ledger record. Once Connect was on, the $16/$4 split went out as two test-mode Transfers. Test mode, no real money. The honest receipt is more valuable than a pretend payout.
 
 ## Post 8 — Design passes: make the route feel inevitable
 
@@ -182,7 +182,7 @@ Draft:
 >
 > What worked: `[[FILL: verified result, exact devices/time, human vs AI stand-in breakdown]]`.
 >
-> What is still rough: `[[FILL: honest limitation — e.g. real iPhone validation, backend gaps, Connect disabled, live model latency]]`.
+> What is still rough: `[[FILL: honest limitation — e.g. real iPhone validation, backend gaps, Django not yet verified with Connect, live model latency]]`.
 >
 > What we want to test next: `[[FILL: next pilot]]`.
 >
