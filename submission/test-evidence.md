@@ -155,3 +155,15 @@ Stripe test ids from that run: PaymentIntent `pi_3UjOKGI4GNe34CQm0V92wFUg`, Tran
 Checks on the same code: `npm run smoke` 8/8 in 26.7 s (human mode, a different run), `npm run e2e:mobile` 11/11, `npm test` 12/12, `tsc --noEmit` clean. `e2e:django` was not run (no Django stack was started; the shared CSS change is a header width and the composer, stage and voice changes are agent-run screens).
 
 Screenshots, all in `web/screenshots/` at 1920, 1280 and 390 (`-1920`, `-1280`, `-390`): `requester` (ask typed), `search` (routing through faces), `reveal-scout`, `reveal-helper`, `invite` (Helper asked, QR on desktop), `helper` (the Helper's phone page), `helper-accepted` (a second quest where the phone taps yes), `accepted` (stand-in yes), `checkin` (the half second of "Checking in."), `complete` (split on the faces), `receipt` (Stripe test ids), `stage`, `loop`. The `django-*` and `links-*` files are older and untouched.
+
+## The genuine run, rehearsed with every message caught locally (`make real-rehearsal`)
+
+`cd web && npm run e2e:real` boots its own stack (scratch SQLite, `seed_demo`, `QUESTMASTER_FIXTURES=true`, Stripe test mode against `scripts/fake-stripe.py`, Resend and Twilio replaced by `scripts/fake-delivery.py` through `scripts/fake-delivery-shim/`, the production web build) and drives three browser contexts: Rayan at 1280, Rythm and Runbo at 390 (iPhone user agent, touch). **PASS, 17 checks, 19 to 21 s** (two runs after the last change).
+
+- Rythm sets herself up on her phone: renames herself and back, saves her number, deletes the seeded contacts, adds Runbo Li by hand with a phone and an email, connects payouts, and sees that Rayan's quests may reach her.
+- Rayan sends the ask. Nobody is texted before the reward is held; after the hold, exactly one text goes to Rythm's number. **Her link is read out of that text, not from Rayan's screen.**
+- Rythm is offered Runbo from her own contacts, writes her own vouch, taps "Send it for me". Exactly one text goes to Runbo's number, naming Rythm and Rayan, with no number or address in it. **His link is read out of that text.**
+- Runbo sees Rythm's words, says yes, types the PIN from Rayan's screen, both confirm, Runbo claims his share (the stand-in's hosted onboarding is one redirect), and the receipt names Rythm and Runbo, quotes Rythm's vouch, shows the Helper and Scout Stripe test transfers, every amount marked test money, and no AI stand-in anywhere.
+- Regression on the same stack after the web changes: `npm run e2e:django` PASS (21 checks), `npm run e2e:django-onboarding` PASS (9 checks), `npm test` 0 failures, `make check-secrets` ok.
+
+Not proven here: a real text or email arriving, Supabase sign-in, Stripe's hosted form, a public URL, iPhone Safari. See `real-run.md` for the checklist a person runs for those.

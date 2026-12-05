@@ -117,6 +117,8 @@ DJANGO_WEB_URL=http://LAN_IP:3000 npm run e2e:django-mobile
 
 ## Django backend path (only when rehearsed)
 
+For the genuine run with real people on their own phones (Rythm vouches, Runbo accepts, real texts, a Stripe test split), follow [`real-run.md`](real-run.md); `make real-rehearsal` rehearses it first with nothing delivered.
+
 The Django path is real and browser-tested, but it is not the default stable demo. Use it when a both-human Scout+Helper flow matters more than the simplicity of the agent path and Jimmy confirms the backend is ready.
 
 ```sh
