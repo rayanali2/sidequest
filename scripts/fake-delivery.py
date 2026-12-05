@@ -37,6 +37,8 @@ MESSAGES: list[dict] = []
 # The inbox a person reads in a browser: newest first, updated every second and a half, each OneAway link
 # as a button to open it or copy it (Runbo's link goes in a different browser from Rythm's). Built with
 # textContent only, so a message can't inject markup.
+# `?to=a,b&name=Rythm` turns it into one person's phone inbox for the stage demo (`make stage-demo`): only the
+# messages sent to those addresses or numbers, "Rythm's messages", and each link opens right there.
 PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Outbox</title>
@@ -67,6 +69,13 @@ header { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; margin
 .link a.open { background: var(--accent); color: var(--accent-ink); text-decoration: none; font-weight: 600; border-radius: 8px; padding: 8px 14px; }
 .link button { font: inherit; background: none; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
 .link code { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+/* One person's phone inbox matches OneAway's own pages: always dark. */
+body.person { font-size: 16px; color-scheme: dark; --bg: #0a0b09; --card: #161714; --ink: #ecece6; --muted: #9a9a90;
+  --line: #2a2b27; --accent: #d6f29a; --accent-ink: #10140b; --sms: #22301c; --sms-ink: #bfe0a6; --email: #1d2733;
+  --email-ink: #a9c4e8; --new: #2a2c1c; }
+body.person main { padding-top: 20px; }
+body.person :is(.lede, .num, .link button, .link code) { display: none; }
+body.person .link a.open { display: block; text-align: center; padding: 12px 14px; }
 </style></head>
 <body><main>
 <h1>Outbox</h1>
@@ -75,20 +84,33 @@ header { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; margin
 </main>
 <script>
 const KINDS = { s: "Scout link", h: "Helper link", c: "Check-in", invite: "Friend invite", stripe: "Stripe" };
+const params = new URLSearchParams(location.search);
+const wanted = (params.get("to") || "").split(",").map((v) => v.trim()).filter(Boolean);
+const person = wanted.length > 0;
+// Phone numbers compare by their digits, emails without case.
+const norm = (v) => (/^[\\d\\s()+-]+$/.test(v) ? v.replace(/\\D/g, "") : v.toLowerCase());
+const mine = (m) => !person || m.to.split(",").some((to) => wanted.map(norm).includes(norm(to.trim())));
+if (person) {
+  const name = params.get("name");
+  document.title = name ? name + "\u2019s messages" : "Messages";
+  document.querySelector("h1").textContent = document.title;
+  document.body.classList.add("person");
+}
 const seen = new Set();
 let first = true;
 function kind(url) {
   try { const part = new URL(url).pathname.split("/")[1]; return KINDS[part] || "Link"; } catch { return "Link"; }
 }
 function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
-function render(messages) {
+function render(all) {
+  const messages = all.filter(mine);
   const list = document.getElementById("list");
-  if (!messages.length) { list.replaceChildren(el("p", "empty", "Nothing sent yet.")); return; }
+  if (!messages.length) { list.replaceChildren(el("p", "empty", person ? "No messages yet." : "Nothing sent yet.")); return; }
   const cards = messages.slice().reverse().map((m) => {
     const card = el("article");
     if (!first && !seen.has(m.id)) card.className = "fresh";
     const head = el("header");
-    head.append(el("span", "badge " + m.channel, m.channel === "SMS" ? "Text" : "Email"), el("span", "to", "to " + m.to), el("span", "num", "#" + m.id));
+    head.append(el("span", "badge " + m.channel, m.channel === "SMS" ? "Text" : "Email"), el("span", "to", person ? "OneAway" : "to " + m.to), el("span", "num", "#" + m.id));
     card.append(head);
     if (m.subject) card.append(el("p", "subject", m.subject));
     const body = el("p", "text");
@@ -97,7 +119,7 @@ function render(messages) {
       if (/^https?:\\/\\//.test(piece)) {
         const url = piece.replace(/[).,]+$/, "");
         urls.push(url);
-        const a = el("a", null, url); a.href = url; a.target = "_blank"; a.rel = "noopener";
+        const a = el("a", null, url); a.href = url; if (!person) { a.target = "_blank"; a.rel = "noopener"; }
         body.append(a, piece.slice(url.length));
       } else body.append(piece);
     }
@@ -106,7 +128,7 @@ function render(messages) {
       const links = el("div", "links");
       for (const url of urls) {
         const row = el("div", "link");
-        const open = el("a", "open", "Open " + kind(url)); open.href = url; open.target = "_blank"; open.rel = "noopener";
+        const open = el("a", "open", "Open " + kind(url)); open.href = url; if (!person) { open.target = "_blank"; open.rel = "noopener"; }
         const copy = el("button", null, "Copy link");
         copy.type = "button";
         copy.onclick = async () => { try { await navigator.clipboard.writeText(url); copy.textContent = "Copied"; } catch { copy.textContent = "Copy failed"; } setTimeout(() => (copy.textContent = "Copy link"), 1500); };

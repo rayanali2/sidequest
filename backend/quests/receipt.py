@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import threading
 
 from django.conf import settings
@@ -25,7 +26,7 @@ from questmaster.schemas import OutcomeSummary
 from quests.event_types import EventType
 from quests.events import record_event, sanitize_text
 from quests.models import Completion, Event, Quest, Route
-from rewards.ledger import rail
+from rewards.ledger import dot, labels_on, paren, rail
 from rewards.models import LedgerEntry
 from rewards.split import money_text, split_reward
 
@@ -76,13 +77,13 @@ def _reward(quest: Quest) -> dict:
     if quest.reward_type != Quest.RewardType.CASH or not quest.reward_cents:
         return base | {"type": Quest.RewardType.FREE, "label": "Free", "message": "Free quest: no cash reward."}
     total = money_text(quest.reward_cents, quest.currency)
-    base["label"] = f"{total} · {rail()}"
+    base["label"] = f"{total}{dot(rail())}"
     rows = list(LedgerEntry.objects.filter(quest=quest).order_by("recipient_role"))
     live = [row for row in rows if row.status != LedgerEntry.Status.VOID]
     if quest.status == QS.COMPLETED and live:
         withheld = LedgerEntry.Status.WITHHELD
         given = [f"{money_text(row.amount_cents, row.currency)} {_role(row)}" for row in live if row.status != withheld]
-        message = f"{' / '.join(given)} ({rail()})." if given else "No reward given."
+        message = f"{' / '.join(given)}{paren(rail())}." if given else "No reward given."
         for row in live:
             if row.status == withheld:  # an AI stand-in answered for them: not given, and not charged
                 message += (
@@ -99,7 +100,7 @@ def _reward(quest: Quest) -> dict:
     return base | {
         "message": (
             f"Released only when both people confirm: {money_text(split.helper_cents, split.currency)} to the Helper, "
-            f"{money_text(split.scout_cents, split.currency)} to the Scout ({rail()})."
+            f"{money_text(split.scout_cents, split.currency)} to the Scout{paren(rail())}."
         )
     }
 
@@ -260,6 +261,14 @@ def _says_stand_in(text: str) -> bool:
     return "stand-in" in text.lower()
 
 
+_TEST_WORDS = re.compile(r"test mode|test money|not real money|simulated", re.IGNORECASE)
+
+
+def _labels_kept(text: str) -> bool:
+    """With the test-mode labels off, a summary that still says "test mode" gets the template instead."""
+    return labels_on() or not _TEST_WORDS.search(text)
+
+
 def summarize(quest_id) -> dict | None:
     """Write the completed quest's summary once. Returns {text, source}, or None if not completed."""
     quest = Quest.objects.select_related("requester").get(pk=quest_id)
@@ -278,7 +287,7 @@ def summarize(quest_id) -> dict | None:
         quest=quest,
     )
     text = sanitize_text(" ".join(reply.summary.split()))[:400]
-    honest = not facts["stand_ins"] or _says_stand_in(text)
+    honest = (not facts["stand_ins"] or _says_stand_in(text)) and _labels_kept(text)
     if not used_fallback and not (
         text
         and honest

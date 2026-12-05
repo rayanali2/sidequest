@@ -292,7 +292,7 @@ export function Onboarding() {
         {payouts?.status === "READY"
           ? <button className="button" data-accepted="true" type="button" disabled>Connected <Check /></button>
           : <button className="button quiet-button" type="button" disabled={Boolean(busy)} onClick={() => void connect()}>{busy === "payouts" ? "Opening Stripe" : payouts?.status === "PENDING" ? "Finish connecting Stripe" : "Connect Stripe"} <ArrowRight /></button>}
-        <p className="helper-text">{payouts?.label ?? "Stripe test mode, not real money"}. A practice account: no real bank details.</p>
+        <p className="helper-text test-mode">{payouts?.label || "Stripe test mode, not real money"}. A practice account: no real bank details.</p>
         {payoutNote && <p className="helper-text" role="alert">{payoutNote}</p>}
       </section>
 

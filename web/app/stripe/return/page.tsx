@@ -14,7 +14,7 @@ export default async function StripeReturnPage({ searchParams }: { searchParams:
   return (
     <>
       <StillField />
-      <Masthead><span className="mode">Stripe test mode</span></Masthead>
+      <Masthead><span className="mode test-mode">Stripe test mode</span></Masthead>
       <main className="stub-shell" data-screen="stripe-return">
         <article className="stub" aria-labelledby="stripe-title">
           <h1 className="display stub-title" id="stripe-title">{expired ? "That link expired." : "You’re set."}</h1>
@@ -23,7 +23,7 @@ export default async function StripeReturnPage({ searchParams }: { searchParams:
               ? "Go back to OneAway and tap the Stripe button again for a fresh link."
               : "Go back to OneAway. Shares are sent as soon as Stripe says the account is ready."}
           </p>
-          <p className="helper-text">Test mode: no real bank details and no real money.</p>
+          <p className="helper-text test-mode">Test mode: no real bank details and no real money.</p>
           <ClaimReturn />
         </article>
       </main>

@@ -18,7 +18,8 @@
     "e2e:django-signin": "node scripts/e2e-django-signin.mjs",
     "e2e:django-onboarding": "node scripts/e2e-django-onboarding.mjs",
     "e2e:card-form": "node scripts/e2e-card-form.mjs",
-    "e2e:real": "node scripts/e2e-real-run.mjs"
+    "e2e:real": "node scripts/e2e-real-run.mjs",
+    "e2e:stage": "node scripts/e2e-stage.mjs"
   },
   "dependencies": {
     "clsx": "^2.1.1",

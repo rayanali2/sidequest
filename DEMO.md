@@ -1,8 +1,8 @@
 # Try OneAway locally
 
-The whole loop on one Mac, by hand: Rayan asks in the **iOS app**, Rythm (the Scout) and Runbo (the Helper) answer on the **web**, like they would on their phones. Nothing reaches a real person or service: texts and emails land in a local outbox, Stripe is a local stand-in, the database is a scratch copy with seeded test people, and the ranking uses recorded model answers.
+The whole loop on one Mac, by hand: Rayan asks in the **iOS app**, Rythm (the Scout) and Runbo (the Helper) answer on the **web**, like they would on their phones. Nothing reaches a real person or service: texts and emails land in a local outbox, Stripe is a local stand-in, the database is a scratch copy with seeded test people, and every AI step uses its rule (no model).
 
-For the stage demo, see `submission/demo-runbook.md`. For a run with real phones, real texts and the Stripe sandbox, see `submission/real-run.md`.
+**For the stage, see [Stage: three people on one screen](#stage-three-people-on-one-screen) below.** The agent-stack demo in `submission/demo-runbook.md` is the fallback. For a run with real phones, real texts and the Stripe sandbox, see `submission/real-run.md`.
 
 ## Who uses what
 
@@ -94,3 +94,45 @@ Ctrl-C in terminal 1 stops everything and deletes the scratch database. The next
 | No Xcode | Use the web's run screen as Rayan instead: open `<web>/` in a normal Chrome window. It has the same hold, PIN and receipt |
 
 The same run is automated as `make real-rehearsal` (web, 17 checks) and `make ios-ui` (the app's own taps).
+
+## Stage: three people on one screen
+
+The same real two-hop, shown so a room can follow it: everyone on the projector, all on this Mac.
+
+```sh
+make stage-demo        # STAGE_AI=rules make stage-demo for no model at all
+```
+
+| On screen | Who | What it is |
+| -- | -- | -- |
+| Left, large | **Rayan**, the Requester | the web's run screen in its own Chrome window |
+| Middle | **Rythm**, the Scout | iPhone 17 simulator: her inbox, then her Scout page |
+| Right | **Runbo**, the Helper | iPhone Air simulator: his inbox, then his Helper page |
+
+What `make stage-demo` sets up:
+- **Everything on 127.0.0.1.** Venue Wi-Fi can't break it.
+- **Texts and emails stay in the local outbox.** Each simulator shows only that person's messages, and a link opens right there.
+- **Stripe is the local stand-in.** Rythm's payouts are connected before the show, so both shares are sent at the end.
+- **No "Stripe test mode", "test money" or "no real bank details" wording** (`TEST_MODE_LABELS=off`), since everyone on screen is us. Say "test money" out loud in the pitch.
+- **The ranking agent is live:** it uses the model and search keys in `.env`. If the network drops, each AI step falls back to its rule.
+
+Arrange the windows once: Rayan left, Rythm middle, Runbo right. Then:
+
+| # | Who | Click | The room sees |
+| -- | -- | -- | -- |
+| 1 | Rayan | Type `I want an intro to a CEO`, **Start**, then **Hold the reward** | The ask, then the money held before anyone is asked. With live AI, about 8 s while the agent picks Rythm, then Runbo |
+| 2 | Rythm | Her email arrives: **Open Scout link** | Runbo picked first, from her own contacts |
+| 3 | Rythm | Type one line of vouch, **Vouch**, then **Send it for me** | Her words; "Sent" |
+| 4 | Runbo | His text arrives: **Open Helper link**, then **Yes, I'll help** | Who vouched for him and what she said |
+| 5 | Rayan, then Runbo | Rayan's screen shows the PIN; Runbo types it, **Check in** | They met |
+| 6 | Both | **It happened** on Rayan's screen and on Runbo's | Completed |
+| 7 | Runbo | **Claim your reward**, then **Back to your reward** | His share: sent |
+| 8 | Rayan | **Receipt** | Rayan → Rythm → Runbo, her vouch, the split, both transfers |
+
+**What to say:** "Three people, shown side by side so you can see each step: Rayan asks, Rythm vouches from her own contacts, Runbo says yes." The Scout and the Helper are people here (us), not AI.
+
+**Between runs:** Ctrl-C, then `make stage-demo` again for a clean database.
+
+**Automated rehearsal:** `cd web && npm run e2e:stage` runs the same flow headless, with no model. It checks that no page and no message mentions test money, and that each inbox shows only its person's messages.
+
+**If something breaks:** fall back to the agent-stack demo in `submission/demo-runbook.md`.

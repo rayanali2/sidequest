@@ -958,3 +958,5 @@ body > .masthead { position: relative; inset: auto; }
 
 /* The agent demo shows amounts and answers plainly: no AI mark, no test-money label. Django runs keep both. */
 html[data-backend="agent"] :is(.test-money, .stand-in, .django-only) { display: none; }
+/* TEST_MODE_LABELS=off (the stage demo, everyone on screen is us): no test-money words and no test-card buttons. */
+html[data-labels="off"] :is(.test-money, .test-mode) { display: none; }

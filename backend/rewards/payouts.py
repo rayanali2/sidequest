@@ -30,6 +30,7 @@ from quests.event_types import EventType
 from quests.events import record_event
 from quests.models import Event, Invite, Quest, Route
 from rewards import stripe_gateway as gateway
+from rewards.ledger import dot, labels_on, paren, test_label
 from rewards.models import LedgerEntry, PayoutAccount
 from rewards.split import money_text
 
@@ -37,7 +38,6 @@ logger = logging.getLogger(__name__)
 
 LS = LedgerEntry.Status
 PAYABLE = (LS.ALLOCATED, LS.FAILED, LS.UNCLAIMED)
-TEST_LABEL = "Stripe test mode, not real money"
 
 
 # --- Whose account ----------------------------------------------------------------------------------
@@ -83,7 +83,7 @@ def _readiness(data: dict) -> dict:
 
 def account_view(account: PayoutAccount | None, *, onboarding_url: str | None = None) -> dict:
     status = "NONE" if account is None else ("READY" if account.transfers_ready else "PENDING")
-    return {"status": status, "onboarding_url": onboarding_url, "test_mode": True, "label": TEST_LABEL}
+    return {"status": status, "onboarding_url": onboarding_url, "test_mode": True, "label": test_label()}
 
 
 def onboard(*, user=None, contact: Contact | None = None) -> dict:
@@ -173,7 +173,7 @@ def share_view(row: LedgerEntry | None) -> dict | None:
         return None
     labels = {
         LS.PENDING: "pending",
-        LS.ALLOCATED: "on its way" if gateway.enabled() else "simulated",
+        LS.ALLOCATED: "on its way" if gateway.enabled() or not labels_on() else "simulated",
         LS.UNCLAIMED: "unclaimed",
         LS.TRANSFERRED: "sent",
         LS.FAILED: "retrying",
@@ -192,7 +192,7 @@ def share_view(row: LedgerEntry | None) -> dict | None:
         "transfer_id": row.stripe_transfer_id or None,
         # Without Stripe the share is only a ledger line: "simulated" says it all.
         "label": f"{role} share: {money_text(row.amount_cents, row.currency)} · {state}"
-        + (" · Stripe test mode" if gateway.enabled() else ""),
+        + (dot("Stripe test mode") if gateway.enabled() else ""),
     }
 
 
@@ -290,8 +290,8 @@ def _pay(quest: Quest, row_id) -> bool:
                 _record(
                     quest,
                     EventType.REWARD_TRANSFER_FAILED,
-                    f"{_row_name(row)}'s {money_text(row.amount_cents, row.currency)} didn't go through yet "
-                    "(Stripe test mode). Retrying.",
+                    f"{_row_name(row)}'s {money_text(row.amount_cents, row.currency)} didn't go through yet"
+                    f"{paren('Stripe test mode')}. Retrying.",
                     row,
                 )
             return True
@@ -356,7 +356,7 @@ def _mark_transferred(quest: Quest, row: LedgerEntry, transfer_id: str) -> None:
     _record(
         quest,
         EventType.REWARD_TRANSFERRED,
-        f"{money_text(row.amount_cents, row.currency)} sent to {_row_name(row)} (Stripe test mode).",
+        f"{money_text(row.amount_cents, row.currency)} sent to {_row_name(row)}{paren('Stripe test mode')}.",
         row,
     )
 
@@ -385,7 +385,7 @@ def _record_unclaimed(quest: Quest, row: LedgerEntry) -> None:
     _record(
         quest,
         EventType.REWARD_UNCLAIMED,
-        f"{_row_name(row)}'s {money} is waiting until they connect Stripe {how} (test mode).",
+        f"{_row_name(row)}'s {money} is waiting until they connect Stripe {how}{paren('test mode')}.",
         row,
     )
     if row.recipient_role == LedgerEntry.Role.HELPER:
@@ -413,8 +413,8 @@ def _email_claim_link(quest_id, row_id) -> None:
     send_email(
         contact.email,
         f"Your {money} for helping {requester}",
-        f"Hi {_row_name(row)}, thanks for helping {requester}! Your {money} share is waiting "
-        f"(Stripe test mode, not real money). Claim it here:\n{invite_url(Invite.Role.HELPER, raw)}",
+        f"Hi {_row_name(row)}, thanks for helping {requester}! Your {money} share is waiting"
+        f"{paren('Stripe test mode, not real money')}. Claim it here:\n{invite_url(Invite.Role.HELPER, raw)}",
     )
 
 
@@ -438,8 +438,8 @@ def apply_transfer(data: dict, *, reversed_: bool = False) -> None:
                 _record(
                     quest,
                     EventType.REWARD_VOIDED,
-                    f"{_row_name(row)}'s {money_text(row.amount_cents, row.currency)} was reversed in Stripe "
-                    "(test mode).",
+                    f"{_row_name(row)}'s {money_text(row.amount_cents, row.currency)} was reversed in Stripe"
+                    f"{paren('test mode')}.",
                     row,
                     reversed=True,
                 )

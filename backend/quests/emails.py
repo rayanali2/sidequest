@@ -19,6 +19,7 @@ from django.utils.html import escape
 
 from accounts.models import User
 from quests.models import Quest, Route
+from rewards.ledger import paren
 
 
 @dataclass(frozen=True)
@@ -47,7 +48,8 @@ def _share(quest: Quest, role: str) -> str:
     reward = reward_view(quest, role)
     if reward["type"] == "CASH":
         return (
-            f"Your share: ${reward['share_cents'] / 100:,.2f} {reward['currency']} (Stripe test mode, not real money)"
+            f"Your share: ${reward['share_cents'] / 100:,.2f} {reward['currency']}"
+            f"{paren('Stripe test mode, not real money')}"
         )
     if reward["type"] == "PERK":
         return f"Thank-you: {reward['perk']}"
@@ -139,7 +141,7 @@ def _short_share(quest: Quest, role: str) -> str:
 
     reward = reward_view(quest, role)
     if reward["type"] == "CASH":
-        return f" ${reward['share_cents'] / 100:,.2f} {reward['currency']} for you (Stripe test mode)."
+        return f" ${reward['share_cents'] / 100:,.2f} {reward['currency']} for you{paren('Stripe test mode')}."
     return ""
 
 

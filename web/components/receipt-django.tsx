@@ -76,7 +76,7 @@ export function DjangoReceiptView({ receipt }: { receipt: DjangoReceipt }) {
         {evidence.requester_confirmed_at && <div><dt>{first(requester)} confirmed</dt><dd>{clock(evidence.requester_confirmed_at)}</dd></div>}
         {evidence.helper_confirmed_at && <div><dt>{helper ? first(helper.display_name) : "Helper"} confirmed</dt><dd>{clock(evidence.helper_confirmed_at)}</dd></div>}
         {reward.shares.filter((row) => row.transfer_id).map((row) => (
-          <div key={row.role}><dt>{row.role === "HELPER" ? "Helper" : "Scout"} transfer (Stripe test)</dt><dd data-id>{row.transfer_id}</dd></div>
+          <div key={row.role}><dt>{row.role === "HELPER" ? "Helper" : "Scout"} transfer<span className="test-mode"> (Stripe test)</span></dt><dd data-id>{row.transfer_id}</dd></div>
         ))}
       </dl>
 

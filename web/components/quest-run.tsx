@@ -535,7 +535,7 @@ export function QuestRun() {
           {/* The amounts under the faces are test money, and a share an AI stand-in answered for is not given. */}
           {reward && reward.total > 0 && (
             <p className="verdict-note django-only">
-              Test money, not a real payment.
+              <span className="test-mode">Test money, not a real payment.</span>
               {reward.withheld?.map((role) => <span key={role}> {role === "SCOUT" ? "The Scout’s" : "The Helper’s"} share isn’t given: an AI stand-in answered. <StandIn /></span>)}
             </p>
           )}

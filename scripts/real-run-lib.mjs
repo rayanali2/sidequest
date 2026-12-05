@@ -41,8 +41,26 @@ function run(command, args, options) {
  * @param {{ log?: (line: string) => void }} options
  * Resolves with the web origin (on the LAN address, as a phone would open it), the sink's origin and a close().
  */
-export async function bootRealStack({ log = console.log } = {}) {
-  const host = lanAddress();
+/** Some keys from the repo's .env (git-ignored), read without printing them. Missing file or key: "". */
+function dotenvValues(names) {
+  const values = Object.fromEntries(names.map((name) => [name, ""]));
+  try {
+    for (const line of readFileSync(path.join(repoRoot, ".env"), "utf8").split("\n")) {
+      const match = line.match(/^([A-Z][A-Z0-9_]*)=(.*)$/);
+      if (match && names.includes(match[1])) values[match[1]] = match[2].trim().replace(/^(["'])(.*)\1$/, "$2");
+    }
+  } catch { /* no .env: every AI step uses its rule */ }
+  return values;
+}
+
+/**
+ * Options, all off by default (what the rehearsal and `make real-stack` use):
+ *   host     the origin's host, LAN address by default; the stage demo uses 127.0.0.1 so venue Wi-Fi can't matter.
+ *   labels   false = TEST_MODE_LABELS=off on Django and the web: no "Stripe test mode" / "test money" wording.
+ *   liveAI   true = the model and web search keys from the repo .env, so the ranking agent really runs (rules if the
+ *            network drops). Nothing else in .env is used: texts, emails and Stripe stay local.
+ */
+export async function bootRealStack({ log = console.log, host = lanAddress(), labels = true, liveAI = false } = {}) {
   const logs = [];
   const scratch = mkdtempSync(path.join(os.tmpdir(), "oneaway-real-"));
   const [sinkPort, stripePort, backendPort, webPort] = [await freePort(), await freePort(), await freePort(), await freePort()];
@@ -85,6 +103,8 @@ export async function bootRealStack({ log = console.log } = {}) {
       STRIPE_SECRET_KEY: "sk_test_fake",
       STRIPE_PUBLISHABLE_KEY: "pk_test_fake",
       STRIPE_CONNECT_RETURN_URL: `${webOrigin}/stripe/return`,
+      ...(labels ? {} : { TEST_MODE_LABELS: "off" }),
+      ...(liveAI ? dotenvValues(["OPENROUTER_API_KEY", "EXA_API_KEY", "BRAVE_SEARCH_API_KEY"]) : {}),
     };
     const backendDir = path.join(repoRoot, "backend");
     log("backend: migrate and seed the test people");
@@ -98,7 +118,13 @@ export async function bootRealStack({ log = console.log } = {}) {
     children.push(start("uv", ["run", "python", "manage.py", "run_timeouts"], { cwd: backendDir, env: backendEnv }, "timeouts", logs));
     children.push(start("npx", ["next", "start", "--hostname", "0.0.0.0", "--port", String(webPort)], {
       cwd: webRoot,
-      env: { ...process.env, ...blanked(), ONEAWAY_BACKEND: "django", ONEAWAY_DJANGO_URL: `http://127.0.0.1:${backendPort}` },
+      env: {
+        ...process.env,
+        ...blanked(),
+        ONEAWAY_BACKEND: "django",
+        ONEAWAY_DJANGO_URL: `http://127.0.0.1:${backendPort}`,
+        ...(labels ? {} : { TEST_MODE_LABELS: "off" }),
+      },
     }, "web", logs));
 
     await waitFor(`${sink}/health`, 30000, (s) => s === 200);

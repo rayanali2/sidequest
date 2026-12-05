@@ -46,6 +46,31 @@ def rail() -> str:
     return "Stripe test mode" if enabled() else "simulated"
 
 
+TEST_LABEL = "Stripe test mode, not real money"
+
+
+def labels_on() -> bool:
+    """Whether people are told the money is test money (TEST_MODE_LABELS, on unless the stage turns it off)."""
+    from django.conf import settings
+
+    return settings.TEST_MODE_LABELS
+
+
+def paren(tag: str) -> str:
+    """ " (Stripe test mode)" after an amount, or nothing with the labels off."""
+    return f" ({tag})" if labels_on() else ""
+
+
+def dot(tag: str) -> str:
+    """ " · Stripe test mode" at the end of a label, or nothing with the labels off."""
+    return f" · {tag}" if labels_on() else ""
+
+
+def test_label() -> str:
+    """The standalone money label: "Stripe test mode, not real money", or "" with the labels off."""
+    return TEST_LABEL if labels_on() else ""
+
+
 def allocate(quest_id) -> list[LedgerEntry]:
     """Write the split for a COMPLETED quest. Safe to call any number of times."""
     with transaction.atomic():
@@ -96,7 +121,7 @@ def allocate(quest_id) -> list[LedgerEntry]:
 
         given = [role for role in owed if role not in withheld]
         summary = (
-            f"Reward split ({rail()}): {', '.join(line(role) for role in given)}." if given else "No reward given."
+            f"Reward split{paren(rail())}: {', '.join(line(role) for role in given)}." if given else "No reward given."
         )
         for role in (role for role in owed if role in withheld):
             name = (people[role] or "them").split()[0]
