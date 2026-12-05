@@ -21,7 +21,7 @@ test("draft uses the draft model with a token cap, and returns the reply text", 
   assert.equal(text, '{"vouch":"a","accept":"b"}');
   assert.equal(requests[0].body.model, env.draftModel);
   assert.notEqual(env.draftModel, env.rankModel);
-  assert.equal(requests[0].body.max_tokens, 600);
+  assert.equal(requests[0].body.max_tokens, 4000);
 });
 
 test("rank keeps the rank model and sets no token cap", async () => {
@@ -54,13 +54,18 @@ test("an empty reply names the model and finish reason", async () => {
   await assert.rejects(
     openRouterLlm(env, fetchImpl).complete({ purpose: "draft", prompt: "p", timeoutMs: 1000 }),
     (err: Error) => {
-      assert.match(err.message, /empty result/);
+      assert.match(err.message, /empty or truncated result/);
       assert.match(err.message, /finish_reason=length/);
       assert.match(err.message, new RegExp(env.draftModel));
       assert.equal(err.message.includes(KEY), false);
       return true;
     },
   );
+});
+
+test("a reply cut off by the token limit fails even when some text came back", async () => {
+  const { fetchImpl } = reply(200, { choices: [{ finish_reason: "length", message: { content: "{\"summary\":\"Rayan got" } }] });
+  await assert.rejects(openRouterLlm(env, fetchImpl).complete({ purpose: "summary", prompt: "p", timeoutMs: 1000 }), /finish_reason=length/);
 });
 
 test("a 200 that carries an error object is an error, not an empty result", async () => {

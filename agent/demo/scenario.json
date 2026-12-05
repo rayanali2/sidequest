@@ -1,7 +1,8 @@
 {
-  "note": "Edit requester, contacts, scout_x_handle, and helper. Set photo to a file name in web/public/people/ (empty draws a monogram). Rythm Panchal's role is left blank to edit. The Samir Adeyemi and Helen Ward rows are placeholders. The network rows are other people in the Scout's contacts, so the agent ranks the Helper against them. They are placeholders.",
+  "note": "Edit requester, contacts, scout_x_handle, and helper. Set photo to a path under web/public/people/ (empty draws a monogram). Rythm Panchal's role is left blank to edit. The Samir Adeyemi and Helen Ward rows are placeholders. The network rows are other people in the Scout's contacts, so the agent ranks the Helper against them. They are real first names with nothing else claimed.",
   "requester": {
-    "name": "Rayan"
+    "name": "Rayan",
+    "photo": "/people/rayan.jpg"
   },
   "ask": {
     "text": "I want an intro to a CEO",
@@ -20,7 +21,7 @@
       "profile_url": "",
       "channel": "sms",
       "x_handle": "rythmpanchal",
-      "photo": ""
+      "photo": "/people/rythm.png"
     },
     {
       "name": "Samir Adeyemi",
@@ -51,28 +52,48 @@
     "profile_url": "",
     "channel": "email",
     "x_handle": "runboli",
-    "photo": ""
+    "photo": "/people/runbo.jpg"
   },
   "network": [
     {
-      "name": "Marcus Chen",
-      "role": "designer",
-      "company": "Magic Hour",
-      "notes": "Designs the product at Magic Hour and works with Rythm. Placeholder contact.",
+      "name": "Nitya",
+      "role": "",
+      "company": "",
+      "notes": "Rayan knows Nitya personally.",
       "profile_url": "",
       "channel": "email",
       "x_handle": "",
-      "photo": ""
+      "photo": "/people/nitya.png"
     },
     {
-      "name": "Priya Nair",
-      "role": "head of growth",
-      "company": "Magic Hour",
-      "notes": "Runs growth at Magic Hour and sits next to Rythm. Placeholder contact.",
+      "name": "Jack",
+      "role": "",
+      "company": "",
+      "notes": "Rayan knows Jack personally.",
       "profile_url": "",
       "channel": "email",
       "x_handle": "",
-      "photo": ""
+      "photo": "/people/jack.jpg"
+    },
+    {
+      "name": "Jay",
+      "role": "",
+      "company": "",
+      "notes": "Rayan knows Jay personally.",
+      "profile_url": "",
+      "channel": "email",
+      "x_handle": "",
+      "photo": "/people/jay.png"
+    },
+    {
+      "name": "Sammy",
+      "role": "",
+      "company": "",
+      "notes": "Rayan knows Sammy personally.",
+      "profile_url": "",
+      "channel": "email",
+      "x_handle": "",
+      "photo": "/people/sammy.png"
     }
   ],
   "script": {

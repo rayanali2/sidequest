@@ -37,7 +37,7 @@ function shown(scenario: Scenario | null | undefined, ranked: RankedPerson): Rec
   const view = personView(ranked);
   if (view.photo || !scenario) return view;
   const key = ranked.person.name.trim().toLowerCase();
-  const known = [...scenario.contacts, scenario.helper].find((person) => person.name.trim().toLowerCase() === key);
+  const known = [...scenario.contacts, scenario.helper, ...scenario.network].find((person) => person.name.trim().toLowerCase() === key);
   return known?.photo ? { ...view, photo: known.photo } : view;
 }
 

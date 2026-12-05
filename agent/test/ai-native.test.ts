@@ -155,7 +155,7 @@ test("a live run puts the model's ranking, drafted message and timings on the ev
   assert.match((byStage("scouts").acts as Act[])[0].model, /sonnet/);
   const helpers = byStage("helpers") as { ranked: { name: string; reason: string }[]; chosen: { name: string } };
   assert.equal(helpers.chosen.name, "Runbo Li");
-  assert.deepEqual(helpers.ranked.map((person) => person.name), ["Runbo Li", "Marcus Chen", "Priya Nair"]);
+  assert.deepEqual(helpers.ranked.map((person) => person.name), ["Runbo Li", "Nitya", "Jack", "Jay", "Sammy"]);
   assert.match(helpers.ranked[1].reason, /fits at rank 2/);
   assert.equal(byStage("invite").message, "Runbo, Rayan needs a CEO intro. CAD 20.");
   assert.equal(byStage("invite").vouch, "I know Runbo.");
