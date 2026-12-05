@@ -1,0 +1,55 @@
+{
+  "note": "Edit requester, contacts, scout_x_handle, and helper. These are example names.",
+  "requester": {
+    "name": "Rayan"
+  },
+  "ask": {
+    "text": "I want an intro to a VC",
+    "place": "Toronto",
+    "time": "this week",
+    "reward": 20,
+    "currency": "CAD"
+  },
+  "scout_x_handle": "nitya",
+  "contacts": [
+    {
+      "name": "Nitya",
+      "role": "founder",
+      "company": "Example Studio",
+      "notes": "Rayan's friend. Knows investors and can introduce a VC.",
+      "profile_url": "https://x.com/nitya",
+      "channel": "sms",
+      "x_handle": "nitya"
+    },
+    {
+      "name": "Samir Adeyemi",
+      "role": "engineer",
+      "company": "Campus Robotics",
+      "notes": "Builds hardware and does not keep an investor network.",
+      "profile_url": "https://example.test/samir",
+      "channel": "email",
+      "x_handle": ""
+    },
+    {
+      "name": "Helen Ward",
+      "role": "designer",
+      "company": "Freelance",
+      "notes": "Ships product design. No investor intros.",
+      "profile_url": "https://example.test/helen",
+      "channel": "email"
+    }
+  ],
+  "helper": {
+    "name": "Alicia Romero",
+    "role": "partner",
+    "company": "Northline Capital",
+    "notes": "Example VC in Nitya's network. Edit this.",
+    "profile_url": "https://example.test/alicia",
+    "channel": "email",
+    "x_handle": "aliciaromero"
+  },
+  "script": {
+    "vouch": "Nitya: I know Alicia Romero at Northline Capital. I can make this intro.",
+    "accept": "Alicia Romero: I'll take the intro."
+  }
+}

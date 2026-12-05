@@ -1,0 +1,80 @@
+import path from "node:path";
+import { agentRoot } from "./paths.js";
+
+export interface Env {
+  xaiApiKey: string;
+  xaiModel: string;
+  xaiBaseUrl: string;
+  octoparseUsername: string;
+  octoparsePassword: string;
+  octoparseTaskId: string;
+  octoparseBaseUrl: string;
+  octoparsePollMs: number;
+  octoparsePollAttempts: number;
+  xDmAccessToken: string;
+  xDmRecipientId: string;
+  inviteSecret: string;
+  inviteTtlSeconds: number;
+  publicBaseUrl: string;
+  port: number;
+  sqlitePath: string;
+  contactsPath: string;
+  fixturePath: string;
+  scenarioPath: string;
+  demoLogPath: string;
+  grokBin: string;
+  grokCli: boolean;
+  stageTimeoutMs: number;
+  recordTimeoutMs: number;
+  octoparseEnabled: boolean;
+  openRouterApiKey: string;
+  openRouterBaseUrl: string;
+  structureModel: string;
+  rankModel: string;
+  simDelayMs: number;
+}
+
+function read(name: string): string {
+  return process.env[name]?.trim() ?? "";
+}
+
+function abs(value: string, fallback: string): string {
+  const picked = value || fallback;
+  return path.isAbsolute(picked) ? picked : path.join(agentRoot, picked);
+}
+
+export function loadEnv(overrides: Partial<Env> = {}): Env {
+  const env: Env = {
+    xaiApiKey: read("XAI_API_KEY"),
+    xaiModel: read("XAI_MODEL") || "grok-4.7",
+    xaiBaseUrl: (read("XAI_BASE_URL") || "https://api.x.ai/v1").replace(/\/$/, ""),
+    octoparseUsername: read("OCTOPARSE_USERNAME"),
+    octoparsePassword: read("OCTOPARSE_PASSWORD"),
+    octoparseTaskId: read("OCTOPARSE_TASK_ID"),
+    octoparseBaseUrl: (read("OCTOPARSE_BASE_URL") || "https://openapi.octoparse.com").replace(/\/$/, ""),
+    octoparsePollMs: Number(read("OCTOPARSE_POLL_MS") || "2000"),
+    octoparsePollAttempts: Number(read("OCTOPARSE_POLL_ATTEMPTS") || "15"),
+    xDmAccessToken: read("X_DM_ACCESS_TOKEN"),
+    xDmRecipientId: read("X_DM_RECIPIENT_ID"),
+    inviteSecret: read("INVITE_SECRET"),
+    inviteTtlSeconds: Number(read("INVITE_TTL_SECONDS") || "172800"),
+    publicBaseUrl: (read("PUBLIC_BASE_URL") || "http://127.0.0.1:8787").replace(/\/$/, ""),
+    port: Number(read("PORT") || "8787"),
+    sqlitePath: abs(read("SQLITE_PATH"), path.join("data", "oneaway.sqlite")),
+    contactsPath: abs(read("CONTACTS_PATH"), path.join("data", "contacts.csv")),
+    fixturePath: abs(read("DRY_RUN_FIXTURE"), path.join("fixtures", "discovery.json")),
+    scenarioPath: abs(read("SCENARIO_PATH"), path.join("demo", "scenario.json")),
+    demoLogPath: abs(read("DEMO_LOG_PATH"), path.join("data", "demo.log")),
+    grokBin: read("GROK_BIN") || "grok",
+    grokCli: read("GROK_CLI") !== "0",
+    stageTimeoutMs: Number(read("STAGE_TIMEOUT_MS") || "8000"),
+    recordTimeoutMs: Number(read("RECORD_TIMEOUT_MS") || "120000"),
+    octoparseEnabled: read("OCTOPARSE_ENABLED") === "1",
+    openRouterApiKey: read("OPENROUTER_API_KEY"),
+    openRouterBaseUrl: (read("OPENROUTER_BASE_URL") || "https://openrouter.ai/api/v1").replace(/\/$/, ""),
+    structureModel: read("OPENROUTER_STRUCTURE_MODEL") || "anthropic/claude-haiku-5.5",
+    rankModel: read("OPENROUTER_RANK_MODEL") || "anthropic/claude-sonnet-5.5",
+    simDelayMs: Number(read("SIM_DELAY_MS") || "3000"),
+  };
+  return { ...env, ...overrides };
+}

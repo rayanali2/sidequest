@@ -1,0 +1,64 @@
+{
+  "replay": true,
+  "description": "Recorded provider payloads for rehearsal. These people are fixture data, not a live search.",
+  "llm": {
+    "structured": {
+      "summary": "Camera operator for a 2 hour shoot at King West on Saturday at 2pm.",
+      "skills_needed": ["camera operator"],
+      "constraints": ["King West", "Saturday 2pm"]
+    },
+    "scout_scores": [
+      {
+        "name": "Maya Chen",
+        "score": 92,
+        "reason": "Recorded score: notes say she knows camera operators in Toronto."
+      },
+      {
+        "name": "Ghost Person",
+        "score": 99,
+        "reason": "This name is not in the contact file and must be ignored."
+      }
+    ],
+    "helper_scores": [
+      {
+        "name": "Jordan Lee",
+        "score": 90,
+        "reason": "Recorded score: search hit is a camera operator."
+      },
+      {
+        "name": "Invented Helper",
+        "score": 100,
+        "reason": "This name is not in the provider rows and must be ignored."
+      }
+    ]
+  },
+  "grok": {
+    "citations": ["https://example.test/jordan"],
+    "output_text": "{\"candidates\":[{\"name\":\"Jordan Lee\",\"role\":\"camera operator\",\"profile_url\":\"https://example.test/jordan\",\"source_url\":\"https://example.test/jordan\"}]}",
+    "candidates": [
+      {
+        "name": "Jordan Lee",
+        "role": "camera operator",
+        "company": "Freelance",
+        "notes": "Recorded Grok search hit. Listed with Maya Chen on a campus shoot recap.",
+        "profile_url": "https://example.test/jordan",
+        "source_url": "https://example.test/jordan",
+        "x_user_id": ""
+      }
+    ]
+  },
+  "octoparse": {
+    "task_id": "replay-task",
+    "status": "Finished",
+    "rows": [
+      {
+        "name": "Sam Okonkwo",
+        "role": "production assistant",
+        "company": "Campus Film",
+        "notes": "Recorded Octoparse row from the scout's public crew list.",
+        "profile_url": "https://example.test/sam",
+        "source_url": "https://example.test/sam"
+      }
+    ]
+  }
+}
