@@ -212,6 +212,36 @@ class Completion(models.Model):
         return self.requester_confirmed and self.helper_confirmed
 
 
+class StepDeadline(models.Model):
+    """When a human step times out (SID-95). Stored so a restart never loses a countdown; fired once by
+    `manage.py run_timeouts`. Opened and closed by the route/quest state moves in quests.state."""
+
+    class Step(models.TextChoices):
+        SCOUT = "SCOUT"
+        HELPER = "HELPER"
+        CHECKIN = "CHECKIN"
+
+    quest = models.ForeignKey(Quest, on_delete=models.CASCADE, related_name="deadlines")
+    route = models.ForeignKey(Route, on_delete=models.CASCADE, null=True, blank=True, related_name="deadlines")
+    step = models.CharField(max_length=8, choices=Step.choices)
+    due_at = models.DateTimeField(db_index=True)
+    fired_at = models.DateTimeField(null=True, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [
+            models.Index(
+                fields=["due_at"],
+                name="deadline_open_due",
+                condition=Q(fired_at__isnull=True, cancelled_at__isnull=True),
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.step} due {self.due_at:%H:%M:%S} for {self.quest_id}"
+
+
 class AppendOnlyError(Exception):
     pass
 

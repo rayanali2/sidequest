@@ -42,6 +42,9 @@ HelperCard = inline_serializer(
         "referred_by": serializers.CharField(),
         "vouch": serializers.CharField(allow_null=True),
         "vouch_by_stand_in": serializers.BooleanField(),
+        "accepted_by_stand_in": serializers.BooleanField(
+            help_text="An AI stand-in said yes for you; you can replace it"
+        ),
         "reward": serializers.DictField(
             help_text="The Helper's share: {type, share_cents, currency, simulated} or a perk"
         ),

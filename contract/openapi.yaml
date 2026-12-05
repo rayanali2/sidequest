@@ -1445,6 +1445,17 @@ components:
       description: |-
         * `ok` - ok
         * `unreachable` - unreachable
+    Deadline:
+      type: object
+      properties:
+        step:
+          $ref: '#/components/schemas/StepEnum'
+        due_at:
+          type: string
+          format: date-time
+      required:
+      - due_at
+      - step
     DeclineRequestRequest:
       type: object
       properties:
@@ -1492,6 +1503,7 @@ components:
       - meetup_brief
       - rescheduled
       - notified
+      - step_timed_out
       - vouch_checked
       - checked_in
       - confirmed
@@ -1536,6 +1548,7 @@ components:
         * `meetup_brief` - Meetup Brief
         * `rescheduled` - Rescheduled
         * `notified` - Notified
+        * `step_timed_out` - Step Timed Out
         * `vouch_checked` - Vouch Checked
         * `checked_in` - Checked In
         * `confirmed` - Confirmed
@@ -1741,6 +1754,9 @@ components:
           nullable: true
         vouch_by_stand_in:
           type: boolean
+        accepted_by_stand_in:
+          type: boolean
+          description: An AI stand-in said yes for you; you can replace it
         reward:
           type: object
           additionalProperties: {}
@@ -1749,6 +1765,7 @@ components:
         progress:
           $ref: '#/components/schemas/HelperProgress'
       required:
+      - accepted_by_stand_in
       - ask
       - brief
       - call_link
@@ -2097,6 +2114,16 @@ components:
           readOnly: true
           description: 'Once a Helper accepts: their name (never contact details),
             the brief, check-in and confirmations'
+        deadline:
+          allOf:
+          - $ref: '#/components/schemas/Deadline'
+          nullable: true
+          readOnly: true
+          description: The step being waited on and when it times out ({step, due_at}),
+            for a countdown
+        stand_in_enabled:
+          type: boolean
+          readOnly: true
         viewer_token:
           type: string
           readOnly: true
@@ -2111,6 +2138,7 @@ components:
       - created_at
       - criteria
       - currency
+      - deadline
       - duration_minutes
       - helper_share_pct
       - id
@@ -2122,6 +2150,7 @@ components:
       - reward_cents
       - reward_type
       - split
+      - stand_in_enabled
       - status
       - structured
       - success_condition
@@ -2190,6 +2219,12 @@ components:
         idempotency_key:
           type: string
           maxLength: 64
+        stand_in_enabled:
+          type: boolean
+          nullable: true
+          description: AI stand-ins answer if a Scout/Helper times out. Only possible
+            when the server runs with STAND_IN_MODE=demo (then on unless you send
+            false); always off otherwise.
       required:
       - ask
     QuestEvent:
@@ -2475,6 +2510,16 @@ components:
       - scout_cents
       - simulated
       - total_cents
+    StepEnum:
+      enum:
+      - SCOUT
+      - HELPER
+      - CHECKIN
+      type: string
+      description: |-
+        * `SCOUT` - SCOUT
+        * `HELPER` - HELPER
+        * `CHECKIN` - CHECKIN
     VouchRequestRequest:
       type: object
       properties:

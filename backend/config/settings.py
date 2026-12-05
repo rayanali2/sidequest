@@ -144,6 +144,14 @@ MAX_HELPERS_PER_SCOUT = int(os.environ.get("MAX_HELPERS_PER_SCOUT", "2"))
 # and how many wrong PINs before PIN entry locks until a fresh code is issued.
 CHECKIN_CODE_TTL_SECONDS = int(os.environ.get("CHECKIN_CODE_TTL_SECONDS", "60"))
 CHECKIN_PIN_ATTEMPTS = int(os.environ.get("CHECKIN_PIN_ATTEMPTS", "5"))
+# Step timeouts (SID-95), seconds. Defaults suit real people; the demo sets 30 / 30 / 60 (see .env.example).
+TIMEOUT_SCOUT_S = int(os.environ.get("TIMEOUT_SCOUT_S", "600"))
+TIMEOUT_HELPER_S = int(os.environ.get("TIMEOUT_HELPER_S", "600"))
+TIMEOUT_CHECKIN_S = int(os.environ.get("TIMEOUT_CHECKIN_S", "900"))
+TIMEOUT_TICK_S = float(os.environ.get("TIMEOUT_TICK_S", "1"))
+# AI stand-ins (SID-98): off unless STAND_IN_MODE=demo (true/on/1 also accepted). A quest captures the
+# setting when it's created; flipping it later doesn't change running quests.
+STAND_IN_DEMO = os.environ.get("STAND_IN_MODE", "off").strip().lower() in {"demo", "true", "on", "1"}
 
 # Messaging (SID-116/117). Without keys nothing is sent; the copy link is always the fallback.
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")

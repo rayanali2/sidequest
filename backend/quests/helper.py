@@ -114,6 +114,8 @@ def helper_card(invite: Invite) -> dict:
         "referred_by": referrer_label(route),
         "vouch": (route.vouch or None) if involved else None,
         "vouch_by_stand_in": involved and route.actor == Route.Actor.STAND_IN,
+        # An AI stand-in said yes for this Helper; their own accept or decline replaces it (SID-97).
+        "accepted_by_stand_in": status in ("ACCEPTED", "CHECKED_IN") and helper_step_by(route) == "STAND_IN",
         "reward": reward_view(quest, "HELPER"),
         "brief": completion.brief if completion else None,
         "progress": {
@@ -155,6 +157,30 @@ def refuse(invite: Invite, route: Route, quest: Quest) -> None:
     raise LinkExpired("This invite is no longer active.")
 
 
+def helper_step_by(route: Route) -> str | None:
+    """Who said yes for the Helper on this route: HUMAN, STAND_IN, or None if nobody has yet."""
+    return (route.helper_confirmation or {}).get("by")
+
+
+def take_over(quest: Quest, route: Route, summary: str) -> None:
+    """A real person replaced an AI stand-in's answer (SID-97). The stand-in's event stays in the log."""
+    replaced = (
+        Event.objects.filter(quest=quest, actor_kind=Event.ActorKind.STAND_IN)
+        .order_by("-id")
+        .values_list("id", flat=True)
+        .first()
+    )
+    record_event(
+        quest=quest,
+        type=EventType.TAKEOVER,
+        actor="system",
+        actor_kind=Event.ActorKind.HUMAN,
+        reference=str(route.pk),
+        summary=summary,
+        data={"replaces_event": replaced},
+    )
+
+
 def accept_helper(
     raw: str,
     *,
@@ -169,27 +195,56 @@ def accept_helper(
     if qualified is False or available is False:
         raise ValidationError({"confirm": ["You can accept once you meet the qualifications and are free then."]})
     found = resolve_invite(raw, Invite.Role.HELPER, mark_redeemed=False)
+    return accept_invite(found.pk, qualified=qualified, available=available, actor_kind=actor_kind)
+
+
+def accept_invite(
+    invite_id,
+    *,
+    qualified: bool | None = None,
+    available: bool | None = None,
+    actor_kind: str = Event.ActorKind.HUMAN,
+) -> dict:
+    """The only code that sets the winning Helper. An AI stand-in (SID-96) comes through here too: it
+    never overrides a person (a lost race is a no-op), and a person's yes after a stand-in's yes is a
+    takeover (SID-97) with no second ACCEPTED event."""
+    stand_in = actor_kind == Event.ActorKind.STAND_IN
+    route_id, quest_id = Invite.objects.values_list("route_id", "route__quest_id").get(pk=invite_id)
     with transaction.atomic():
-        quest = Quest.objects.select_for_update().get(pk=found.route.quest_id)
-        route = Route.objects.select_for_update().get(pk=found.route_id)
-        invite = Invite.objects.select_for_update().get(pk=found.pk)
+        quest = Quest.objects.select_for_update().get(pk=quest_id)
+        route = Route.objects.select_for_update().get(pk=route_id)
+        invite = Invite.objects.select_for_update().get(pk=invite_id)
+        now = timezone.now()
         if is_winner(invite, route):
-            return {
-                "status": "ACCEPTED",
-                "brief": Completion.objects.filter(quest=quest).values_list("brief", flat=True).first(),
-            }
+            if not stand_in and helper_step_by(route) == Event.ActorKind.STAND_IN:
+                take_over(quest, route, "The Helper confirmed the AI stand-in's yes themselves.")
+                Route.objects.filter(pk=route.pk).update(
+                    helper_confirmation={
+                        "qualified": qualified,
+                        "available": available,
+                        "at": now.isoformat(),
+                        "by": actor_kind,
+                    },
+                    updated_at=now,
+                )
+            brief = Completion.objects.filter(quest=quest).values_list("brief", flat=True).first()
+            return {"status": "ACCEPTED", "brief": brief}
         if not is_live(invite, route, quest):
+            if stand_in:
+                return {"status": "NOOP"}  # a person answered first, or the quest moved on
             refuse(invite, route, quest)
         contact = route.helper_contact
         if not allowed_helper(route, contact):  # suppressed since, or the Requester/Scout under another row
+            if stand_in:
+                return {"status": "NOOP"}
             raise InvalidTransition("This invite can't be accepted.")
-        now = timezone.now()
         name = contact.display_name or "The Helper"
+        actor = f"AI stand-in for {first_name(name)}" if stand_in else name
         if route.status == RS.VOUCHED:  # the Scout copied the link without telling us; it was forwarded
             transition_route(
                 route.pk,
                 RS.FORWARDED,
-                actor=name,
+                actor=actor,
                 actor_kind=actor_kind,
                 reason="The Helper opened the link.",
                 data={"channel": "LINK"},
@@ -197,18 +252,32 @@ def accept_helper(
         transition_route(
             route.pk,
             RS.ACCEPTED,
-            actor=name,
+            actor=actor,
             actor_kind=actor_kind,
-            reason=f"{first_name(name)} accepted.",
+            reason=f"An AI stand-in accepted for {first_name(name)}." if stand_in else f"{first_name(name)} accepted.",
             # The Requester learns who the Helper is only now that the Helper has agreed (never contact details).
             data={
                 "helper": {"display_name": name, "title": contact.title or None, "company": contact.company or None},
                 "vouch": route.vouch or None,
+                "stand_in": stand_in,
             },
         )
-        transition(quest.pk, QS.ACCEPTED, actor=name, actor_kind=actor_kind, reason=f"{first_name(name)} is in.")
+        transition(
+            quest.pk,
+            QS.ACCEPTED,
+            actor=actor,
+            actor_kind=actor_kind,
+            reason=f"{first_name(name)} is in." if not stand_in else f"AI stand-in: {first_name(name)} is in.",
+            data={"stand_in": stand_in},
+        )
         Route.objects.filter(pk=route.pk).update(
-            helper_confirmation={"qualified": qualified, "available": available, "at": now.isoformat()}, updated_at=now
+            helper_confirmation={
+                "qualified": qualified,
+                "available": available,
+                "at": now.isoformat(),
+                "by": actor_kind,
+            },
+            updated_at=now,
         )
         Invite.objects.filter(pk=invite.pk, redeemed_at__isnull=True).update(redeemed_at=now)
         # Only one Helper wins: every other open Helper link on this quest now shows "filled".
@@ -309,37 +378,70 @@ def _grounded(data: dict, quest: Quest, time_text: str) -> bool:
     return not _CLOCK.search(text)
 
 
-def decline_helper(raw: str, *, opt_out: bool = False, actor_kind: str = Event.ActorKind.HUMAN) -> dict:
+def decline_helper(raw: str, *, opt_out: bool = False) -> dict:
     """Decline (SID-83) or "don't contact me again" (suppression first, then the same as decline).
     Back to the same Scout; after MAX_HELPERS_PER_SCOUT, on to the next Scout (SID-85)."""
+    found = resolve_invite(raw, Invite.Role.HELPER, mark_redeemed=False, allow_expired=opt_out)
+    return decline_invite(found.pk, opt_out=opt_out)
+
+
+def decline_invite(
+    invite_id,
+    *,
+    opt_out: bool = False,
+    actor_kind: str = Event.ActorKind.HUMAN,
+    reason: str = "The Helper can't make it; back to the Scout.",
+) -> dict:
+    """The decline path for a person, an AI stand-in or the Helper timeout. Only a person can undo an
+    accept, and only one an AI stand-in made for them (SID-97); otherwise a lost race is a no-op for the
+    stand-in and the timer, and an error for a person."""
     from quests.dispatch import move_to_next_scout
 
-    found = resolve_invite(raw, Invite.Role.HELPER, mark_redeemed=False, allow_expired=opt_out)
+    person = actor_kind == Event.ActorKind.HUMAN
+    route_id, quest_id = Invite.objects.values_list("route_id", "route__quest_id").get(pk=invite_id)
     with transaction.atomic():
-        quest = Quest.objects.select_for_update().get(pk=found.route.quest_id)
-        route = Route.objects.select_for_update().get(pk=found.route_id)
-        invite = Invite.objects.select_for_update().get(pk=found.pk)
+        quest = Quest.objects.select_for_update().get(pk=quest_id)
+        route = Route.objects.select_for_update().get(pk=route_id)
+        invite = Invite.objects.select_for_update().get(pk=invite_id)
         newly_suppressed = 0
         if opt_out and invite.contact_id:
-            person = Contact.objects.get(pk=invite.contact_id)
-            newly_suppressed = Suppression.suppress(person.email, person.phone)
-        if not is_live(invite, route, quest):
+            who = Contact.objects.get(pk=invite.contact_id)
+            newly_suppressed = Suppression.suppress(who.email, who.phone)
+        takeover = (
+            person
+            and is_winner(invite, route)
+            and helper_step_by(route) == Event.ActorKind.STAND_IN
+            and quest.status == QS.ACCEPTED
+        )
+        if not takeover and not is_live(invite, route, quest):
             if opt_out:
                 _record_opt_out(route, newly_suppressed)
                 return {"status": "OPTED_OUT", "message": "Done. You won't be contacted about new quests."}
+            if not person:
+                return {"status": "NOOP"}
             if is_winner(invite, route):
                 raise InvalidTransition("You've already accepted. If plans changed, let the Requester know.")
             refuse(invite, route, quest)
+        if takeover:
+            # The real Helper says no after an AI stand-in said yes for them: the real answer wins.
+            take_over(quest, route, "The Helper answered themselves: they can't make it.")
+            Completion.objects.filter(quest=quest).update(
+                brief=None, checkin_token_hash="", pin_hash="", code_expires_at=None
+            )
+            transition(
+                quest.pk,
+                QS.VOUCHED,
+                actor="system",
+                actor_kind=Event.ActorKind.SYSTEM,
+                reason="The AI stand-in's yes was replaced by the Helper's own answer.",
+            )
         declined = [*(route.declined_helpers or []), route.helper_contact_id]
-        Route.objects.filter(pk=route.pk).update(declined_helpers=declined, updated_at=timezone.now())
-        # Same neutral line for decline and opt-out: nobody learns that someone opted out.
-        transition_route(
-            route.pk,
-            RS.PENDING,
-            actor="Helper",
-            actor_kind=actor_kind,
-            reason="The Helper can't make it; back to the Scout.",
+        Route.objects.filter(pk=route.pk).update(
+            declined_helpers=declined, helper_confirmation=None, updated_at=timezone.now()
         )
+        # Same neutral line for decline and opt-out: nobody learns that someone opted out.
+        actor = {"HUMAN": "Helper", "STAND_IN": "AI stand-in for the Helper"}.get(actor_kind, "system")
+        transition_route(route.pk, RS.PENDING, actor=actor, actor_kind=actor_kind, reason=reason)
         transition(
             quest.pk,
             QS.SCOUTING,

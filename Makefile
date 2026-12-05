@@ -1,6 +1,6 @@
 # Same commands for everyone. Run `make help` for the list.
 .DEFAULT_GOAL := help
-.PHONY: help install backend web migrate test ios contract up down reset logs check-secrets lint fmt seed reseed
+.PHONY: help install backend timeouts web migrate test ios contract up down reset logs check-secrets lint fmt seed reseed
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -29,6 +29,9 @@ backend: ## Run the Django backend over ASGI on :8000
 
 web: ## Run the Next.js dev server on :3000
 	cd web && npm run dev
+
+timeouts: ## Fire Scout/Helper/check-in timeouts every second (run next to `make backend`)
+	cd backend && uv run python manage.py run_timeouts
 
 migrate: ## Apply Django migrations
 	cd backend && uv run python manage.py migrate

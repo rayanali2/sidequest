@@ -17,6 +17,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from core.errors import InvalidTransition
+from quests import deadlines
 from quests.events import record_event
 from quests.models import Invite, Quest, Route
 
@@ -95,6 +96,7 @@ def transition(
             from rewards.ledger import void_rows  # rewards builds on quests, not the other way round
 
             void_rows(quest)  # same transaction: a cancelled quest never keeps a live reward row
+        deadlines.on_quest_status(quest, to_status)
         return quest
 
 
@@ -117,6 +119,7 @@ def transition_route(
         from_status = route.status
         route.status = to_status
         route.save(update_fields=["status", "updated_at"])
+        deadlines.on_route_status(route, to_status)
         if to_status in HELPER_LINKS_CLOSED:
             # A Helper link only lives while its route is VOUCHED / FORWARDED / ACCEPTED, so a late
             # accept on a declined, replaced or abandoned route sees a closed page (SID-84, SID-85).

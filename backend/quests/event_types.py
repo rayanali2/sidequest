@@ -36,6 +36,7 @@ class EventType(models.TextChoices):
     MEETUP_BRIEF = "meetup_brief"
     RESCHEDULED = "rescheduled"
     NOTIFIED = "notified"
+    STEP_TIMED_OUT = "step_timed_out"
     VOUCH_CHECKED = "vouch_checked"
     CHECKED_IN = "checked_in"
     CONFIRMED = "confirmed"
