@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Requester home · SideQuest</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-screen="home">
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">→</span> SideQuest</a>
+      <span class="badge">Sample</span>
+    </div>
+  </header>
+  <main class="wrap page">
+    <div class="page-head">
+      <p class="meta muted">Requester</p>
+      <h1 class="display">Your quests.</h1>
+      <p class="deck">Track an active ticket or send out a new ask.</p>
+    </div>
+    <div class="layout">
+      <section class="stack" aria-labelledby="active">
+        <div class="section-head home-actions">
+          <h2 class="section-title" id="active">Active quests</h2>
+          <a class="button" href="create.html">+ Create a quest</a>
+        </div>
+        <article class="ticket ticket-yellow" aria-label="Sample quest ticket">
+          <div class="ticket-part">
+            <div class="ticket-top meta">
+              <span>SideQuest</span><span>No. <span data-bind="number">0042</span></span>
+            </div>
+            <h2 class="ticket-title" data-bind="ask">Test my onboarding</h2>
+            <div class="ticket-details">
+              <span><span data-bind="place">Demo Hall · today, 3 pm</span> · <span data-bind="duration">5 min</span></span>
+              <span class="ticket-amount">
+                <span class="ticket-value" data-bind="total">$20.00 CAD</span>
+                <span class="meta muted" data-paid>Test</span>
+              </span>
+            </div>
+          </div>
+          <hr class="punch-line">
+          <div class="ticket-part">
+            <ol class="route" data-stage="scout" aria-label="Quest route">
+              <li class="route-track" aria-hidden="true"></li>
+              <li class="route-stop" data-reached>
+                <span class="route-dot" aria-hidden="true"></span>
+                <span class="route-name">You</span>
+                <span class="route-label">Requested</span>
+              </li>
+              <li class="route-stop" data-stop="scout" data-reached>
+                <span class="route-dot" aria-hidden="true"></span>
+                <span class="route-name" data-bind="scout">Maya</span>
+                <span class="route-label" data-route-label>Vouched</span>
+              </li>
+              <li class="route-stop" data-stop="helper">
+                <span class="route-dot" aria-hidden="true"></span>
+                <span class="route-name">Helper</span>
+                <span class="route-label" data-route-label>Pending acceptance</span>
+              </li>
+            </ol>
+          </div>
+          <hr class="punch-line">
+          <div class="ticket-part">
+            <div class="ticket-bottom">
+              <p class="meta">Helper $16 · Scout $4 <span class="muted">/ test</span></p>
+              <a class="button" href="timeline.html">Open ticket <span aria-hidden="true">→</span></a>
+            </div>
+          </div>
+        </article>
+        <article class="ticket" aria-label="Sample quest ticket">
+          <div class="ticket-part">
+            <div class="ticket-top meta">
+              <span>SideQuest</span><span>No. <span data-bind="number">0087</span></span>
+            </div>
+            <h2 class="ticket-title" data-bind="ask">Try my event check-in</h2>
+            <div class="ticket-details">
+              <span><span data-bind="place">Demo Studio · tomorrow, 1 pm</span> · <span data-bind="duration">10 min</span></span>
+              <span class="ticket-amount">
+                <span class="ticket-value" data-bind="total">Free</span>
+                <span class="meta muted" data-paid hidden>Test</span>
+              </span>
+            </div>
+          </div>
+          <hr class="punch-line">
+          <div class="ticket-part">
+            <div class="ticket-bottom">
+              <p class="meta">Waiting for Scout</p>
+              <a class="button button-secondary" href="timeline.html?quest=0087&amp;stage=requested">Open ticket <span aria-hidden="true">→</span></a>
+            </div>
+          </div>
+        </article>
+      </section>
+      <aside class="note" aria-label="How SideQuest works">
+        <p><strong>What happens after you ask?</strong></p>
+        <p>A Scout you know vouches for you and forwards the ticket. When a Helper accepts, meet in person and confirm with a QR or PIN.</p>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

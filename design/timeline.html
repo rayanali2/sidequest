@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quest route · SideQuest</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="prototype.js" defer></script>
+</head>
+<body data-screen="timeline">
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">→</span> SideQuest</a>
+      <span class="badge">Sample</span>
+    </div>
+  </header>
+  <main class="wrap page">
+    <div class="page-head">
+      <a class="back meta" href="home.html">← Your quests</a>
+      <h1 class="display">Quest route.</h1>
+      <p class="deck">Follow the handoff from you to your Scout to the Helper.</p>
+    </div>
+    <div class="layout">
+      <article class="ticket ticket-yellow" aria-label="Sample quest ticket">
+        <div class="ticket-part">
+          <div class="ticket-top meta">
+            <span>SideQuest</span><span>No. <span data-bind="number">0042</span></span>
+          </div>
+          <h2 class="ticket-title" data-bind="ask">Test my onboarding</h2>
+          <div class="ticket-details">
+            <span><span data-bind="place">Demo Hall · today, 3 pm</span> · <span data-bind="duration">5 min</span></span>
+            <span class="ticket-amount">
+              <span class="ticket-value" data-bind="total">$20.00 CAD</span>
+              <span class="meta muted" data-paid>Test</span>
+            </span>
+          </div>
+        </div>
+        <hr class="punch-line">
+        <div class="ticket-part">
+          <ol class="route" data-stage="scout" aria-label="Quest route">
+            <li class="route-track" aria-hidden="true"></li>
+            <li class="route-stop" data-reached>
+              <span class="route-dot" aria-hidden="true"></span>
+              <span class="route-name">You</span>
+              <span class="route-label">Requested</span>
+            </li>
+            <li class="route-stop" data-stop="scout" data-reached>
+              <span class="route-dot" aria-hidden="true"></span>
+              <span class="route-name" data-bind="scout">Maya</span>
+              <span class="route-label" data-route-label>Vouched</span>
+            </li>
+            <li class="route-stop" data-stop="helper">
+              <span class="route-dot" aria-hidden="true"></span>
+              <span class="route-name">Helper</span>
+              <span class="route-label" data-route-label>Pending acceptance</span>
+            </li>
+          </ol>
+        </div>
+        <hr class="punch-line">
+        <div class="ticket-part">
+          <div class="ticket-bottom">
+            <span class="badge" id="route-status">Scout vouched</span>
+            <a class="button" id="route-link" href="helper.html" data-next="helper">Open Helper link <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
+      </article>
+      <aside class="panel stack-tight">
+        <h2 class="section-title">Next stop</h2>
+        <p id="next-stop">The Helper can open the link and accept the sample quest.</p>
+        <p class="field-help">The line extends when you take an action in the sample flow.</p>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>
