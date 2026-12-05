@@ -97,7 +97,7 @@ The same run is automated as `make real-rehearsal` (web, 17 checks) and `make io
 
 ## Stage: three people on one screen
 
-The same real two-hop, shown so a room can follow it: everyone on the projector, all on this Mac.
+The same real two-hop, shown so a room can follow it: three phones on the projector, each running what a real user runs, all on this Mac.
 
 ```sh
 make stage-demo        # STAGE_AI=rules make stage-demo for no model at all
@@ -105,34 +105,40 @@ make stage-demo        # STAGE_AI=rules make stage-demo for no model at all
 
 | On screen | Who | What it is |
 | -- | -- | -- |
-| Left, large | **Rayan**, the Requester | the web's run screen in its own Chrome window |
+| Left | **Rayan**, the Requester | the **iOS app** on the iPhone 17e simulator, signed in as Rayan |
 | Middle | **Rythm**, the Scout | iPhone 17 simulator: her inbox, then her Scout page |
 | Right | **Runbo**, the Helper | iPhone Air simulator: his inbox, then his Helper page |
 
 What `make stage-demo` sets up:
 - **Everything on 127.0.0.1.** Venue Wi-Fi can't break it.
+- **Rayan's app is built against this stack.** Allow about a minute the first time.
 - **Texts and emails stay in the local outbox.** Each simulator shows only that person's messages, and a link opens right there.
 - **Stripe is the local stand-in.** Rythm's payouts are connected before the show, so both shares are sent at the end.
-- **No "Stripe test mode", "test money" or "no real bank details" wording** (`TEST_MODE_LABELS=off`), since everyone on screen is us. Say "test money" out loud in the pitch.
+- **No "Stripe test mode", "test money" or "no real bank details" wording** (`TEST_MODE_LABELS=off`) in the app, the pages or the messages, since everyone on screen is us. Say "test money" out loud in the pitch.
 - **The ranking agent is live:** it uses the model and search keys in `.env`. If the network drops, each AI step falls back to its rule.
 
 Arrange the windows once: Rayan left, Rythm middle, Runbo right. Then:
 
-| # | Who | Click | The room sees |
+| # | Who | Tap | The room sees |
 | -- | -- | -- | -- |
-| 1 | Rayan | Type `I want an intro to a CEO`, **Start**, then **Hold the reward** | The ask, then the money held before anyone is asked. With live AI, about 8 s while the agent picks Rythm, then Runbo |
-| 2 | Rythm | Her email arrives: **Open Scout link** | Runbo picked first, from her own contacts |
-| 3 | Rythm | Type one line of vouch, **Vouch**, then **Send it for me** | Her words; "Sent" |
-| 4 | Runbo | His text arrives: **Open Helper link**, then **Yes, I'll help** | Who vouched for him and what she said |
-| 5 | Rayan, then Runbo | Rayan's screen shows the PIN; Runbo types it, **Check in** | They met |
-| 6 | Both | **It happened** on Rayan's screen and on Runbo's | Completed |
-| 7 | Runbo | **Claim your reward**, then **Back to your reward** | His share: sent |
-| 8 | Rayan | **Receipt** | Rayan → Rythm → Runbo, her vouch, the split, both transfers |
+| 1 | Rayan | **New quest**, type `I want an intro to a CEO`, **Cash**, `100` | The split before the button: $100.00 → $80.00 Helper / $20.00 Scout |
+| 2 | Rayan | **Find my person**, then **Hold $100.00 CAD** | The money held before anyone is asked. With live AI, about 8 s while the agent picks Rythm, then Runbo, on the live timeline |
+| 3 | Rythm | Her email arrives: **Open Scout link** | Runbo picked first, from her own contacts |
+| 4 | Rythm | Type one line of vouch, **Vouch**, then **Send it for me** | Her words; "Sent". Rayan's timeline: Rythm vouched for Runbo |
+| 5 | Runbo | His text arrives: **Open Helper link**, then **Yes, I'll help** | Who vouched for him and what she said; Rayan's timeline: Runbo said yes |
+| 6 | Rayan, then Runbo | **Show check-in code**; Runbo types the PIN, **Check in** | They met |
+| 7 | Both | **It happened** in Rayan's app and on Runbo's page | Completed |
+| 8 | Runbo | **Claim your reward**, then **Back to your reward** | His share: sent |
+| 9 | Rayan | **Receipt** | Rayan → Rythm → Runbo, her vouch, the split |
 
-**What to say:** "Three people, shown side by side so you can see each step: Rayan asks, Rythm vouches from her own contacts, Runbo says yes." The Scout and the Helper are people here (us), not AI.
+Don't tap **Not now** or **Cancel quest**: they cancel the quest.
+
+**What to say:** "Three people on three phones: Rayan asks in the app, Rythm vouches from her own contacts, Runbo says yes." The Scout and the Helper are people here (us), not AI.
 
 **Between runs:** Ctrl-C, then `make stage-demo` again for a clean database.
 
-**Automated rehearsal:** `cd web && npm run e2e:stage` runs the same flow headless, with no model. It checks that no page and no message mentions test money, and that each inbox shows only its person's messages.
+**Automated checks:**
+- `make ios-ui-stage` taps Rayan's app with the labels off: the reward, the split, the one-tap hold, and the quest sent to the Scout, with no test-money wording.
+- `cd web && npm run e2e:stage` runs the rest of the flow headless (with the web as the Requester), and checks that no page and no message mentions test money and that each inbox shows only its person's messages.
 
 **If something breaks:** fall back to the agent-stack demo in `submission/demo-runbook.md`.
