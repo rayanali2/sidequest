@@ -112,9 +112,14 @@ def allocate(quest_id) -> list[LedgerEntry]:
 
 
 def settle(quest_id) -> None:
-    """Called right after a quest completes. A refusal is recorded, never raised at the confirmer."""
+    """Called right after a quest completes. A refusal is recorded, never raised at the confirmer.
+    With Stripe on, the shares then go out as Transfers once the hold is captured (payouts.py)."""
     try:
-        allocate(quest_id)
+        rows = allocate(quest_id)
+        if rows:
+            from rewards.payments import kick
+
+            kick(quest_id)
     except InvalidTransition as exc:
         logger.warning("Reward not allocated for quest %s: %s", quest_id, exc.detail)
         record_event(

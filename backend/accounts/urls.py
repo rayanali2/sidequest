@@ -4,6 +4,7 @@ from accounts import views
 
 urlpatterns = [
     path("me", views.me, name="me"),
+    path("me/payouts", views.me_payouts, name="me-payouts"),
     path("invites/friend", views.create_friend_invite, name="friend-invite"),
     path("invites/friend/<str:token>", views.friend_invite_preview, name="friend-invite-preview"),
     path("invites/friend/<str:token>/accept", views.accept_friend_invite, name="friend-invite-accept"),

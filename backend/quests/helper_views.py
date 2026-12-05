@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from quests import helper
 from quests.models import Quest
 from quests.serializers import ConfirmRequest, ConfirmResult
+from rewards.serializers import ClaimSerializer
 
 HELPER_STATUSES = ["OPEN", "ACCEPTED", "CHECKED_IN", "COMPLETED", "FILLED", "CLOSED", "CANCELLED", "EXPIRED"]
 
@@ -57,6 +58,7 @@ HelperCard = inline_serializer(
                 "requester_confirmed": serializers.BooleanField(),
             },
         ),
+        "claim": ClaimSerializer(allow_null=True, help_text="Once the quest is done: the share and the claim"),
     },
 )
 
@@ -165,3 +167,25 @@ def helper_confirm(request: Request, token: str) -> Response:
     body = ConfirmRequest(data=request.data)
     body.is_valid(raise_exception=True)
     return Response(confirm(token, **body.validated_data))
+
+
+@extend_schema(
+    operation_id="helper_claim_status",
+    methods=["GET"],
+    responses=ClaimSerializer,
+    tags=["helper"],
+    description="The Helper's share after completion, read back from Stripe (pays it if their account is ready).",
+)
+@extend_schema(
+    operation_id="helper_claim_start",
+    methods=["POST"],
+    request=None,
+    responses=ClaimSerializer,
+    tags=["helper"],
+    description="Claim the share (Stripe test mode): returns `account.onboarding_url` for Stripe's hosted "
+    "onboarding. Accepting and doing the favor never needed this.",
+)
+@api_view(["GET", "POST"])
+@_public
+def helper_claim(request: Request, token: str) -> Response:
+    return Response(helper.claim_reward(token, start=request.method == "POST"))

@@ -3,6 +3,7 @@ from rest_framework import serializers
 
 from quests.event_types import EventType
 from quests.models import Event, Quest
+from rewards.serializers import ShareSerializer
 
 
 class QuestEventSerializer(serializers.ModelSerializer):
@@ -52,6 +53,7 @@ class PaymentSerializer(serializers.Serializer):
     error = serializers.CharField(allow_null=True, help_text="Why the last card was declined")
     message = serializers.CharField(help_text="One line for the Requester's screen")
     label = serializers.CharField()
+    shares = ShareSerializer(many=True, help_text="After completion: each share and whether it was sent")
 
 
 class RequesterPaymentSerializer(PaymentSerializer):

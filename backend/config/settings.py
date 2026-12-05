@@ -176,6 +176,10 @@ STRIPE_RETRY_S = int(os.environ.get("STRIPE_RETRY_S", "30"))
 # Stage only: a Stripe test PaymentMethod (e.g. pm_card_bypassPending) the one button confirms with when
 # the Requester's screen has no card form yet. Empty: the client confirms (PaymentSheet / Payment Element).
 STRIPE_DEMO_CARD = os.environ.get("STRIPE_DEMO_CARD", "").strip()
+# Stage only: pay a Scout or Helper who hasn't connected Stripe into a pre-verified test account made on
+# the spot (Stripe's test identity data), so both Transfers show at once. Off: their share waits as
+# UNCLAIMED until they connect (Scout: /api/me/payouts, Helper: the claim on their link).
+STRIPE_DEMO_PAYOUTS = env_bool("STRIPE_DEMO_PAYOUTS", default=False)
 
 
 def stripe_key_problem(secret: str, publishable: str) -> str | None:

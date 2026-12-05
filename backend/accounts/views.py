@@ -15,6 +15,7 @@ from accounts.serializers import (
     InvitePreviewSerializer,
     MeSerializer,
 )
+from rewards.serializers import PayoutStatusSerializer
 
 
 @extend_schema(methods=["GET"], operation_id="me_get", responses=MeSerializer)
@@ -30,6 +31,29 @@ def me(request: Request) -> Response:
             services.set_enrichment_allowed(user, serializer.validated_data.pop("enrichment_allowed"))
         serializer.save()
     return Response(MeSerializer(user).data)
+
+
+@extend_schema(
+    methods=["GET"],
+    operation_id="me_payouts",
+    responses=PayoutStatusSerializer,
+    description="The Scout's Stripe test-mode account for their 20% shares, read back from Stripe while pending.",
+)
+@extend_schema(
+    methods=["POST"],
+    operation_id="me_payouts_connect",
+    request=None,
+    responses=PayoutStatusSerializer,
+    description="Connect Stripe (test mode) to receive Scout shares: returns `onboarding_url` for Stripe's hosted "
+    "onboarding. Optional: a Scout without it can still vouch; their share waits as unclaimed.",
+)
+@api_view(["GET", "POST"])
+def me_payouts(request: Request) -> Response:
+    from rewards import payouts
+
+    if request.method == "POST":
+        return Response(payouts.onboard(user=request.user))
+    return Response(payouts.status_for_user(request.user))
 
 
 @extend_schema(operation_id="friend_invite_create", request=None, responses=FriendInviteSerializer)
