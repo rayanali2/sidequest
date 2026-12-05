@@ -2,7 +2,8 @@ from django.http import Http404
 from django.test import SimpleTestCase, override_settings
 from django.urls import path
 from rest_framework import serializers
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from core.errors import ErrorCode, LinkExpired
@@ -13,22 +14,26 @@ class _Payload(serializers.Serializer):
 
 
 @api_view(["POST"])
+@permission_classes([AllowAny])
 def _validate(request):
     _Payload(data=request.data).is_valid(raise_exception=True)
     return Response({})
 
 
 @api_view(["GET"])
+@permission_classes([AllowAny])
 def _expired(request):
     raise LinkExpired()
 
 
 @api_view(["GET"])
+@permission_classes([AllowAny])
 def _django_404(request):
     raise Http404("nope")
 
 
 @api_view(["GET"])
+@permission_classes([AllowAny])
 def _boom(request):
     raise RuntimeError("unexpected")
 

@@ -16,10 +16,10 @@ class SplitTests(SimpleTestCase):
                 self.assertEqual(split.helper_cents + split.scout_cents, total)
                 self.assertGreaterEqual(split.scout_cents, 0)
 
-    def test_rounding_rule_helper_rounds_down(self) -> None:
+    def test_rounding_rule_scout_rounds_down_helper_keeps_remainder(self) -> None:
         split = split_reward(99, "CAD")
-        self.assertEqual((split.helper_cents, split.scout_cents), (79, 20))
-        self.assertEqual(split_reward(1, "CAD").helper_cents, 0)
+        self.assertEqual((split.helper_cents, split.scout_cents), (80, 19))
+        self.assertEqual((split_reward(1, "CAD").helper_cents, split_reward(1, "CAD").scout_cents), (1, 0))
 
     def test_free_quest(self) -> None:
         split = split_reward(0, "CAD")
