@@ -1,6 +1,6 @@
 # OneAway — Devpost draft
 
-_Internal note — do not paste this paragraph into Devpost._ Fill every `[[FILL...]]` blank with evidence from a real test before pasting. Delete bracketed verification notes only after confirming them against the final build. Do not replace blanks with invented numbers, quotes, or outcomes.
+_Internal note — do not paste this paragraph into Devpost._ Fill every `[[FILL...]]` blank with evidence from a real test before pasting. Delete bracketed verification notes only after confirming them against the final build. Do not replace blanks with invented numbers, quotes, or outcomes. Before pasting, confirm which Scout and Helper steps were human and which were AI stand-ins, then state that breakdown exactly.
 
 ## Project name
 
@@ -22,47 +22,58 @@ Most networking tools stop at a profile, a search result, or an introduction req
 
 OneAway lets a requester type one specific ask and press one button.
 
-The system structures the request, chooses a small set of first-degree Scouts from the requester's own contacts, and helps a Scout identify someone in their network who can actually help. The Scout personally vouches and forwards a zero-install link. The Helper opens it on their phone, sees who referred them, what is being asked, when and where, and what reward share is offered, then accepts or declines.
+The system structures the request, chooses a small set of first-degree Scouts from people the requester knows, and helps a Scout identify someone in the Scout's own network who can actually help. Scouts onboard once and connect contacts with consent. Those contacts stay private to the Scout and are never shown to the requester.
 
-For the live in-person flow, the requester and Helper meet, complete the favor, and check in together with an expiring QR/PIN flow. Both sides confirm completion. OneAway then shows the outcome timeline and the reward split — for example, a clearly labeled sandbox reward of $20 CAD can appear as $16 to the Helper and $4 to the Scout.
+OpenRouter ranks Helper candidates from the Scout's own contacts. The Scout personally vouches and forwards a zero-install link. The Helper opens it on their phone, sees who referred them, what is being asked, when and where, and what reward share is offered, then accepts or declines.
+
+The quest then moves through explicit states: created, scouting, vouched, accepted, checked in, completed. For the live in-person flow, the requester and Helper meet, complete the favor, and check in together with an expiring QR/PIN flow. Both sides confirm completion. OneAway then shows the outcome timeline and the reward split — for example, a $20 CAD reward in Stripe test mode can appear as $16 to the Helper and $4 to the Scout, using a Stripe test card with no real money moving.
 
 The point is not a match. The point is a completed human outcome.
+
+Demo cast disclosure to verify and paste with the final evidence:
+
+In the demo scenario, Rayan asks for an introduction to a CEO. The route is Rayan → Rythm Panchal, a Magic Hour Scout Rayan knows personally → Runbo Li, CEO of Magic Hour and a Helper Rayan also knows personally. Rythm and Runbo are pre-arranged, consenting participants because a live room demo cannot wait for cold outreach. The routing, signed links, state transitions, check-in, and receipt are real product flow. If Rythm's vouch or Runbo's acceptance does not arrive inside the demo window, OneAway may answer with an explicitly labeled AI stand-in; the final submission evidence states exactly which steps were human and which were AI stand-ins.
 
 Real-test evidence to insert before submission:
 
 - First real end-to-end run: `[[FILL: date/time and duration from created to completed]]`
-- Time from Scout nomination to Helper accept: `[[FILL: measured time]]`
-- Real favor completed: `[[FILL: exactly what the Helper did]]`
-- Most useful real feedback received: `[[FILL: one concrete sentence or paraphrase, with permission]]`
-- What was live vs simulated: `[[FILL: precise label — e.g. contacts/messages/check-in live; reward ledger simulated]]`
+- Time from Scout vouch to Helper accept: `[[FILL: measured time]]`
+- Human participant steps: `[[FILL: exact steps performed by Rythm Panchal and Runbo Li]]`
+- AI stand-in steps: `[[FILL: exact steps labeled AI stand-in, or “none”]]`
+- Real favor completed: `[[FILL: exactly what the Helper did or what introduction/next step happened]]`
+- Most useful real feedback or next step received: `[[FILL: one concrete sentence or paraphrase, with permission]]`
+- What was live vs test-mode: `[[FILL: precise label — e.g. contacts/routing/messages/check-in live; reward in Stripe test mode with test card and no real money]]`
 
 ## How we built it
 
 OneAway separates probabilistic assistance from deterministic trust and state.
 
-- The requester starts with manually added or imported contacts they are authorized to use. OneAway does not treat an address-book entry as permission to spam someone.
+- Scouts onboard once and connect contacts with consent. OneAway does not treat an address-book entry as permission to spam someone.
+- A Scout's contacts stay private to that Scout and are never shown to the requester.
 - AI helps turn a rough request into a specific, time-boxed quest with a success criterion, location, duration, and reward.
 - AI ranks a bounded shortlist of first-degree Scouts using declared relationship/context evidence rather than inventing connections.
-- Grok helps identify the best-fit Helper path from network context the Scout chooses to provide, while the human Scout remains the person who vouches and forwards the link.
-- Scout and Helper links are signed, expiring, role-specific, and zero-install. They do not expose the requester's contact list.
-- A deterministic quest state machine controls creation, scouting, nomination, acceptance, check-in, completion, cancellation, and expiry. Acceptance is atomic so two Helpers cannot claim the same active route.
+- OpenRouter ranks Helper candidates from the Scout's own contacts, while the human Scout remains the person who vouches and forwards the link when a human answer is used.
+- Grok can add public context about a candidate, but it is not the source of the private contact graph.
+- Scout and Helper links are signed, expiring, role-specific, and zero-install.
+- A deterministic quest state machine controls created, scouting, vouched, accepted, checked in, and completed, plus cancellation and expiry. Acceptance is atomic so two Helpers cannot claim the same active route.
+- When demo stand-in mode is enabled, an AI stand-in can answer the Scout vouch or Helper acceptance only inside the disclosed time window. The event log records the actor and the UI labels the answer AI stand-in.
 - QR/PIN check-in validates that both people are completing the same active route. Both humans still confirm that the favor happened; the PIN is not presented as proof of quality or fraud prevention.
-- Rewards use explicit currency, integer cents, and a visible split. The hackathon implementation uses a labeled sandbox ledger unless a real payment provider is verified before submission.
+- Rewards use explicit currency, integer cents, and a visible split. The hackathon money path is Stripe in test mode with a Stripe test card; no real money moves.
 
 Implementation details to verify before pasting:
 
 - Frontend/framework: `[[FILL/VERIFY: final frontend stack]]`
 - Backend/service: `[[FILL/VERIFY: final backend stack]]`
 - Database/realtime: `[[FILL/VERIFY: final persistence/realtime stack]]`
-- AI provider/model/version: `[[FILL/VERIFY: exact Grok model or endpoint and any other AI tools]]`
-- Messaging/share mechanism: `[[FILL/VERIFY: share sheet, SMS, or other final mechanism]]`
-- Payment implementation: `[[FILL/VERIFY: sandbox ledger or exact payment provider/test mode]]`
+- AI provider/model/version: `[[FILL/VERIFY: exact OpenRouter models, Grok model or endpoint, and any other AI tools]]`
+- Messaging/share mechanism: `[[FILL/VERIFY: share sheet, SMS, email, or other final mechanism]]`
+- Payment implementation: `[[FILL/VERIFY: exact Stripe test-mode integration path; test card, no real money]]`
 
 ## Challenges we ran into
 
-The core product challenge was designing for trust without creating friction. A Scout should not need an account, a Helper should not need an install, and neither should be asked to upload their whole network. At the same time, OneAway has to preserve provenance: who asked, who vouched, who accepted, and what outcome both people confirmed.
+The core product challenge was designing for trust without creating friction. A Scout should not need repeated setup, a Helper should not need an install, and neither should be asked to expose their whole network to the requester. At the same time, OneAway has to preserve provenance: who asked, who vouched, whether a vouch or acceptance was human or an AI stand-in, who accepted, and what outcome both people confirmed.
 
-The engineering challenge was making a multi-party, real-world flow deterministic. AI can suggest a route, but expiry, token redemption, first acceptance, invalid state transitions, PIN attempts, cancellation, and reward allocation cannot be probabilistic.
+The engineering challenge was making a multi-party, real-world flow deterministic. AI can suggest a route or play a clearly labeled demo stand-in, but expiry, token redemption, first acceptance, invalid state transitions, PIN attempts, cancellation, and reward allocation cannot be probabilistic.
 
 Real build evidence to insert before submission:
 
@@ -74,20 +85,21 @@ Real build evidence to insert before submission:
 
 Use only accomplishments verified before submission:
 
-- `[[FILL: first true end-to-end accomplishment — e.g. “A real Scout forwarded a real Helper link and the Helper accepted from their phone without installing anything.”]]`
-- `[[FILL: first completed real-world favor and its concrete outcome]]`
+- `[[FILL: first true end-to-end accomplishment — e.g. “The Rayan → Rythm Panchal → Runbo Li route reached completion, with the exact human and AI stand-in steps labeled.”]]`
+- `[[FILL: first completed real-world favor or introduction and its concrete outcome]]`
 - `[[FILL: exact demo metric — minutes/seconds, route length, number of devices]]`
 - `[[FILL: design or reliability accomplishment observed in testing]]`
 
-Even without inflated metrics, the accomplishment we are aiming to prove is simple: one person typed a real ask, the route went through someone they already knew, a real Helper completed it, and the receipt made the human path visible.
+Even without inflated metrics, the accomplishment we are aiming to prove is simple: one person typed a real ask, the route went through someone they already knew, the responsive steps were honestly labeled as human or AI stand-in, the favor reached completion, and the receipt made the human path visible.
 
 ## What we learned
 
 Insert only lessons supported by real tests:
 
-- `[[FILL: what happened when a real Scout received the ask]]`
-- `[[FILL: what confused or reassured a real Helper]]`
+- `[[FILL: what happened when Rythm Panchal received or was represented on the Scout step]]`
+- `[[FILL: what confused or reassured Runbo Li on the Helper step]]`
 - `[[FILL: whether the reward, specificity, time limit, or personal vouch mattered most in the test]]`
+- `[[FILL: whether labeling an AI stand-in increased or reduced trust in the demo]]`
 - `[[FILL: what we would change after watching someone use it]]`
 
 Our design hypothesis is that people respond better to a specific, time-boxed favor from someone they trust than to a cold networking request. The submission should only claim this as validated if the real test evidence supports it.
@@ -96,10 +108,11 @@ Our design hypothesis is that people respond better to a specific, time-boxed fa
 
 OneAway is designed to continue after the hackathon:
 
-- Permissioned contact import and richer user-controlled relationship context.
+- Broader permissioned contact import and richer user-controlled relationship context.
 - Safer expansion and rerouting when a Scout declines or cannot find a fit.
 - Payment-provider compliance review before any real disbursement, including connected accounts, fees, refunds, disputes, and regulation.
 - Better abuse controls: rate limits, report/block flows, provenance audits, and anti-spam constraints.
+- Clearer participant controls for when an AI stand-in is allowed, when it is forbidden, and how it is disclosed.
 - Outcome history that improves future Scout ranking without turning people into a universal credit score.
 - Focused pilots where small trusted networks already exist: builders, creator communities, campuses, events, and local neighborhoods.
 
@@ -113,9 +126,10 @@ Replace this list with the final verified stack. Keep names lowercase or exactly
 - `[[FILL/VERIFY: frontend framework]]`
 - `[[FILL/VERIFY: backend framework]]`
 - `[[FILL/VERIFY: database/realtime provider]]`
+- `[[FILL/VERIFY: OpenRouter exact models]]`
 - `[[FILL/VERIFY: Grok/xAI exact model or API]]`
 - `[[FILL/VERIFY: authentication/share/messaging provider, if any]]`
-- `[[FILL/VERIFY: payment sandbox/provider, if any]]`
+- `[[FILL/VERIFY: Stripe test mode]]`
 - `[[FILL/VERIFY: design/prototyping tools]]`
 - `[[FILL/VERIFY: every AI coding or generation tool used, as required by the rules]]`
 
