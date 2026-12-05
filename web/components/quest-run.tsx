@@ -13,9 +13,9 @@ import { ArrowRight, Phone, Redo, Screen } from "@/components/icons";
 import { InviteQr } from "@/components/invite-qr";
 import { Masthead } from "@/components/masthead";
 import { NetworkField, type NetworkFieldApi } from "@/components/network-field";
-import { CancelQuest, RequesterCheckIn, ScoutHandoff } from "@/components/requester-actions";
+import { CancelQuest, HoldReward, RequesterCheckIn, ScoutHandoff } from "@/components/requester-actions";
 import { StandIn } from "@/components/stand-in";
-import { HumanRunStopped, onQuestId, streamAgent } from "@/lib/agent-stream";
+import { HumanRunStopped, PaymentNeeded, RunRefused, onQuestId, streamAgent, streamQuest } from "@/lib/agent-stream";
 import type { Beat, FieldInput } from "@/lib/field";
 import type { FacePerson } from "@/lib/people";
 import { createVoice, lines, readMuted, type Voice } from "@/lib/voice";
@@ -66,7 +66,12 @@ export function QuestRun() {
   const [agentMode, setAgentMode] = useState<DemoMode>("simulated");
   // Django runs read their receipt from the backend's own record; agent runs carry it in the link.
   const [django, setDjango] = useState(false);
-  const [stopped, setStopped] = useState<HumanRunStopped["reason"] | "">("");
+  const [stopped, setStopped] = useState<HumanRunStopped["reason"] | "refused" | "">("");
+  // Why the backend would not start the run (screened out, Stripe away), in its own words.
+  const [refusal, setRefusal] = useState("");
+  // A Django cash quest waits here until its reward is held on a card; the panel resolves it.
+  const [hold, setHold] = useState<{ questId: string; split: PaymentNeeded["split"] } | null>(null);
+  const holdDone = useRef<((held: boolean) => void) | null>(null);
   // The ranking on screen while the field chooses between people.
   const [listing, setListing] = useState<{ who: "scout" | "helper"; candidates: Candidate[] } | null>(null);
   const [muted, setMuted] = useState(false);
@@ -200,6 +205,8 @@ export function QuestRun() {
     setRevealing(false);
     setQuestId("");
     setStopped("");
+    setRefusal("");
+    setHold(null);
     setListing(null);
     voice.current?.stop();
     closed.current = false;
@@ -226,7 +233,8 @@ export function QuestRun() {
     async function play(source: QuestEventSource) {
       try {
       // The live stream is read ahead, so a real person's yes is noticed the moment it arrives and cuts the holds short.
-      const feed = source === streamAgent ? prefetch(source(request, runController.signal, { ...progress }), isPhoneYes) : null;
+      // Any live source is read ahead (a quest resumed after its hold is as live as a fresh one); only the bundled run is not.
+      const feed = source !== streamDemo ? prefetch(source(request, runController.signal, { ...progress }), isPhoneYes) : null;
       const items = feed ?? source(request, runController.signal, { ...progress });
       for await (const next of items) {
         if (isNote(next)) {
@@ -270,18 +278,42 @@ export function QuestRun() {
     }
 
     try {
-      try {
-        await play(streamAgent);
-      } catch (error) {
-        if (runController.signal.aborted) return;
-        // A human run is never replayed from the bundle. It ends here, and the screen says why.
-        if (error instanceof HumanRunStopped) {
-          setStopped(error.reason);
-          throw error;
+      let source = streamAgent;
+      for (;;) {
+        try {
+          await play(source);
+          break;
+        } catch (error) {
+          if (runController.signal.aborted) return;
+          // The reward must be held first (Stripe test mode). Wait for the panel, then follow the same quest.
+          if (error instanceof PaymentNeeded) {
+            setHold({ questId: error.questId, split: error.split });
+            const held = await new Promise<boolean>((resolve) => {
+              holdDone.current = resolve;
+              runController.signal.addEventListener("abort", () => resolve(false), { once: true });
+            });
+            holdDone.current = null;
+            setHold(null);
+            if (!held || runController.signal.aborted) return;
+            source = streamQuest(error.questId);
+            continue;
+          }
+          // A human run is never replayed from the bundle. It ends here, and the screen says why.
+          if (error instanceof HumanRunStopped) {
+            setStopped(error.reason);
+            throw error;
+          }
+          // Nor is a run the backend refused: the screen shows its reason.
+          if (error instanceof RunRefused) {
+            setStopped("refused");
+            setRefusal(error.detail);
+            throw error;
+          }
+          console.warn("OneAway: live stream stopped, continuing with the bundled run.", error);
+          // Carry on from the same place with the bundled run, so the stage never restarts.
+          await play(streamDemo);
+          break;
         }
-        console.warn("OneAway: live stream stopped, continuing with the bundled run.", error);
-        // Carry on from the same place with the bundled run, so the stage never restarts.
-        await play(streamDemo);
       }
       if (!runController.signal.aborted) {
         // No closing sentence came from the agent (a bundled run): say the plain one.
@@ -311,7 +343,7 @@ export function QuestRun() {
   const running = status !== "ready";
   const finale = Boolean(sent) && !focus;
   // The headline speaks once the Helper is reached, so the caption only narrates the two searches.
-  const caption = !running || focus || revealing || finale ? "" : active?.kind === "helpers_ranked" || (scout && !helper && active)
+  const caption = !running || focus || revealing || finale || hold ? "" : active?.kind === "helpers_ranked" || (scout && !helper && active)
     ? `Looking through ${firstName(scout?.name ?? "their")}’s network`
     : active?.kind === "scouts_ranked" ? "Looking through your network" : active?.running ?? "";
 
@@ -320,7 +352,7 @@ export function QuestRun() {
   let lineByAi = false;
   // The agent's own closing sentence. It is not anyone's words, so it is never set as a quote.
   let closing = "";
-  if (status === "error") headline = stopped === "expired" ? "No one answered in time." : stopped === "cancelled" ? "Quest cancelled." : "That run was interrupted.";
+  if (status === "error") headline = stopped === "expired" ? "No one answered in time." : stopped === "cancelled" ? "Quest cancelled." : stopped === "refused" ? "This one can’t be sent." : "That run was interrupted.";
   else if (reward && helper) { headline = `${firstName(helper.name)} said yes.`; closing = outcome?.kind === "outcome" ? outcome.text : ""; }
   else if (checkedIn) headline = "Checking in.";
   else if (accepted && helper) { headline = `${firstName(helper.name)} said yes.`; line = accepted.line ?? ""; lineByAi = accepted.by === "demo"; }
@@ -381,6 +413,7 @@ export function QuestRun() {
           {line && <p className="verdict-line" key={line}>“{line.replace(/^["“]|["”]$/g, "")}” {lineByAi && <StandIn />}</p>}
           {/* The agent's closing sentence is spoken and kept for screen readers; the faces and the split already show it. */}
           {closing && <p className="sr-only" key={closing}>{closing} AI-written.</p>}
+          {status === "error" && stopped === "refused" && refusal && <p className="verdict-note" data-reason>{refusal}</p>}
           {/* The amounts under the faces are test money, and a share an AI stand-in answered for is not given. */}
           {reward && reward.total > 0 && (
             <p className="verdict-note">
@@ -408,8 +441,11 @@ export function QuestRun() {
         )}
 
         {/* Django runs: the Scout link to hand over, then the PIN and "It happened". Each renders nothing in agent mode. */}
-        {human && status === "running" && !sent && <ScoutHandoff questId={questId} scout={scout?.name} reachable={reachable} />}
-        {human && status === "running" && !reward && <CancelQuest questId={questId} />}
+        {human && status === "running" && !sent && !hold && <ScoutHandoff questId={questId} scout={scout?.name} reachable={reachable} />}
+        {hold && status === "running" && (
+          <HoldReward questId={hold.questId} split={hold.split} onHeld={() => holdDone.current?.(true)} onDropped={again} />
+        )}
+        {human && status === "running" && !reward && !hold && <CancelQuest questId={questId} />}
         {human && status === "running" && !sent?.pin && (
           <RequesterCheckIn questId={questId} helper={firstName(reward?.helperName ?? helper?.name ?? "your Helper")} accepted={Boolean(accepted)} checkedIn={Boolean(checkedIn)} done={Boolean(reward)} />
         )}

@@ -106,6 +106,20 @@ function follow(uuid: string, { facts, token }: Followed, after: number, request
   });
 }
 
+// Answers from Django that are decisions, not outages: the screen shows them as written.
+const refusals = new Set([400, 402, 409, 422, 429, 503]);
+
+/**
+ * Django said no before the run began (the ask was screened out, the reward isn't held on a card yet,
+ * Stripe is down). Passes on its code and message only. Anything else is an outage: 502, no body.
+ */
+function refusal(status: number, body: unknown, extra: Record<string, unknown> = {}): Response {
+  const error = (body as { error?: { code?: unknown; message?: unknown } } | undefined)?.error;
+  if (!refusals.has(status) || typeof error?.code !== "string") return new Response(null, { status: 502 });
+  const message = typeof error.message === "string" ? error.message : "";
+  return Response.json({ error: { code: error.code, message }, ...extra }, { status, headers: { "Cache-Control": "no-store" } });
+}
+
 /** POST /api/run in django mode: create the quest, press the one button, and follow the timeline. */
 export async function startDjangoRun(ask: string, request: Request): Promise<Response> {
   if (!ask) return new Response(null, { status: 400 });
@@ -114,13 +128,17 @@ export async function startDjangoRun(ask: string, request: Request): Promise<Res
     body: { ask, mode: "IRL", duration_minutes: 5, reward_type: "CASH", reward_cents: demoReward.total, currency: demoReward.currency },
     signal: request.signal,
   });
-  if (!created.data) return new Response(null, { status: created.response.status === 422 ? 422 : 502 });
+  if (!created.data) return refusal(created.response.status, created.error);
   const uuid = created.data.id;
   const followed = await factsFor(uuid);
   if (!followed) return new Response(null, { status: 502 });
 
   const started = await client.POST("/api/quests/{quest_id}/run", { params: { path: { quest_id: uuid } }, signal: request.signal });
-  if (!started.response.ok) return new Response(null, { status: 502 });
+  if (!started.response.ok) {
+    // 402: the reward must be held on a card first. The quest exists, so the screen can hold it and go on.
+    const quest = started.response.status === 402 ? { quest: webQuestId(uuid), payment: followed.facts.split } : {};
+    return refusal(started.response.status, started.error, quest);
+  }
 
   return new Response(follow(uuid, followed, 0, request.signal), { headers: { ...streamHeaders, "X-Quest-Id": webQuestId(uuid) } });
 }

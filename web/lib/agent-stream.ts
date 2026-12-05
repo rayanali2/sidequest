@@ -18,6 +18,33 @@ const simulatedRetries = 3;
 // Human runs keep trying for about this long, because a real run cannot be replayed from the fixture.
 const humanRetryMs = 10 * 60 * 1000;
 
+/** The backend said no before the run began (screened out, Stripe down). The screen says why; it never plays the bundled run instead. */
+export class RunRefused extends Error {
+  constructor(readonly code: string, readonly detail: string) {
+    super("Run refused: " + code);
+  }
+}
+
+/** The quest exists but its reward must be held on a card first (Stripe test mode). The screen offers the hold, then follows the quest. */
+export class PaymentNeeded extends Error {
+  constructor(readonly questId: string, readonly split: { total_cents: number; helper_cents: number; scout_cents: number; currency: string }) {
+    super("Payment needed");
+  }
+}
+
+async function refused(response: Response): Promise<Error | undefined> {
+  if (!response.headers.get("content-type")?.includes("application/json")) return undefined;
+  const body = (await response.json().catch(() => null)) as { error?: { code?: unknown; message?: unknown }; quest?: unknown; payment?: Record<string, unknown> } | null;
+  const code = typeof body?.error?.code === "string" ? body.error.code : "";
+  if (!code) return undefined;
+  const cents = (value: unknown) => (typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0);
+  if (response.status === 402 && typeof body?.quest === "string" && questIdPattern.test(body.quest)) {
+    const pay = body.payment ?? {};
+    return new PaymentNeeded(body.quest, { total_cents: cents(pay.total_cents), helper_cents: cents(pay.helper_cents), scout_cents: cents(pay.scout_cents), currency: typeof pay.currency === "string" ? pay.currency : "CAD" });
+  }
+  return new RunRefused(code, typeof body?.error?.message === "string" ? body.error.message : "");
+}
+
 /** The live run ended in human mode. The screen must say so, never play the bundled run in its place. */
 export class HumanRunStopped extends Error {
   constructor(readonly reason: "expired" | "stopped" | "cancelled" | "lost") {
@@ -268,10 +295,11 @@ function wait(ms: number, signal: AbortSignal) {
  * run that stays unreachable, throws so the caller can carry on with the bundled run.
  * A human run never falls back: it keeps reconnecting, and throws HumanRunStopped when it ends.
  */
-export const streamAgent: QuestEventSource = async function* (ask, signal, resume) {
+const follow = (existing: string): QuestEventSource => async function* (ask, signal, resume) {
   if (resume.cursor > 0) throw new Error("A live run cannot resume");
   const map = createFrameMapper();
-  let questId = "";
+  let questId = questIdPattern.test(existing) ? existing : "";
+  if (questId) questIdListener?.(questId);
   let lastId = 0;
   let limit = searchLimit;
   let failures = 0;
@@ -314,6 +342,11 @@ export const streamAgent: QuestEventSource = async function* (ask, signal, resum
           body: JSON.stringify({ ask }),
           signal: combined,
         });
+      if (!response.ok && !questId) {
+        const why = await refused(response);
+        if (why instanceof PaymentNeeded) questIdListener?.(why.questId);
+        if (why) throw why;
+      }
       if (!response.ok || response.status === 204 || !response.body) throw new Error("Agent is unavailable");
       if (!questId) {
         const id = response.headers.get("X-Quest-Id") ?? "";
@@ -347,7 +380,7 @@ export const streamAgent: QuestEventSource = async function* (ask, signal, resum
       }
     } catch (error) {
       if (signal.aborted) return;
-      if (error instanceof HumanRunStopped) throw error;
+      if (error instanceof HumanRunStopped || error instanceof RunRefused || error instanceof PaymentNeeded) throw error;
       dropped = quiet && quiet !== "silent" ? new Error(quiet) : error;
       // A run that went quiet while the agent was alive is a stall, not a drop: do not wait on it.
       if (quiet && quiet !== "silent" && map.mode !== "human") throw dropped;
@@ -371,6 +404,11 @@ export const streamAgent: QuestEventSource = async function* (ask, signal, resum
     await wait(Math.min(1000 * failures, 4000), signal);
   }
 };
+
+export const streamAgent: QuestEventSource = follow("");
+
+/** Follows a quest that already exists and is running (a Django quest after its reward was held). */
+export const streamQuest = (id: string): QuestEventSource => follow(id);
 
 let questIdListener: ((id: string) => void) | undefined;
 

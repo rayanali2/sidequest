@@ -68,8 +68,25 @@ try {
   clock.lap("requester sent the ask");
   await requester.getByText("Live run").waitFor();
 
-  // The Scout link appears under the requester's screen.
+  // With Stripe on and no stage card set, the reward is held on a test card before anyone is asked.
   const handoff = requester.locator('aside[aria-label="Scout link"] a.handoff-link');
+  const holdPanel = requester.locator('aside[aria-label="Hold the reward"]');
+  await handoff.or(holdPanel).first().waitFor({ timeout: 120000 });
+  if (await holdPanel.isVisible()) {
+    clock.lap("requester asked to hold the reward");
+    const panel = await holdPanel.innerText();
+    check("hold panel shows the amount, the split and that it is test mode", /\$20\.00 CAD/.test(panel) && /\$16\.00/.test(panel) && /\$4\.00/.test(panel) && /test mode/i.test(panel), panel.replace(/\s+/g, " ").slice(0, 140));
+    check("nobody is asked before the hold", (await handoff.count()) === 0);
+    await holdPanel.getByRole("button", { name: "Try a declined test card" }).click();
+    await holdPanel.getByRole("alert").waitFor({ timeout: 30000 });
+    check("a declined card says so and holds nothing", /declined.*Nothing was held/i.test(await holdPanel.getByRole("alert").innerText()));
+    await holdPanel.getByRole("button", { name: "Hold with a test card" }).click();
+    clock.lap("reward held");
+  } else {
+    console.log("SKIP  card hold (Stripe is off, or a stage card is set on this stack)");
+  }
+
+  // The Scout link appears under the requester's screen.
   await handoff.waitFor({ timeout: 120000 });
   const scoutHref = new URL(await handoff.getAttribute("href"), origin).toString();
   clock.lap("Scout link shown to the requester");

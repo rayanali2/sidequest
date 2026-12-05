@@ -355,7 +355,11 @@ body > .masthead { position: relative; inset: auto; }
 /* Beside every amount, so no screen shows money without saying it is test money. */
 .test-money { margin-left: 0.45em; color: var(--muted-foreground); font: 500 var(--text-xs)/1.2 var(--font-ui); letter-spacing: 0.01em; white-space: nowrap; vertical-align: 0.1em; }
 .stage .test-money { font-size: clamp(0.75rem, 1.1vw, 1.25rem); }
-.verdict-note { margin: var(--space-2) 0 0; color: var(--muted-foreground); font: 500 var(--text-sm)/1.4 var(--font-ui); }
+/* A plain note with the run screen's headline (test money, a share not given, why a run was refused). The headline
+   and its line are each fixed in place, so this is too: in the slot the quoted line uses, which is empty by then. */
+.verdict-note { position: fixed; z-index: 4; bottom: clamp(7.25rem, 15vh, 9rem); left: 0; right: 0; margin: 0 auto; width: min(40rem, calc(100% - 2 * var(--space-page))); text-align: center; text-wrap: balance; color: var(--muted-foreground); font: 500 var(--text-sm)/1.4 var(--font-ui); text-shadow: 0 1px 12px rgb(0 0 0 / 0.9); animation: reveal-rise var(--dur-4) 250ms var(--ease) both; }
+.verdict:not([data-show="true"]) .verdict-note { display: none; }
+.verdict-note[data-reason] { color: var(--foreground); font-size: var(--text-lg); }
 .helper-text[role="alert"] { color: var(--warn); }
 .receipt-ask { margin-top: calc(var(--space-3) * -1); color: var(--muted-foreground); font-size: var(--text-lg); line-height: 1.35; overflow-wrap: anywhere; }
 .receipt-total { font-weight: 600; }
