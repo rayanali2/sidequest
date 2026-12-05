@@ -47,6 +47,8 @@ export interface Env {
   draftModel: string;
   simDelayMs: number;
   simCheckinMs: number;
+  /** Simulated mode: extra accept time, only while a phone has opened the Helper link, so a person mid-tap is not overtaken. */
+  simOpenGraceMs: number;
   revealMs: number;
   resendApiKey: string;
   resendFrom: string;
@@ -123,6 +125,7 @@ export function loadEnv(overrides: Partial<Env> = {}): Env {
     draftModel: read("OPENROUTER_DRAFT_MODEL") || read("OPENROUTER_STRUCTURE_MODEL") || "anthropic/claude-haiku-5.5",
     simDelayMs: Number(read("SIM_DELAY_MS") || "3000"),
     simCheckinMs: Number(read("SIM_CHECKIN_MS") || "4000"),
+    simOpenGraceMs: Number(read("SIM_OPEN_GRACE_MS") || "20000"),
     revealMs: Number(read("REVEAL_MS") || "3400"),
     resendApiKey: read("RESEND_API_KEY"),
     resendFrom: read("RESEND_FROM"),

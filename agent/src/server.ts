@@ -4,6 +4,7 @@ import { appendEvent, createQuest, getQuest, inviteSecret, listEvents, mustGetQu
 import type { Env } from "./env.js";
 import { invitePage } from "./html.js";
 import { majorToCents } from "./money.js";
+import { markOpened } from "./opened.js";
 import { resetDemo } from "./reset.js";
 import { contactsFromCsv, contactsFromJson, createUser, importContacts, listOwnedContacts, listUsers } from "./graph.js";
 import { allMetrics, callMetrics } from "./metrics.js";
@@ -82,6 +83,12 @@ function summaryOf(quest: QuestRow): string {
 function helperOf(quest: QuestRow): Person | null {
   if (!quest.helper_json) return null;
   return JSON.parse(quest.helper_json) as Person;
+}
+
+/** Simulated mode only: a phone said yes for this quest, so it is the Helper and no stand-in answers for them. */
+function phoneIsHelper(db: DatabaseSync, env: Env, questId: string): boolean {
+  if (env.demoMode !== "simulated") return false;
+  return listEvents(db, questId).some((event) => event.stage === "accept" && (event.evidence as { takeover?: unknown } | null)?.takeover === true);
 }
 
 export function createApp(db: DatabaseSync, env: Env, scenario: Scenario | null = null): ReturnType<typeof createServer> {
@@ -256,9 +263,24 @@ async function handle(
       return;
     }
     const quest = mustGetQuest(db, found.id);
+    markOpened(quest.id, Date.now());
     const html = invitePage(quest, token, helperOf(quest), summaryOf(quest));
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", ...cors() });
     res.end(html);
+    return;
+  }
+  // A phone has the Helper page open. Simulated mode gives it a little longer before a stand-in answers.
+  const inviteOpen = path.match(/^\/invite\/([^/]+)\/open$/);
+  if (req.method === "POST" && inviteOpen) {
+    const token = decodeURIComponent(inviteOpen[1]);
+    const found = db.prepare("SELECT id FROM quests WHERE invite_token = ?").get(token) as { id: string } | undefined;
+    if (!found) {
+      send(res, 404, { error: "invite not recognized" });
+      return;
+    }
+    markOpened(found.id, Date.now());
+    res.writeHead(204, cors());
+    res.end();
     return;
   }
   const inviteAccept = path.match(/^\/invite\/([^/]+)\/accept$/);
@@ -266,17 +288,26 @@ async function handle(
     const token = decodeURIComponent(inviteAccept[1]);
     const result = acceptByToken(db, token, secret(), Date.now());
     if (result.ok) {
-      appendEvent(db, result.quest, "accept", "Helper accepted. The quest is locked.", { quest_id: result.quest.id }, Date.now());
+      // In simulated mode a phone that accepts takes over the Helper: it checks in itself, with the PIN the requester reads out.
+      appendEvent(
+        db,
+        result.quest,
+        "accept",
+        "Helper accepted. The quest is locked.",
+        { quest_id: result.quest.id, actor: "phone", ...(env.demoMode === "simulated" ? { takeover: true, pin: result.quest.pin } : {}) },
+        Date.now(),
+      );
     } else if (result.quest && result.http === 410) {
       appendEvent(db, result.quest, "accept", "Invite expired before accept.", { quest_id: result.quest.id }, Date.now());
     }
     const wantsJson = (req.headers.accept ?? "").includes("application/json");
     if (wantsJson) {
       if (!result.ok) {
-        send(res, result.http, { error: result.error });
+        // A retry from the phone that already said yes must still learn it checks in itself.
+        send(res, result.http, { error: result.error, takeover: result.quest ? phoneIsHelper(db, env, result.quest.id) : false });
         return;
       }
-      send(res, 200, { ...questResource(db, result.quest, env.publicBaseUrl), mode: env.demoMode });
+      send(res, 200, { ...questResource(db, result.quest, env.publicBaseUrl), mode: env.demoMode, takeover: env.demoMode === "simulated" });
       return;
     }
     res.writeHead(303, { Location: `/invite/${token}`, ...cors() });

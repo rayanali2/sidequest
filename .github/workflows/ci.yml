@@ -90,6 +90,10 @@ jobs:
         # Drives the Google Chrome preinstalled on ubuntu-latest through playwright-core; nothing to download.
         run: npm run smoke
         working-directory: web
+      - name: Agent-stack phone takeover (simulated mode, no API keys)
+        # A phone takes over the Helper in the stage demo's mode; with no phone the AI stand-in answers.
+        run: npm run smoke:takeover
+        working-directory: web
 
   compose:
     # A fresh copy + .env.example + `docker compose up`: everything healthy, seeded, and a quest runs (SID-127).

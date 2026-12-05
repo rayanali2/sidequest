@@ -529,6 +529,16 @@ body > .masthead { position: relative; inset: auto; }
 .stage-detail { min-height: 1.22em; max-width: 26em; color: var(--muted-foreground); font-size: clamp(1.25rem, 2.7vw, 2.75rem); line-height: 1.22; letter-spacing: -0.015em; text-wrap: balance; animation: reveal-rise var(--dur-3) 160ms var(--ease) both; }
 .stage-detail[data-voice="quote"] { font-family: var(--font-display); font-style: italic; color: var(--foreground); }
 .stage-detail .stand-in { font-size: clamp(0.75rem, 1.1vw, 1.0625rem); }
+/* The Helper link as a code to scan from the back of the room, beside the headline until someone answers. */
+.stage-qr { display: none; }
+@media (min-width: 48rem) {
+  .stage-hero[data-qr="true"] { grid-template-columns: minmax(0, 1fr) auto; column-gap: clamp(2rem, 5vw, 6rem); align-items: center; }
+  .stage-hero[data-qr="true"] .stage-headline { font-size: clamp(3.25rem, 7.5vw, 8.5rem); }
+  .stage-qr { display: block; grid-column: 2; grid-row: 1 / span 2; }
+  .stage-qr .invite-qr { flex-direction: column; align-items: center; gap: var(--space-3); }
+  .stage-qr .invite-qr-code { width: clamp(9rem, 18vw, 20rem); padding: clamp(0.4rem, 0.8vw, 0.9rem); }
+  .stage-qr .invite-qr figcaption { font-size: clamp(0.9375rem, 1.4vw, 1.75rem); }
+}
 .stage .route { --face: clamp(4rem, 12.5vw, 17rem); }
 .stage .route-name { font: 400 clamp(1.125rem, 2.7vw, 3.5rem)/1.1 var(--font-display); letter-spacing: var(--tracking-display); }
 .stage .route-stop .face { margin-bottom: clamp(0.75rem, 1.4vw, 1.5rem); }

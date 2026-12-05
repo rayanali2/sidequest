@@ -9,12 +9,14 @@
     "gen:api": "openapi-typescript ../contract/openapi.yaml -o lib/django/schema.d.ts",
     "test": "node --experimental-strip-types --test scripts/*.test.mjs",
     "smoke": "node scripts/smoke-human.mjs",
+    "smoke:takeover": "node scripts/smoke-takeover.mjs",
     "e2e:django": "node scripts/e2e-django.mjs",
     "e2e:mobile": "node scripts/e2e-mobile.mjs",
     "e2e:django-mobile": "node scripts/e2e-django-mobile.mjs",
     "e2e:django-friends": "node scripts/e2e-django-friends.mjs",
     "e2e:django-signin": "node scripts/e2e-django-signin.mjs",
-    "e2e:django-onboarding": "node scripts/e2e-django-onboarding.mjs"
+    "e2e:django-onboarding": "node scripts/e2e-django-onboarding.mjs",
+    "e2e:real": "node scripts/e2e-real-run.mjs"
   },
   "dependencies": {
     "clsx": "^2.1.1",
