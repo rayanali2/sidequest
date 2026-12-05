@@ -58,7 +58,12 @@ def _background(quest_id) -> None:
 
 
 def start_run(quest: Quest) -> bool:
-    """Start the loop if it hasn't started. Returns True if this call started it."""
+    """Start the loop if it hasn't started. Returns True if this call started it. A cash quest's bounty
+    must be held on a card first (Stripe test mode): PaymentRequired / PaymentDeclined otherwise."""
+    from rewards.payments import require_authorized
+
+    if quest.status == Quest.Status.CREATED and quest.run_started_at is None:
+        require_authorized(quest)
     if not claim_run(quest):
         return False
     if settings.QUEST_RUN_INLINE:

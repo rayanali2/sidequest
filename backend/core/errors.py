@@ -40,6 +40,9 @@ class ErrorCode(StrEnum):
     CHECKIN_EXPIRED = "CHECKIN_EXPIRED"
     CONSENT_MISSING = "CONSENT_MISSING"
     SCREENING_REJECTED = "SCREENING_REJECTED"
+    PAYMENT_REQUIRED = "PAYMENT_REQUIRED"
+    PAYMENT_DECLINED = "PAYMENT_DECLINED"
+    PAYMENT_UNAVAILABLE = "PAYMENT_UNAVAILABLE"
 
 
 class ApiError(exceptions.APIException):
@@ -101,6 +104,26 @@ class ScreeningRejected(ApiError):
     error_code = ErrorCode.SCREENING_REJECTED
     status_code = status.HTTP_422_UNPROCESSABLE_ENTITY
     default_detail = "This ask can't be sent."
+
+
+class PaymentRequired(ApiError):
+    """A cash quest's bounty isn't held on a card yet (Stripe test mode, SID-137): nobody is asked until it is."""
+
+    error_code = ErrorCode.PAYMENT_REQUIRED
+    status_code = status.HTTP_402_PAYMENT_REQUIRED
+    default_detail = "Put a card down for the bounty first (Stripe test mode)."
+
+
+class PaymentDeclined(ApiError):
+    error_code = ErrorCode.PAYMENT_DECLINED
+    status_code = status.HTTP_402_PAYMENT_REQUIRED
+    default_detail = "The card was declined."
+
+
+class PaymentUnavailable(ApiError):
+    error_code = ErrorCode.PAYMENT_UNAVAILABLE
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    default_detail = "Payments are unavailable right now. Try again in a moment."
 
 
 _DRF_CODES: dict[type[exceptions.APIException], ErrorCode] = {

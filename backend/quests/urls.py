@@ -7,6 +7,7 @@ urlpatterns = [
     path("quests/split-preview", views.split_preview, name="split-preview"),
     path("quests/<uuid:quest_id>", views.quest_detail, name="quest-detail"),
     path("quests/<uuid:quest_id>/run", views.quest_run, name="quest-run"),
+    path("quests/<uuid:quest_id>/payment", views.quest_payment, name="quest-payment"),
     path("quests/<uuid:quest_id>/checkin-code", views.quest_checkin_code, name="quest-checkin-code"),
     path("quests/<uuid:quest_id>/confirm", views.quest_confirm, name="quest-confirm"),
     path("quests/<uuid:quest_id>/cancel", views.quest_cancel, name="quest-cancel"),

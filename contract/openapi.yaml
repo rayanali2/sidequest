@@ -840,6 +840,68 @@ paths:
               schema:
                 $ref: '#/components/schemas/QuestEventPage'
           description: ''
+  /api/quests/{quest_id}/payment:
+    get:
+      operationId: quest_payment
+      description: The bounty's Stripe test-mode state, read back from Stripe while
+        the card is still needed.
+      parameters:
+      - in: path
+        name: quest_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - quests
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequesterPayment'
+          description: ''
+    post:
+      operationId: quest_payment_prepare
+      description: 'Hold the bounty: creates the PaymentIntent (manual capture, once
+        per quest) and returns its client secret for PaymentSheet / Payment Element.
+        With `test_card`, the server confirms it instead. A decline comes back as
+        status FAILED with the reason; then call /run once status is AUTHORIZED.'
+      parameters:
+      - in: path
+        name: quest_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - quests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PaymentRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PaymentRequestRequest'
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequesterPayment'
+          description: ''
   /api/quests/{quest_id}/reschedule:
     post:
       operationId: quest_reschedule
@@ -882,7 +944,8 @@ paths:
       operationId: quest_run
       description: 'The one button: rank Scouts and dispatch to the best one, in the
         background. Watch the live timeline. Safe to call twice (200 with the current
-        state, no second run).'
+        state, no second run). A cash quest with Stripe on needs its bounty held first:
+        402 PAYMENT_REQUIRED (see /payment) or 402 PAYMENT_DECLINED.'
       parameters:
       - in: path
         name: quest_id
@@ -1990,6 +2053,57 @@ components:
             maxLength: 0
         enrichment_allowed:
           type: boolean
+    Payment:
+      type: object
+      description: Stripe test-mode payment state for a cash quest (SID-137/138).
+        Separate from quest status.
+      properties:
+        required:
+          type: boolean
+          description: 'A card hold is needed before dispatch (cash quest, Stripe
+            on). False: skip the card step'
+        status:
+          $ref: '#/components/schemas/PaymentStatusEnum'
+        test_mode:
+          type: boolean
+          description: 'Always true: Stripe test mode, never real money'
+        amount_cents:
+          type: integer
+        currency:
+          type: string
+        intent_id:
+          type: string
+          nullable: true
+          description: Stripe test-mode PaymentIntent id, for the receipt
+        error:
+          type: string
+          nullable: true
+          description: Why the last card was declined
+        message:
+          type: string
+          description: One line for the Requester's screen
+        label:
+          type: string
+      required:
+      - amount_cents
+      - currency
+      - error
+      - intent_id
+      - label
+      - message
+      - required
+      - status
+      - test_mode
+    PaymentRequestRequest:
+      type: object
+      properties:
+        test_card:
+          type: string
+          minLength: 1
+          description: Confirm on the server with a Stripe test PaymentMethod (pm_card_visa,
+            pm_card_bypassPending, pm_card_chargeDeclined). Leave out to confirm on
+            the device with the client secret
+          pattern: ^pm_card_[A-Za-z0-9_]+$
     PaymentStatusEnum:
       enum:
       - NONE
@@ -2099,6 +2213,11 @@ components:
           allOf:
           - $ref: '#/components/schemas/PaymentStatusEnum'
           readOnly: true
+        payment:
+          allOf:
+          - $ref: '#/components/schemas/Payment'
+          readOnly: true
+          description: Stripe test-mode card hold, charge or release
         split:
           allOf:
           - $ref: '#/components/schemas/Split'
@@ -2145,6 +2264,7 @@ components:
       - location
       - meetup
       - mode
+      - payment
       - payment_status
       - perk
       - reward_cents
@@ -2327,6 +2447,58 @@ components:
       description: |-
         * `cant_help` - cant_help
         * `no_fit` - no_fit
+    RequesterPayment:
+      type: object
+      description: Stripe test-mode payment state for a cash quest (SID-137/138).
+        Separate from quest status.
+      properties:
+        required:
+          type: boolean
+          description: 'A card hold is needed before dispatch (cash quest, Stripe
+            on). False: skip the card step'
+        status:
+          $ref: '#/components/schemas/PaymentStatusEnum'
+        test_mode:
+          type: boolean
+          description: 'Always true: Stripe test mode, never real money'
+        amount_cents:
+          type: integer
+        currency:
+          type: string
+        intent_id:
+          type: string
+          nullable: true
+          description: Stripe test-mode PaymentIntent id, for the receipt
+        error:
+          type: string
+          nullable: true
+          description: Why the last card was declined
+        message:
+          type: string
+          description: One line for the Requester's screen
+        label:
+          type: string
+        client_secret:
+          type: string
+          nullable: true
+          description: For PaymentSheet (iOS) / Payment Element (web) while the card
+            is still needed; null otherwise
+        publishable_key:
+          type: string
+          nullable: true
+          description: pk_test_... (public by design)
+      required:
+      - amount_cents
+      - client_secret
+      - currency
+      - error
+      - intent_id
+      - label
+      - message
+      - publishable_key
+      - required
+      - status
+      - test_mode
     RescheduleRequestRequest:
       type: object
       properties:
@@ -2576,6 +2748,9 @@ components:
       - CHECKIN_EXPIRED
       - CONSENT_MISSING
       - SCREENING_REJECTED
+      - PAYMENT_REQUIRED
+      - PAYMENT_DECLINED
+      - PAYMENT_UNAVAILABLE
       description: Machine-readable error code. See backend/core/errors.py.
     ErrorEnvelope:
       type: object

@@ -73,6 +73,34 @@ Google Chrome must be installed. See `submission/demo-runbook.md` for the stage 
 
 **Bounds**: a Scout can try `MAX_HELPERS_PER_SCOUT` Helpers (2), a quest tries `MAX_SCOUTS_PER_QUEST` Scouts (3), then it expires with an honest "no one fits" message.
 
+## Stripe test mode
+
+Stripe runs in **test mode only**: the backend refuses to start with a live key (`sk_live_…`, `pk_live_…`) and refuses live-mode webhook events. Without `STRIPE_SECRET_KEY`, cash quests use the simulated ledger and nobody is asked for a card.
+
+With a test key (`sk_test_…`), a cash quest's bounty moves like this:
+
+1. **Hold before anyone is asked.** `POST /api/quests/{id}/payment` creates a PaymentIntent with manual capture and returns its `client_secret` for PaymentSheet (iOS) or the Payment Element (web). Until the card is held, `POST /run` and the manual Scout pick answer `402 PAYMENT_REQUIRED`, or `402 PAYMENT_DECLINED` with the card's reason. Free and perk quests skip all of this.
+2. **Charge on completion.** When both people confirm, the hold is captured once (idempotency key `quest:{id}:capture`).
+3. **Release on cancel or expiry.** The hold is released and nothing is charged (`quest:{id}:cancel`).
+
+The timeline shows each step (`payment_authorized`, `payment_failed`, `payment_captured`, `payment_released`). Stripe calls run after the commit; if Stripe is down, the `timeouts` service retries them every `STRIPE_RETRY_S` seconds with the same key.
+
+For the stage, where the screen has no card form, set `STRIPE_DEMO_CARD=pm_card_bypassPending` and the one button holds the bounty with that test card. Webhooks are optional, since the backend also reads the PaymentIntent back itself. To receive them locally:
+
+```sh
+stripe listen --forward-to localhost:8000/webhooks/stripe   # prints whsec_… → STRIPE_WEBHOOK_SECRET
+```
+
+Test cards (any future expiry, any CVC):
+
+| Card | Test PaymentMethod | What it does |
+| -- | -- | -- |
+| 4000 0000 0000 0077 | `pm_card_bypassPending` | Succeeds; funds are available at once, so reward Transfers never wait |
+| 4242 4242 4242 4242 | `pm_card_visa` | Succeeds |
+| 4000 0000 0000 0002 | `pm_card_chargeDeclined` | Declined; the quest stays unsent |
+| 4000 0000 0000 9995 | `pm_card_chargeDeclinedInsufficientFunds` | Declined for insufficient funds |
+| 4000 0025 0000 3155 | | Asks for 3D Secure on the device, then succeeds |
+
 ## Team rules
 
 - Branch off `main` and open a PR. **Never push to `main`.** Use the branch name Linear suggests (e.g. `jimmychung84/sid-30-…`) so the PR links to the ticket.

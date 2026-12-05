@@ -96,6 +96,10 @@ def transition(
             from rewards.ledger import void_rows  # rewards builds on quests, not the other way round
 
             void_rows(quest)  # same transaction: a cancelled quest never keeps a live reward row
+        if quest.is_final:
+            from rewards.payments import on_final
+
+            on_final(quest)  # after the commit: charge the held bounty, or release it (Stripe test mode)
         deadlines.on_quest_status(quest, to_status)
         return quest
 

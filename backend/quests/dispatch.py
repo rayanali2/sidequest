@@ -156,6 +156,10 @@ def manual_pick(quest: Quest, scout: User, requester: User) -> tuple[Route, str]
         raise InvalidTransition("This quest already has a Scout working on it.")
     if scout.pk not in {s.pk for s in eligible_scouts(requester, quest)}:
         raise InvalidTransition("That friend can't be a Scout for this quest.")
+    if quest.status == Quest.Status.CREATED:
+        from rewards.payments import require_authorized
+
+        require_authorized(quest)  # nobody is asked before a cash bounty is held (Stripe test mode)
     ranking = fallback_ranking(quest, candidate_pool(quest))
     picked = [s for s in ranking["scouts"] if s["scout_id"] == scout.pk] or [
         {"scout_id": scout.pk, "reason": "Picked by the Requester.", "helpers": []}

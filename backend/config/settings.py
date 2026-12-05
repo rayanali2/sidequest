@@ -129,7 +129,7 @@ BRAVE_SEARCH_API_KEY = os.environ.get("BRAVE_SEARCH_API_KEY", "")
 # Ranking agent budget (SID-71): soft tool-call limit, hard caps, wall-clock seconds.
 RANK_AGENT_TOOL_CALLS = int(os.environ.get("RANK_AGENT_TOOL_CALLS", "8"))
 RANK_AGENT_TIMEOUT = float(os.environ.get("RANK_AGENT_TIMEOUT", "45"))
-# Run the one-button loop inline (tests) instead of in a background thread.
+# Run background work (the one-button loop, Stripe calls) inline (tests) instead of in a thread.
 QUEST_RUN_INLINE = env_bool("QUEST_RUN_INLINE", default=False)
 # Replay recorded outputs from questmaster/fixtures/ instead of calling the network (offline dev / demo backup).
 QUESTMASTER_FIXTURES = env_bool("QUESTMASTER_FIXTURES", default=False)
@@ -159,6 +159,36 @@ RESEND_FROM = os.environ.get("RESEND_FROM", "")
 TWILIO_ACCOUNT_SID = os.environ.get("TWILIO_ACCOUNT_SID", "")
 TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN", "")
 TWILIO_FROM = os.environ.get("TWILIO_FROM", "")
+
+# Stripe, TEST MODE ONLY (SID-136). No secret key: cash quests use the simulated ledger alone. With a
+# test key, the Requester's card is held before dispatch and charged only on COMPLETED (rewards/payments.py).
+STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "").strip()
+STRIPE_PUBLISHABLE_KEY = os.environ.get("STRIPE_PUBLISHABLE_KEY", "").strip()
+STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "").strip()
+STRIPE_CONNECT_RETURN_URL = os.environ.get("STRIPE_CONNECT_RETURN_URL", f"{PUBLIC_BASE_URL}/stripe/return")
+# Pinned on purpose: the API version the installed SDK (stripe==17.1.0, uv.lock) was built for.
+STRIPE_API_VERSION = "2026-11-18.endive"
+STRIPE_TIMEOUT_S = float(os.environ.get("STRIPE_TIMEOUT_S", "10"))
+# Empty: api.stripe.com. Tests and stripe-mock (http://localhost:12111) point it elsewhere.
+STRIPE_API_BASE = os.environ.get("STRIPE_API_BASE", "").strip()
+# A failed capture/release/transfer is retried by the `timeouts` worker after this many seconds.
+STRIPE_RETRY_S = int(os.environ.get("STRIPE_RETRY_S", "30"))
+# Stage only: a Stripe test PaymentMethod (e.g. pm_card_bypassPending) the one button confirms with when
+# the Requester's screen has no card form yet. Empty: the client confirms (PaymentSheet / Payment Element).
+STRIPE_DEMO_CARD = os.environ.get("STRIPE_DEMO_CARD", "").strip()
+
+
+def stripe_key_problem(secret: str, publishable: str) -> str | None:
+    """Why these keys must not be used, or None. Never echoes a key."""
+    if secret and not secret.startswith(("sk_test_", "rk_test_")):
+        return "STRIPE_SECRET_KEY must be a Stripe test key (sk_test_...). Live keys are refused: no real money moves."
+    if publishable and not publishable.startswith("pk_test_"):
+        return "STRIPE_PUBLISHABLE_KEY must be a Stripe test key (pk_test_...)."
+    return None
+
+
+if problem := stripe_key_problem(STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY):
+    raise RuntimeError(problem)
 
 # Server-Sent Events (SID-47): DB poll interval, heartbeat, and max stream lifetime (seconds).
 SSE_POLL_SECONDS = float(os.environ.get("SSE_POLL_SECONDS", "0.5"))
@@ -200,6 +230,7 @@ SPECTACULAR_SETTINGS = {
     "ENUM_NAME_OVERRIDES": {
         "QuestStatusEnum": "quests.models.Quest.Status",
         "ModeEnum": "quests.models.Quest.Mode",
+        "PaymentStatusEnum": "quests.models.Quest.PaymentStatus",
         "EventTypeEnum": "quests.event_types.EventType",
         "ActorKindEnum": "quests.models.Event.ActorKind",
     },
