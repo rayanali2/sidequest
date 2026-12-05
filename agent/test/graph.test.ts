@@ -271,3 +271,28 @@ test("the recorded CEO scores never decide an unrelated ask when the model is do
   await runPipeline(db, quest.id, env, "route-secret", { scenario, play: false, grok: { complete: () => Promise.reject(new Error("off")) }, llm: down });
   assert.equal((JSON.parse(mustGetQuest(db, quest.id).helper_json ?? "{}") as Person).name, "Nitya");
 });
+
+function inviteLines(run: { events: ReturnType<typeof listEvents> }) {
+  const invite = run.events.find((event) => event.stage === "invite");
+  const evidence = invite?.evidence as { vouch?: string };
+  const accept = run.events.find((event) => event.stage === "accept");
+  return { vouch: evidence.vouch ?? "", accept: accept?.summary ?? "" };
+}
+
+test("with the model down, a route off the scenario's own never carries Rythm's or Runbo's lines", async () => {
+  for (const ask of ["I need a designer to look at my landing page", "I need someone to edit a video"]) {
+    const run = await runAsk(ask);
+    assert.notEqual(run.helper, "Runbo Li");
+    const { vouch } = inviteLines(run);
+    assert.ok(vouch.startsWith(`${run.scout}:`), vouch);
+    assert.ok(vouch.includes(run.helper), vouch);
+    assert.equal(/Runbo/.test(vouch), false, vouch);
+    if (run.scout !== "Rythm Panchal") assert.equal(/Rythm/.test(vouch), false, vouch);
+  }
+});
+
+test("the CEO route keeps the scenario's own written lines", async () => {
+  const scenario = loadScenario(path.join(agentRoot, "demo", "scenario.json"));
+  const run = await runAsk("I want an intro to a CEO");
+  assert.equal(inviteLines(run).vouch, scenario.script.vouch);
+});
