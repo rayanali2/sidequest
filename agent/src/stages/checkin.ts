@@ -2,6 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { appendEvent, getQuest, mustGetQuest, withTx } from "../db.js";
 import { pinsMatch } from "../invite.js";
 import { splitCents, type Split } from "../money.js";
+import { paymentFor } from "../stripe.js";
 import type { QuestRow } from "../types.js";
 
 export type CheckinResult =
@@ -45,6 +46,7 @@ export function postReward(db: DatabaseSync, questId: string, now: number): Spli
   const quest = mustGetQuest(db, questId);
   const split = splitCents(quest.reward_cents);
   if (quest.status === "COMPLETED") return split;
+  const stripe = paymentFor(db, questId);
   withTx(db, () => {
     const current = mustGetQuest(db, questId);
     if (current.status === "COMPLETED") return;
@@ -52,13 +54,13 @@ export function postReward(db: DatabaseSync, questId: string, now: number): Spli
       throw new Error(`illegal transition ${current.status} -> COMPLETED`);
     }
     db.prepare(
-      `INSERT INTO ledger (quest_id, party, amount_cents, currency, simulated, created_at)
-       VALUES (?, 'helper', ?, ?, 1, ?)`,
-    ).run(questId, split.helper_cents, current.currency, now);
+      `INSERT INTO ledger (quest_id, party, amount_cents, currency, simulated, created_at, stripe_payment_intent)
+       VALUES (?, 'helper', ?, ?, 1, ?, ?)`,
+    ).run(questId, split.helper_cents, current.currency, now, stripe?.payment_intent ?? "");
     db.prepare(
-      `INSERT INTO ledger (quest_id, party, amount_cents, currency, simulated, created_at)
-       VALUES (?, 'scout', ?, ?, 1, ?)`,
-    ).run(questId, split.scout_cents, current.currency, now);
+      `INSERT INTO ledger (quest_id, party, amount_cents, currency, simulated, created_at, stripe_payment_intent)
+       VALUES (?, 'scout', ?, ?, 1, ?, ?)`,
+    ).run(questId, split.scout_cents, current.currency, now, stripe?.payment_intent ?? "");
     const info = db
       .prepare(
         `UPDATE quests
@@ -75,13 +77,14 @@ export function postReward(db: DatabaseSync, questId: string, now: number): Spli
     db,
     done,
     "reward",
-    `Simulated split posted. Helper ${split.helper_cents} cents, Scout ${split.scout_cents} cents.`,
+    `${stripe ? "Stripe test-mode split posted" : "Simulated split posted"}. Helper ${split.helper_cents} cents, Scout ${split.scout_cents} cents.`,
     {
       simulated: true,
       currency: done.currency,
       helper_cents: split.helper_cents,
       scout_cents: split.scout_cents,
       total_cents: done.reward_cents,
+      ...(stripe ? { stripe: { mode: "test", payment_intent: stripe.payment_intent } } : {}),
     },
     now,
   );

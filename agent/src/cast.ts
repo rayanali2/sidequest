@@ -5,6 +5,7 @@ import { logServer } from "./log.js";
 import type { ScenarioScript } from "./scenario.js";
 import { acceptByToken } from "./stages/accept.js";
 import { checkIn } from "./stages/checkin.js";
+import { settleTransfers } from "./stripe.js";
 
 export function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -55,4 +56,5 @@ export async function playCast(
   if (!locked || locked.status !== "ACCEPTED" || !locked.pin) return;
   const checked = checkIn(db, questId, locked.pin, Date.now());
   if (!checked.ok) logServer(env, questId, `cast check-in stopped: ${checked.error}`);
+  else await settleTransfers(db, env, questId);
 }
