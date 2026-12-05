@@ -607,7 +607,7 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     db,
     quest,
     "invite",
-    `Invite is ready for ${helper.name}. ${formatMoney(split.helper_cents, quest.currency)} helper, ${formatMoney(split.scout_cents, quest.currency)} scout, simulated. PIN ${pin}.`,
+    `Invite is ready for ${helper.name}. ${formatMoney(split.helper_cents, quest.currency)} helper, ${formatMoney(split.scout_cents, quest.currency)} scout. PIN ${pin}.`,
     {
       link,
       pin,
