@@ -16,7 +16,7 @@ export interface RouteStop {
 }
 
 /** The route as faces: requester, Scout, Helper, joined by a line that draws as each hop is reached. */
-export function Route({ stops, label, size }: { stops: RouteStop[]; label: string; size?: string }) {
+export function Route({ stops, label, size, hops }: { stops: RouteStop[]; label: string; size?: string; /** How long each hop took, one per line between two faces, for example ["9s", "14s"]. */ hops?: string[] }) {
   return (
     <ol className="route" aria-label={label} style={size ? ({ "--face": size } as CSSProperties) : undefined}>
       {stops.map((stop, index) => (
@@ -26,6 +26,7 @@ export function Route({ stops, label, size }: { stops: RouteStop[]; label: strin
             : <span className="face" data-empty="true" data-self={Boolean(stop.self)} data-lit={stop.reached} aria-hidden="true">{stop.self && stop.reached && <Check />}</span>}
           <span className="route-name">{stop.label ?? stop.name}</span>
           {stop.note ? <span className="route-note">{stop.note}</span> : null}
+          {index > 0 && hops?.[index - 1] ? <span className="route-hop">{hops[index - 1]}</span> : null}
         </li>
       ))}
     </ol>

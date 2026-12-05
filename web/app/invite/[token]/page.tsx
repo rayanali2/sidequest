@@ -1,6 +1,7 @@
 import { FriendInvite } from "@/components/friend-invite";
 import { Closed } from "@/components/invite-card";
 import { Masthead } from "@/components/masthead";
+import { StillField } from "@/components/still-field";
 import { djangoBase } from "@/lib/django/client";
 
 export const metadata = { title: "OneAway · Invite" };
@@ -26,6 +27,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   const inviter = await inviterFor(token);
   return (
     <>
+      <StillField />
       <Masthead />
       <main className="stub-shell" data-screen="invite">
         {inviter === "invalid" ? (

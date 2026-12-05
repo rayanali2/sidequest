@@ -3,6 +3,12 @@
 /**
  * Five cues the room can hear: tick, lock, resolve, yes, split. Oscillators and gain envelopes only, no files.
  *
+ * Three of them carry the people in the route. Each person has one note (lib/chord.ts, C major pentatonic, so any
+ * of them sound well together): `lock` plays that person's note over its low knock, `yes` plays the requester's,
+ * the Scout's and the Helper's in route order and then all three together, `split` plays the Scout's then the
+ * Helper's an octave up. Every note is panned toward the side of the screen its face is on. Without names, or where
+ * the browser cannot pan, those cues play as the plain fixed ones.
+ *
  * Nothing sounds before the first key press or tap. The AudioContext is made inside that gesture, so the browser
  * never warns about autoplay, and until then `play` does nothing. Every cue goes through one gain and a compressor,
  * so even all five at once stay under the clip point on laptop speakers.
@@ -13,8 +19,16 @@
  *   off    nothing at all
  */
 
+import { noteFor } from "./chord.ts";
+
 export type SoundMode = "tones" | "voice" | "off";
 export type Cue = "tick" | "lock" | "resolve" | "yes" | "split";
+
+/** A person in a cue: whose note it is, and where their face is on the screen, from -1 (left) to 1 (right). */
+export interface Person {
+  name: string;
+  pan?: number;
+}
 
 const storageKey = "oneaway.sound";
 const legacyKey = "oneaway.muted";
@@ -107,7 +121,11 @@ export function quietIn(): number {
   return Math.max(0, busyUntil - performance.now());
 }
 
-function tone(at: number, hz: number, length: number, peak: number, shape: OscillatorType = "sine", glideTo?: number) {
+function canPan() {
+  return Boolean(context && typeof context.createStereoPanner === "function");
+}
+
+function tone(at: number, hz: number, length: number, peak: number, shape: OscillatorType = "sine", glideTo?: number, pan?: number) {
   if (!context || !master) return;
   const oscillator = context.createOscillator();
   const envelope = context.createGain();
@@ -118,21 +136,42 @@ function tone(at: number, hz: number, length: number, peak: number, shape: Oscil
   envelope.gain.setValueAtTime(0.0001, at);
   envelope.gain.exponentialRampToValueAtTime(peak, at + Math.min(0.012, length / 4));
   envelope.gain.exponentialRampToValueAtTime(0.0001, at + length);
-  oscillator.connect(envelope).connect(master);
+  oscillator.connect(envelope);
+  if (pan !== undefined && canPan()) {
+    const panner = context.createStereoPanner();
+    panner.pan.value = Math.max(-1, Math.min(1, pan));
+    envelope.connect(panner).connect(master);
+  } else envelope.connect(master);
   oscillator.start(at);
   oscillator.stop(at + length + 0.02);
 }
 
-const cues: Record<Cue, { length: number; play(at: number): void }> = {
+interface CueSpec {
+  length: number;
+  play(at: number): void;
+  /** The same cue, sung by the people in the route. Used only when every name is given and the browser can pan. */
+  sing?(at: number, people: Person[]): void;
+  /** How many people `sing` needs. */
+  needs?: number;
+}
+
+const cues: Record<Cue, CueSpec> = {
   // A fingertip on glass.
   tick: { length: 0.04, play: (at) => tone(at, 2100, 0.03, 0.05) },
-  // The route catching: a low knock and a bright note on top.
+  // The route catching: a low knock and a bright note on top. With a name, the note is that person's.
   lock: {
     length: 0.34,
     play(at) {
       tone(at, 150, 0.2, 0.3, "sine", 70);
       tone(at, 659, 0.3, 0.12, "triangle");
       tone(at + 0.07, 988, 0.24, 0.07, "sine");
+    },
+    needs: 1,
+    sing(at, [who]) {
+      const hz = noteFor(who.name);
+      tone(at, 150, 0.2, 0.3, "sine", 70);
+      tone(at, hz, 0.3, 0.12, "triangle", undefined, who.pan);
+      tone(at + 0.07, hz * 2, 0.24, 0.07, "sine", undefined, who.pan);
     },
   },
   // The field settles on a short list: two notes rising.
@@ -152,6 +191,21 @@ const cues: Record<Cue, { length: number; play(at: number): void }> = {
         tone(at + index * 0.07, hz * 2, 0.4, 0.03, "sine");
       });
     },
+    // The route says yes in order, requester, Scout, Helper, and then all three sound as one.
+    needs: 3,
+    sing(at, people) {
+      const step = 0.11;
+      people.forEach((who, index) => {
+        const hz = noteFor(who.name);
+        tone(at + index * step, hz, 0.45, 0.13, "triangle", undefined, who.pan);
+        tone(at + index * step, hz * 2, 0.3, 0.03, "sine", undefined, who.pan);
+      });
+      people.forEach((who) => {
+        const hz = noteFor(who.name);
+        tone(at + people.length * step, hz, 0.62, 0.068, "triangle", undefined, who.pan);
+        tone(at + people.length * step, hz * 2, 0.4, 0.015, "sine", undefined, who.pan);
+      });
+    },
   },
   // Two coins landing.
   split: {
@@ -161,10 +215,18 @@ const cues: Record<Cue, { length: number; play(at: number): void }> = {
       tone(at + 0.11, 1760, 0.32, 0.09, "sine");
       tone(at + 0.11, 880, 0.2, 0.04, "triangle");
     },
+    // The Scout's coin, then the Helper's an octave up.
+    needs: 2,
+    sing(at, [scout, helper]) {
+      const hz = noteFor(helper.name);
+      tone(at, noteFor(scout.name), 0.22, 0.1, "sine", undefined, scout.pan);
+      tone(at + 0.11, hz * 2, 0.32, 0.09, "sine", undefined, helper.pan);
+      tone(at + 0.11, hz, 0.2, 0.04, "triangle", undefined, helper.pan);
+    },
   },
 };
 
-export function play(cue: Cue) {
+export function play(cue: Cue, people?: Person[]) {
   if (mode === "off" || !context || !master || context.state !== "running") return;
   // A spoken line wins: the cue is dropped, never queued behind it.
   if (speaking()) return;
@@ -174,6 +236,10 @@ export function play(cue: Cue) {
     lastTick = now;
   }
   const spec = cues[cue];
-  spec.play(context.currentTime + 0.01);
+  const at = context.currentTime + 0.01;
+  // A cue sings only with every name it needs and a browser that can pan; otherwise it is the fixed cue.
+  const names = spec.sing && people && spec.needs !== undefined && people.length >= spec.needs && people.slice(0, spec.needs).every((who) => who.name) && canPan();
+  if (names && spec.sing && people) spec.sing(at, people.slice(0, spec.needs));
+  else spec.play(at);
   if (cue !== "tick") busyUntil = Math.max(busyUntil, now + spec.length * 1000);
 }

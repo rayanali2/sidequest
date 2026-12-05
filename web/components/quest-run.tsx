@@ -16,7 +16,7 @@ import { NetworkField, type NetworkFieldApi } from "@/components/network-field";
 import { CancelQuest, HoldReward, RequesterCheckIn, ScoutHandoff } from "@/components/requester-actions";
 import { StandIn } from "@/components/stand-in";
 import { HumanRunStopped, PaymentNeeded, RunRefused, onQuestId, onReroute, setConnectPatience, streamAgent, streamQuest } from "@/lib/agent-stream";
-import type { Beat, FieldInput } from "@/lib/field";
+import type { Actor, Beat, FieldInput } from "@/lib/field";
 import type { FacePerson } from "@/lib/people";
 import { armSound, holdWhileSpeaking, play as playCue, readMode, setSoundMode, type Cue, type SoundMode } from "@/lib/sound";
 import { createVoice, lines, type Voice } from "@/lib/voice";
@@ -89,6 +89,9 @@ export function QuestRun() {
   const controller = useRef<AbortController | null>(null);
   const field = useRef<NetworkFieldApi>(null);
   const latest = useRef<{ scout?: Candidate; helper?: Candidate }>({});
+  const requesterName = useRef("Rayan");
+  // Seconds from the ask until the Scout, then the Helper, were named: the two hop times the receipt marks.
+  const hopAt = useRef<{ scout?: number; helper?: number }>({});
   const echo = useRef<HTMLParagraphElement>(null);
   // Where the ask sat in the composer when it was sent, so the same words can travel to the top.
   const travel = useRef<{ left: number; top: number; size: string } | null>(null);
@@ -145,6 +148,7 @@ export function QuestRun() {
   // What a live lookup found about the Helper: one line, shown only while they are being asked.
   const finding = events.flatMap((event) => (event.kind === "agent_act" && event.found ? [event.found] : []))[0];
   const requester = sent?.requester || "Rayan";
+  requesterName.current = requester;
   const invite = sent?.invite;
   // Human mode: only a real phone accepts and checks in, so the requester reads the PIN out.
   const human = (sent?.mode ?? agentMode) === "human";
@@ -167,6 +171,8 @@ export function QuestRun() {
     ...(helper && scout ? { helper: reward?.helperName ?? helper.name, scout: reward?.scoutName ?? scout.name } : {}),
     ...(reward ? { helperPay: String(reward.helper), scoutPay: String(reward.scout) } : {}),
     ...(status === "complete" ? { took: String(seconds) } : {}),
+    ...(status === "complete" && hopAt.current.scout && hopAt.current.helper && hopAt.current.helper > hopAt.current.scout
+      ? { hop1: String(hopAt.current.scout), hop2: String(hopAt.current.helper - hopAt.current.scout) } : {}),
     ...(payment?.kind === "payment" ? { pi: payment.paymentIntent, htr: payment.helperTransfer, str: payment.scoutTransfer } : {}),
   });
 
@@ -209,13 +215,19 @@ export function QuestRun() {
     const cue: Cue | "" = next.kind === "scouts_ranked" || next.kind === "helpers_ranked" ? "resolve"
       : next.kind === "helper_accepted" ? "yes"
       : next.kind === "reward_split" ? "split" : "";
-    if (cue) playCue(cue);
+    if (!cue) return;
+    // Each person sounds their own note, from the side of the screen their face is on.
+    const who = (actor: Actor, name: string | undefined) => ({ name: name ?? "", pan: field.current?.pan(actor) });
+    const { scout: s, helper: h } = latest.current;
+    if (cue === "yes") playCue(cue, [who("you", requesterName.current), who("scout", s?.name), who("helper", h?.name)]);
+    else if (cue === "split" && next.kind === "reward_split") playCue(cue, [who("scout", next.scoutName ?? s?.name), who("helper", next.helperName ?? h?.name)]);
+    else playCue(cue);
   }
 
   function beat(next: Beat) {
     if (next.kind === "locked") {
-      playCue("lock");
       const candidate = next.who === "scout" ? latest.current.scout : latest.current.helper;
+      playCue("lock", candidate ? [{ name: candidate.name, pan: field.current?.pan(next.who) }] : undefined);
       if (candidate) setFocus({ who: next.who, candidate });
     } else {
       setFocus(null);
@@ -254,6 +266,7 @@ export function QuestRun() {
     setHold(null);
     setReroute({ times: 0, scout: "" });
     setListing(null);
+    hopAt.current = {};
     voice.current?.stop();
     closed.current = false;
     questRef.current = "";
@@ -304,6 +317,8 @@ export function QuestRun() {
         if (wait > 0) await sleep(wait, runController.signal);
         if (runController.signal.aborted) return;
 
+        if (next.kind === "scouts_ranked") hopAt.current.scout = Math.max(1, Math.round((performance.now() - began) / 1000));
+        if (next.kind === "helpers_ranked") hopAt.current.helper = Math.max(1, Math.round((performance.now() - began) / 1000));
         if (next.kind === "scouts_ranked") progress.scout = next.candidates[0].name;
         if (next.kind === "helpers_ranked") progress.helper = next.candidates[0].name;
         if (ranked) setRevealing(true);

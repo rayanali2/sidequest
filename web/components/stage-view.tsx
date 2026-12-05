@@ -8,6 +8,7 @@ import { Mark } from "@/components/icons";
 import { InviteQr } from "@/components/invite-qr";
 import { Route } from "@/components/route";
 import { StandIn } from "@/components/stand-in";
+import { StillField } from "@/components/still-field";
 import { createFrameMapper } from "@/lib/agent-stream";
 import { readEventStream } from "@/lib/event-stream";
 import { demoLink, money, type QuestEvent, steps } from "@/lib/quest";
@@ -101,6 +102,7 @@ export function StageView({ questId }: { questId: string }) {
 
   return (
     <main className="stage" data-link={link} data-done={done}>
+      <StillField />
       <header className="stage-top">
         <Link className="brand" href="/" aria-label="OneAway, home"><Mark /><span>oneaway.</span></Link>
         <div className="masthead-end">

@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { ArrowRight } from "@/components/icons";
 import { Masthead } from "@/components/masthead";
+import { StillField } from "@/components/still-field";
 import { DjangoReceiptView } from "@/components/receipt-django";
 import { Route } from "@/components/route";
 import { backendMode } from "@/lib/backend";
 import { djangoReceipt } from "@/lib/django/receipt";
-import { cleanAsk, demoReward, money, queryCents, sampleAsk } from "@/lib/quest";
+import { cleanAsk, demoReward, elapsed, money, queryCents, sampleAsk } from "@/lib/quest";
 
 export const metadata = { title: "OneAway · Receipt" };
 export const dynamic = "force-dynamic";
@@ -24,6 +25,7 @@ export default async function ReceiptPage({
     const receipt = await djangoReceipt(quest);
     return (
       <>
+        <StillField />
         <Masthead><span className="mode" data-live={Boolean(receipt)}>Receipt</span></Masthead>
         <main className="stub-shell" data-screen="receipt">
           {receipt ? (
@@ -44,6 +46,9 @@ export default async function ReceiptPage({
   const helper = cleanAsk(params.helper) || "Runbo Li";
   const scout = cleanAsk(params.scout) || "Rythm Panchal";
   const took = queryCents(params.took, 0);
+  // How long each hop took, in seconds: the Scout named, then the Helper named from there.
+  const hop1 = queryCents(params.hop1, 0);
+  const hop2 = queryCents(params.hop2, 0);
   const helperPay = queryCents(params.helperPay, demoReward.helper);
   const scoutPay = queryCents(params.scoutPay, demoReward.scout);
   // Stripe test-mode ids, present only after a run that made a real test charge. Anything odd is dropped.
@@ -53,6 +58,7 @@ export default async function ReceiptPage({
   const scoutTransfer = stripeId(params.str);
   return (
     <>
+      <StillField />
       <Masthead><span className="mode">Receipt</span></Masthead>
       <main className="stub-shell" data-screen="receipt">
         <article className="stub" aria-labelledby="receipt-title">
@@ -63,8 +69,12 @@ export default async function ReceiptPage({
               { name: scout, label: first(scout), reached: true },
               { name: helper, label: first(helper), reached: true },
             ]}
+            hops={hop1 > 0 && hop2 > 0 ? [`${hop1}s`, `${hop2}s`] : undefined}
           />
-          <h1 className="display stub-title" id="receipt-title">One hop away.</h1>
+          {/* The time is the proof, so it leads. */}
+          <h1 className="display stub-title" id="receipt-title">
+            {took > 0 ? <>{elapsed(took)}<span className="stub-sub">One hop away.</span></> : "One hop away."}
+          </h1>
           <p className="receipt-ask">{ask}</p>
           <dl className="stub-detail">
             <div><dt><b>{helper}</b>Helper</dt><dd>{money(helperPay)}</dd></div>
@@ -78,7 +88,6 @@ export default async function ReceiptPage({
               {scoutTransfer && <div><dt>Scout transfer</dt><dd>{scoutTransfer}</dd></div>}
             </dl>
           )}
-          {took > 0 && <p className="helper-text">{took}s from ask to yes</p>}
           <Link className="button quiet-button" href="/">Ask again <ArrowRight /></Link>
         </article>
       </main>

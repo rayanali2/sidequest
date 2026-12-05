@@ -79,3 +79,10 @@ Every file named in the screenshot list in `test-evidence.md` was re-shot from h
 - A full run in each mode: the agent with its AI stand-ins, the bundled fallback with the agent stopped, and human mode on a LAN address (QR, accept on the phone, wrong PIN, right PIN, finish).
 - Reduced motion: the run completes with cuts instead of tweens and still holds each name long enough to read.
 - Frame rate on the production build across a whole run: 60fps at 1280x800 (2,579 frames, none over 20ms), and 60fps at 390x844 at 3x pixel density with 4x CPU throttling (3,330 frames, one over 20ms), in headless Chrome on a laptop. Not measured on a physical phone.
+
+## Pass 3: strangers, a chord per route, the receipt, the still field
+
+- **Strangers are people out of focus.** No two unnamed faces share an outline: each seed turns the head (front, three-quarter, profile, away), rolls it, frames it off-centre, sets shoulders of two widths on a slope and picks one of ten kinds of hair. The further a stranger stands, the less of them is left but a light mass and a dark one. Photos and monograms are untouched. Screenshots: `requester-*`, `search-*`.
+- **Every route has its own chord.** A person's note comes from `hash(name)` on C major pentatonic (`web/lib/chord.ts`); `lock`, `yes` and `split` play the people in the route, each panned toward their face.
+- **The receipt leads with the time** ("28 seconds." over "One hop away."), with the two hop times on the route line. Screenshots: `receipt-*`.
+- **Link pages sit in the field.** The green haze is gone; the Helper, Scout, receipt, invite and stage pages show one still, out-of-focus frame of the wall's crowd (`web/components/still-field.tsx`). Screenshots: `helper-*`, `stage-*`.

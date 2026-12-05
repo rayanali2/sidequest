@@ -6,6 +6,8 @@ import { money } from "@/lib/quest";
 
 export interface NetworkFieldApi {
   whenIdle(limit?: number): Promise<void>;
+  /** Which side of the screen this person's face is on, from -0.8 (far left) to 0.8 (far right). Centre until they appear. */
+  pan(who: Actor): number;
 }
 
 interface Props {
@@ -23,12 +25,13 @@ export const NetworkField = forwardRef<NetworkFieldApi, Props>(function NetworkF
   const canvas = useRef<HTMLCanvasElement>(null);
   const field = useRef<FieldHandle | null>(null);
   const actors = useRef<Record<Actor, HTMLDivElement | null>>({ you: null, scout: null, helper: null });
+  const sides = useRef<Record<Actor, number>>({ you: 0, scout: 0, helper: 0 });
   const amounts = useRef<Record<"scout" | "helper", HTMLSpanElement | null>>({ scout: null, helper: null });
   const tags = useRef<(HTMLSpanElement | null)[]>([]);
   const latest = useRef({ input, pay, onBeat });
   latest.current = { input, pay, onBeat };
 
-  useImperativeHandle(ref, () => ({ whenIdle: (limit) => field.current?.whenIdle(limit) ?? Promise.resolve() }), []);
+  useImperativeHandle(ref, () => ({ whenIdle: (limit) => field.current?.whenIdle(limit) ?? Promise.resolve(), pan: (who) => sides.current[who] }), []);
 
   useEffect(() => {
     const element = canvas.current;
@@ -41,6 +44,7 @@ export const NetworkField = forwardRef<NetworkFieldApi, Props>(function NetworkF
           const node = actors.current[key];
           if (!node) continue;
           const slot = frame.actors[key];
+          if (slot.a > 0.02 && element.clientWidth > 0) sides.current[key] = Math.max(-0.8, Math.min(0.8, (slot.x / element.clientWidth - 0.5) * 1.6));
           const opacity = show ? Math.min(1, (frame.form - 0.55) / 0.35) * Math.min(1, slot.a) : 0;
           node.style.opacity = opacity.toFixed(3);
           if (frame.portrait) {
