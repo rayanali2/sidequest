@@ -36,21 +36,25 @@ def mint_invite(route: Route, role: str, channel: str = Invite.Channel.LINK) -> 
     expires = timezone.now() + timedelta(hours=settings.INVITE_TTL_HOURS)
     if route.quest.expiry:
         expires = min(expires, route.quest.expiry)
+    contact = route.helper_contact if role == Invite.Role.HELPER else None
     invite = Invite.objects.create(
-        route=route, role=role, channel=channel, token_hash=hash_token(raw), expires_at=expires
+        route=route, role=role, channel=channel, token_hash=hash_token(raw), expires_at=expires, contact=contact
     )
     return invite, raw
 
 
-def resolve_invite(raw: str, role: str, *, mark_redeemed: bool = True) -> Invite:
+def resolve_invite(raw: str, role: str, *, mark_redeemed: bool = True, allow_expired: bool = False) -> Invite:
+    """Find the invite for a raw token. Unknown token or wrong role → 404; expired → 410 unless
+    `allow_expired` (opting out must work from any link). Revoked invites are returned: the page
+    shows "filled" or "moved on" and the action endpoints refuse them under the row lock."""
     invite = (
-        Invite.objects.select_related("route", "route__quest", "route__scout")
+        Invite.objects.select_related("route", "route__quest", "route__scout", "route__quest__requester")
         .filter(token_hash=hash_token(raw or ""), role=role)
         .first()
     )
     if invite is None:
         raise NotFound("This link isn't valid.")
-    if invite.expires_at <= timezone.now():
+    if invite.expires_at <= timezone.now() and not allow_expired:
         raise LinkExpired()
     if mark_redeemed and invite.redeemed_at is None:
         invite.redeemed_at = timezone.now()

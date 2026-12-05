@@ -138,6 +138,8 @@ QUESTMASTER_FIXTURES = env_bool("QUESTMASTER_FIXTURES", default=False)
 INVITE_TTL_HOURS = int(os.environ.get("INVITE_TTL_HOURS", "48"))
 # Bounded expansion: try at most this many Scouts per quest before saying nobody fits (SID-75).
 MAX_SCOUTS_PER_QUEST = int(os.environ.get("MAX_SCOUTS_PER_QUEST", "3"))
+# Helpers a single Scout may try before the quest moves to the next Scout (decline/timeout/opt-out).
+MAX_HELPERS_PER_SCOUT = int(os.environ.get("MAX_HELPERS_PER_SCOUT", "2"))
 
 # Messaging (SID-116/117). Without keys nothing is sent; the copy link is always the fallback.
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")

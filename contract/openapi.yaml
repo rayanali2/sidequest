@@ -312,6 +312,104 @@ paths:
               schema:
                 $ref: '#/components/schemas/Health'
           description: ''
+  /api/helper/{token}:
+    get:
+      operationId: helper_card
+      description: What the Helper sees. 404 for an unknown link, 410 once it has
+        expired.
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - helper
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelperCard'
+          description: ''
+  /api/helper/{token}/accept:
+    post:
+      operationId: helper_accept
+      description: First eligible accept wins. Filled → 409 ALREADY_FILLED; cancelled/expired/replaced
+        → 410.
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - helper
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AcceptRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AcceptRequestRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelperAcceptResult'
+          description: ''
+  /api/helper/{token}/decline:
+    post:
+      operationId: helper_decline
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - helper
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelperActionResult'
+          description: ''
+  /api/helper/{token}/opt-out:
+    post:
+      operationId: helper_opt_out
+      description: 'Don''t contact me again: works from any link, even an expired
+        or filled one.'
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - helper
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelperActionResult'
+          description: ''
   /api/invites/friend:
     post:
       operationId: friend_invite_create
@@ -884,6 +982,18 @@ paths:
                 $ref: '#/components/schemas/ErrorEnvelope'
 components:
   schemas:
+    AcceptRequestRequest:
+      type: object
+      properties:
+        qualified:
+          type: boolean
+          description: I meet the qualifications listed
+        available:
+          type: boolean
+          description: I'm free in the time window
+      required:
+      - available
+      - qualified
     ActorKindEnum:
       enum:
       - HUMAN
@@ -1062,6 +1172,9 @@ components:
       - invite_sent
       - scout_opened
       - helper_opened
+      - opted_out
+      - meetup_brief
+      - rescheduled
       - vouch_checked
       - checked_in
       - confirmed
@@ -1102,6 +1215,9 @@ components:
         * `invite_sent` - Invite Sent
         * `scout_opened` - Scout Opened
         * `helper_opened` - Helper Opened
+        * `opted_out` - Opted Out
+        * `meetup_brief` - Meetup Brief
+        * `rescheduled` - Rescheduled
         * `vouch_checked` - Vouch Checked
         * `checked_in` - Checked In
         * `confirmed` - Confirmed
@@ -1221,6 +1337,103 @@ components:
       description: |-
         * `ok` - ok
         * `error` - error
+    HelperAcceptResult:
+      type: object
+      properties:
+        brief:
+          $ref: '#/components/schemas/MeetupBriefView'
+        status:
+          $ref: '#/components/schemas/HelperAcceptResultStatusEnum'
+      required:
+      - brief
+      - status
+    HelperAcceptResultStatusEnum:
+      enum:
+      - ACCEPTED
+      type: string
+      description: '* `ACCEPTED` - ACCEPTED'
+    HelperActionResult:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/HelperActionResultStatusEnum'
+        message:
+          type: string
+      required:
+      - message
+      - status
+    HelperActionResultStatusEnum:
+      enum:
+      - DECLINED
+      - OPTED_OUT
+      type: string
+      description: |-
+        * `DECLINED` - DECLINED
+        * `OPTED_OUT` - OPTED_OUT
+    HelperCard:
+      type: object
+      properties:
+        brief:
+          $ref: '#/components/schemas/MeetupBriefView'
+        status:
+          $ref: '#/components/schemas/HelperCardStatusEnum'
+        message:
+          type: string
+          nullable: true
+        requester:
+          type: object
+          additionalProperties: {}
+        referred_by:
+          type: string
+        vouch:
+          type: string
+          nullable: true
+        vouch_by_stand_in:
+          type: boolean
+        request:
+          type: object
+          additionalProperties: {}
+          description: '{ask, success_condition, qualifications[]}'
+        duration_minutes:
+          type: integer
+        reward:
+          type: object
+          additionalProperties: {}
+          description: The Helper's share; `simulated` for cash
+        meetup:
+          type: object
+          additionalProperties: {}
+          description: '{mode, location, window_start, window_end, call_link}'
+      required:
+      - brief
+      - duration_minutes
+      - meetup
+      - message
+      - referred_by
+      - request
+      - requester
+      - reward
+      - status
+      - vouch
+      - vouch_by_stand_in
+    HelperCardStatusEnum:
+      enum:
+      - OPEN
+      - ACCEPTED
+      - COMPLETED
+      - FILLED
+      - CLOSED
+      - CANCELLED
+      - EXPIRED
+      type: string
+      description: |-
+        * `OPEN` - OPEN
+        * `ACCEPTED` - ACCEPTED
+        * `COMPLETED` - COMPLETED
+        * `FILLED` - FILLED
+        * `CLOSED` - CLOSED
+        * `CANCELLED` - CANCELLED
+        * `EXPIRED` - EXPIRED
     ImportResult:
       type: object
       properties:
@@ -1285,6 +1498,19 @@ components:
       - email
       - has_payout_account
       - id
+    MeetupBriefView:
+      type: object
+      properties:
+        brief:
+          type: string
+        landmark:
+          type: string
+        time:
+          type: string
+      required:
+      - brief
+      - landmark
+      - time
     Metrics:
       type: object
       properties:

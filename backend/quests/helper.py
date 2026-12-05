@@ -1,0 +1,328 @@
+"""What a Helper can do from their signed link (SID-82..85). No account, no app.
+
+The card shows only what the Helper needs to decide: the ask, who referred them (the Scout by name
+only with mention_allowed), the vouch, the action, the duration, their share and the meetup options
+from the quest (never inferred from the Helper's location).
+
+`accept_helper` is the only code that sets the winning Helper. It locks quest, then route, then
+invite (the same order the Scout's vouch uses), checks eligibility under the lock, and revokes every
+other Helper link on the quest, so two accepts, or an accept racing a decline, can't both win.
+
+Decline and "don't contact me again" go back to the same Scout for another Helper (at most
+MAX_HELPERS_PER_SCOUT), then to the next Scout, then an honest expiry. Opting out is recorded first
+and works from any link, even an expired or filled one.
+"""
+
+from __future__ import annotations
+
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
+from rest_framework.exceptions import ValidationError
+
+from contacts.models import Contact, Suppression
+from core.errors import AlreadyFilled, InvalidTransition, LinkExpired
+from core.messaging import send_email
+from questmaster.fallbacks import meetup_brief_template, with_fallback
+from questmaster.llm import data_block
+from quests.event_types import EventType
+from quests.events import record_event
+from quests.models import Completion, Event, Invite, Quest, Route
+from quests.scout import allowed_helper, first_name, referrer_label, reward_view
+from quests.state import transition, transition_route
+from quests.tokens import invite_url, mint_invite, resolve_invite
+
+QS, RS = Quest.Status, Route.Status
+FILLED = (QS.ACCEPTED, QS.CHECKED_IN, QS.COMPLETED)
+LIVE_ROUTE = (RS.VOUCHED, RS.FORWARDED)
+
+MESSAGES = {
+    "OPEN": None,
+    "ACCEPTED": "You're in. The meetup details are below.",
+    "COMPLETED": "Done. Thanks for helping!",
+    "FILLED": "This one's filled. Thanks for looking!",
+    "CLOSED": "Thanks, this quest has moved on.",
+    "CANCELLED": "The Requester cancelled this quest.",
+    "EXPIRED": "This quest has expired.",
+}
+
+
+def is_winner(invite: Invite, route: Route) -> bool:
+    """This link belongs to the Helper who accepted (several links can exist for that one person)."""
+    return route.status == RS.ACCEPTED and invite.revoked_at is None and invite.contact_id == route.helper_contact_id
+
+
+def is_live(invite: Invite, route: Route, quest: Quest) -> bool:
+    return (
+        invite.revoked_at is None
+        and invite.expires_at > timezone.now()
+        and invite.contact_id is not None
+        and invite.contact_id == route.helper_contact_id
+        and route.status in LIVE_ROUTE
+        and quest.status == QS.VOUCHED
+    )
+
+
+def card_status(invite: Invite) -> str:
+    route, quest = invite.route, invite.route.quest
+    if quest.status == QS.CANCELLED:
+        return "CANCELLED"
+    if quest.status == QS.EXPIRED:
+        return "EXPIRED"
+    if is_winner(invite, route):
+        return "COMPLETED" if quest.status == QS.COMPLETED else "ACCEPTED"
+    if quest.status in FILLED:
+        return "FILLED"
+    return "OPEN" if is_live(invite, route, quest) else "CLOSED"
+
+
+def _qualifications(quest: Quest) -> list[str]:
+    listed = [q for q in (quest.structured or {}).get("qualifications") or [] if isinstance(q, str) and q.strip()]
+    if quest.criteria and quest.criteria not in listed:
+        listed.insert(0, quest.criteria)
+    return listed
+
+
+def helper_card(invite: Invite) -> dict:
+    """Only what the Helper needs. Never an email, phone or profile URL for anyone."""
+    route, quest = invite.route, invite.route.quest
+    status = card_status(invite)
+    involved = status in ("OPEN", "ACCEPTED", "COMPLETED")  # a stale link must not see a newer vouch
+    brief = Completion.objects.filter(quest=quest).values_list("brief", flat=True).first() if involved else None
+    remote = quest.mode == Quest.Mode.REMOTE
+    return {
+        "status": status,
+        "message": MESSAGES[status],
+        "requester": {"display_name": quest.requester.display_name or "Someone"},
+        "referred_by": referrer_label(route),
+        "vouch": (route.vouch or None) if involved else None,
+        "vouch_by_stand_in": involved and route.actor == Route.Actor.STAND_IN,
+        "request": {
+            "ask": (quest.structured or {}).get("structured_ask") or quest.ask,
+            "success_condition": quest.success_condition or None,
+            "qualifications": _qualifications(quest),
+        },
+        "duration_minutes": quest.duration_minutes,
+        "reward": reward_view(quest, "HELPER"),
+        "meetup": {
+            "mode": quest.mode,
+            "location": None if remote else (quest.location or None),
+            "window_start": quest.window_start,
+            "window_end": quest.window_end,
+            # Remote: the call link is only shown once this Helper has accepted (SID-91).
+            "call_link": (quest.call_link or None) if remote and status == "ACCEPTED" else None,
+        },
+        "brief": brief,
+    }
+
+
+def open_card(raw: str) -> dict:
+    invite = resolve_invite(raw, Invite.Role.HELPER, mark_redeemed=False)
+    if Invite.objects.filter(pk=invite.pk, redeemed_at__isnull=True).update(redeemed_at=timezone.now()):
+        record_event(
+            quest=invite.route.quest,
+            type=EventType.HELPER_OPENED,
+            actor="Helper",
+            actor_kind=Event.ActorKind.HUMAN,
+            reference=str(invite.route_id),
+            summary="The Helper opened their invite.",
+        )
+    return helper_card(invite)
+
+
+def _refuse(invite: Invite, route: Route, quest: Quest) -> None:
+    """Raise the error that matches why this link can't act any more."""
+    if quest.status in FILLED:
+        raise AlreadyFilled("This one's filled. Thanks for looking!")
+    if quest.status == QS.CANCELLED:
+        raise LinkExpired("The Requester cancelled this quest.")
+    if quest.status == QS.EXPIRED or invite.expires_at <= timezone.now():
+        raise LinkExpired("This quest has expired.")
+    raise LinkExpired("This invite is no longer active.")
+
+
+def accept_helper(raw: str, *, qualified: bool, available: bool, actor_kind: str = Event.ActorKind.HUMAN) -> dict:
+    """First eligible accept wins (SID-84). Same link again → success with no new events."""
+    if not (qualified and available):
+        raise ValidationError({"confirm": ["Please confirm you meet the qualifications and are free then."]})
+    found = resolve_invite(raw, Invite.Role.HELPER, mark_redeemed=False)
+    with transaction.atomic():
+        quest = Quest.objects.select_for_update().get(pk=found.route.quest_id)
+        route = Route.objects.select_for_update().get(pk=found.route_id)
+        invite = Invite.objects.select_for_update().get(pk=found.pk)
+        if is_winner(invite, route):
+            return {
+                "status": "ACCEPTED",
+                "brief": Completion.objects.filter(quest=quest).values_list("brief", flat=True).first(),
+            }
+        if not is_live(invite, route, quest):
+            _refuse(invite, route, quest)
+        contact = route.helper_contact
+        if not allowed_helper(route, contact):  # suppressed since, or the Requester/Scout under another row
+            raise InvalidTransition("This invite can't be accepted.")
+        now = timezone.now()
+        name = contact.display_name or "The Helper"
+        if route.status == RS.VOUCHED:  # the Scout copied the link without telling us; it was forwarded
+            transition_route(
+                route.pk,
+                RS.FORWARDED,
+                actor=name,
+                actor_kind=actor_kind,
+                reason="The Helper opened the link.",
+                data={"channel": "LINK"},
+            )
+        transition_route(
+            route.pk, RS.ACCEPTED, actor=name, actor_kind=actor_kind, reason=f"{first_name(name)} accepted."
+        )
+        transition(quest.pk, QS.ACCEPTED, actor=name, actor_kind=actor_kind, reason=f"{first_name(name)} is in.")
+        Route.objects.filter(pk=route.pk).update(
+            helper_confirmation={"qualified": True, "available": True, "at": now.isoformat()}, updated_at=now
+        )
+        Invite.objects.filter(pk=invite.pk, redeemed_at__isnull=True).update(redeemed_at=now)
+        # Only one Helper wins: every other open Helper link on this quest now shows "filled".
+        Invite.objects.filter(route__quest=quest, role=Invite.Role.HELPER, revoked_at__isnull=True).exclude(
+            contact_id=contact.pk, route=route
+        ).update(revoked_at=now)
+        Completion.objects.get_or_create(quest=quest)
+    return {"status": "ACCEPTED", "brief": generate_brief(quest.pk)}
+
+
+def _time_text(quest: Quest) -> str:
+    if not quest.window_start:
+        return ""
+    start = timezone.localtime(quest.window_start).strftime("%I:%M %p").lstrip("0")
+    if quest.window_end:
+        return f"{start} to {timezone.localtime(quest.window_end).strftime('%I:%M %p').lstrip('0')}"
+    return start
+
+
+def generate_brief(quest_id) -> dict:
+    """Meetup brief (AI, template fallback), stored on the Completion. First names only."""
+    quest = Quest.objects.select_related("requester").get(pk=quest_id)
+    route = quest.routes.filter(status=RS.ACCEPTED).select_related("helper_contact").first()
+    helper = first_name(route.helper_contact.display_name) if route and route.helper_contact else "the Helper"
+    requester = first_name(quest.requester.display_name or "the Requester")
+    ask = (quest.structured or {}).get("structured_ask") or quest.ask
+    facts = {
+        "requester": requester,
+        "helper": helper,
+        "ask": ask,
+        "mode": quest.mode,
+        "location": quest.location,
+        "time": _time_text(quest),
+        "duration_minutes": quest.duration_minutes,
+        "call_link": quest.call_link,
+    }
+
+    def template():
+        return meetup_brief_template(
+            mode=quest.mode,
+            location=quest.location,
+            time_text=facts["time"],
+            requester=requester,
+            helper=helper,
+            ask=ask,
+            call_link=quest.call_link,
+        )
+
+    brief, used_fallback = with_fallback(
+        "meetup_brief", "Write the meetup brief:\n" + data_block(facts), template, quest=quest
+    )
+    data = brief.model_dump()
+    Completion.objects.filter(quest=quest).update(brief=data)
+    record_event(
+        quest=quest,
+        type=EventType.MEETUP_BRIEF,
+        actor="QuestMaster",
+        actor_kind=Event.ActorKind.SYSTEM if used_fallback else Event.ActorKind.AI,
+        summary="Meetup brief ready.",
+        data={"landmark": data["landmark"], "time": data["time"]},
+    )
+    return data
+
+
+def decline_helper(raw: str, *, opt_out: bool = False, actor_kind: str = Event.ActorKind.HUMAN) -> dict:
+    """Decline (SID-83) or "don't contact me again" (suppression first, then the same as decline).
+    Back to the same Scout; after MAX_HELPERS_PER_SCOUT, on to the next Scout (SID-85)."""
+    from quests.dispatch import move_to_next_scout
+
+    found = resolve_invite(raw, Invite.Role.HELPER, mark_redeemed=False, allow_expired=opt_out)
+    with transaction.atomic():
+        quest = Quest.objects.select_for_update().get(pk=found.route.quest_id)
+        route = Route.objects.select_for_update().get(pk=found.route_id)
+        invite = Invite.objects.select_for_update().get(pk=found.pk)
+        newly_suppressed = 0
+        if opt_out and invite.contact_id:
+            person = Contact.objects.get(pk=invite.contact_id)
+            newly_suppressed = Suppression.suppress(person.email, person.phone)
+        if not is_live(invite, route, quest):
+            if opt_out:
+                _record_opt_out(route, newly_suppressed)
+                return {"status": "OPTED_OUT", "message": "Done. You won't be contacted about new quests."}
+            if is_winner(invite, route):
+                raise InvalidTransition("You've already accepted. If plans changed, let the Requester know.")
+            _refuse(invite, route, quest)
+        declined = [*(route.declined_helpers or []), route.helper_contact_id]
+        Route.objects.filter(pk=route.pk).update(declined_helpers=declined, updated_at=timezone.now())
+        # Same neutral line for decline and opt-out: nobody learns that someone opted out.
+        transition_route(
+            route.pk,
+            RS.PENDING,
+            actor="Helper",
+            actor_kind=actor_kind,
+            reason="The Helper can't make it; back to the Scout.",
+        )
+        transition(
+            quest.pk,
+            QS.SCOUTING,
+            actor="system",
+            actor_kind=Event.ActorKind.SYSTEM,
+            reason="Back to the Scout for another Helper.",
+        )
+        if opt_out:
+            _record_opt_out(route, newly_suppressed)
+        exhausted = len(declined) >= settings.MAX_HELPERS_PER_SCOUT
+    if exhausted:
+        move_to_next_scout(quest, reason="Trying someone else.")
+    else:
+        ask_scout_to_repick(route.pk, Contact.objects.get(pk=declined[-1]).display_name)
+    if opt_out:
+        return {"status": "OPTED_OUT", "message": "Done. You won't be contacted about new quests."}
+    return {"status": "DECLINED", "message": "Thanks for letting us know."}
+
+
+def _record_opt_out(route: Route, newly_suppressed: int) -> None:
+    """Audit-log only (no quest, so it never shows on the Requester's timeline)."""
+    if newly_suppressed:
+        record_event(
+            type=EventType.OPTED_OUT,
+            actor="Helper",
+            actor_kind=Event.ActorKind.HUMAN,
+            reference=str(route.pk),
+            summary="Someone asked not to be contacted again.",
+            data={"identifiers": newly_suppressed},
+        )
+
+
+def ask_scout_to_repick(route_id, helper_name: str) -> None:
+    """Tell the Scout their pick can't make it, with a fresh link to choose someone else."""
+    route = Route.objects.select_related("scout", "quest", "quest__requester").get(pk=route_id)
+    _, raw = mint_invite(route, Invite.Role.SCOUT)
+    link = invite_url(Invite.Role.SCOUT, raw)
+    who = first_name(helper_name)
+    requester = route.quest.requester.display_name or "your friend"
+    result = send_email(
+        route.scout.email,
+        f"{who} can't make it. Pick someone else?",
+        f"Hi {first_name(route.scout.display_name)}, {who} can't help with {requester}'s quest this time.\n\n"
+        f"Pick someone else from your contacts, or tell us no one fits:\n{link}",
+    )
+    record_event(
+        quest=route.quest,
+        type=EventType.INVITE_SENT,
+        actor="system",
+        actor_kind=Event.ActorKind.SYSTEM,
+        reference=str(route.pk),
+        summary="Asked the Scout to pick another Helper.",
+        data={"role": "SCOUT", "channel": "EMAIL" if result.sent else "LINK"},
+    )

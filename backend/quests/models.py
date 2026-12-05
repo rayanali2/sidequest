@@ -128,6 +128,8 @@ class Route(models.Model):
     declined_helpers = models.JSONField(default=list, blank=True)
     # Why the Scout declined (CANT_HELP / NO_FIT). Kept off the Requester's timeline; feeds ranking history.
     decline_reason = models.CharField(max_length=16, blank=True)
+    # The Helper's "I meet the qualifications and I'm free then" ticks, stored with the accept.
+    helper_confirmation = models.JSONField(null=True, blank=True)
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
     actor = models.CharField(max_length=8, choices=Actor.choices, default=Actor.HUMAN)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -168,6 +170,12 @@ class Invite(models.Model):
     token_hash = models.CharField(max_length=64, unique=True)
     expires_at = models.DateTimeField()
     redeemed_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True, help_text="Filled, declined, replaced or cancelled")
+    # HELPER invites: who this link was sent to. The route's helper can change later (the Helper passed
+    # and the Scout picked someone else), so opt-out and "who won" read this, not route.helper_contact.
+    contact = models.ForeignKey(
+        "contacts.Contact", on_delete=models.SET_NULL, null=True, blank=True, related_name="helper_invites"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self) -> str:
@@ -185,6 +193,7 @@ class Completion(models.Model):
     requester_confirmed_at = models.DateTimeField(null=True, blank=True)
     helper_confirmed_at = models.DateTimeField(null=True, blank=True)
     evidence = models.JSONField(default=dict, blank=True)
+    brief = models.JSONField(null=True, blank=True, help_text="Meetup brief: {brief, landmark, time}")
 
     def __str__(self) -> str:
         return f"Completion for {self.quest_id}"

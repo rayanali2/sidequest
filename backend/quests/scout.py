@@ -9,6 +9,7 @@ honour the do-not-contact list, and never expose the Helper's contact details to
 from __future__ import annotations
 
 from django.db import transaction
+from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from contacts import identity
@@ -20,6 +21,7 @@ from questmaster.llm import data_block
 from quests.event_types import EventType
 from quests.events import record_event, sanitize_text
 from quests.models import Invite, Quest, Route
+from quests.routing import invited_on_quest
 from quests.state import transition, transition_route
 from quests.tokens import invite_url, mint_invite
 from rewards.split import split_reward
@@ -98,12 +100,11 @@ def allowed_helper(route: Route, contact: Contact) -> bool:
     blocked = set(identity.identifier_hashes(quest.requester.email, None)) | set(
         identity.identifier_hashes(route.scout.email, None)
     )
-    # Anyone already invited on another route of this quest isn't asked twice.
-    for other in Route.objects.filter(quest=quest, helper_contact__isnull=False).exclude(pk=route.pk):
-        if contact.pk and other.helper_contact_id == contact.pk:
-            return False
-        blocked.update(other.helper_contact.identifier_hashes())
-    if hashes & blocked:
+    # Anyone already invited on another route of this quest (or who passed on this one) isn't asked twice.
+    invited_ids, invited_hashes = invited_on_quest(quest, exclude_route=route)
+    if contact.pk in invited_ids:
+        return False
+    if hashes & (blocked | invited_hashes):
         return False
     return not Suppression.is_suppressed(list(hashes))
 
@@ -215,6 +216,16 @@ def vouch(
         return {"status": "CLARIFY", "clarification": check.clarification}
 
     with transaction.atomic():
+        # Lock order everywhere: quest, then route, then invite (matches quests.helper.accept_helper).
+        Quest.objects.select_for_update().get(pk=route.quest_id)
+        locked = Route.objects.select_for_update().get(pk=route.pk)
+        if locked.status not in OPEN_FOR_SCOUT:
+            raise InvalidTransition("This quest has moved on.")
+        if locked.helper_contact_id and locked.helper_contact_id != contact.pk:
+            # The Scout changed their mind before forwarding: the old Helper link stops working.
+            Invite.objects.filter(route=route, role=Invite.Role.HELPER, revoked_at__isnull=True).update(
+                revoked_at=timezone.now()
+            )
         route.helper_contact, route.helper_choice, route.vouch = contact, choice, text[:280]
         route.vouch_check = {"fits": check.fits, "clarification": None, "checked_against_ask": True}
         if actor_kind == "STAND_IN":
@@ -234,7 +245,12 @@ def vouch(
     return {"status": "VOUCHED", "helper_link": invite_url(Invite.Role.HELPER, raw), "share_text": share_text(route)}
 
 
-def _referrer(route: Route) -> str:
+def first_name(name: str) -> str:
+    return (name or "").split()[0] if (name or "").split() else "there"
+
+
+def referrer_label(route: Route) -> str:
+    """How the Helper hears who referred them: the Scout by name only with mention_allowed."""
     from accounts.services import consent_for
 
     requester = route.quest.requester.display_name or "A friend"
@@ -251,16 +267,17 @@ def forward(route: Route, *, channel: str, helper_link: str = "") -> dict:
     """Record how the Scout forwarded. "SEND_FOR_ME" emails/texts the Helper, naming the Requester and
     the referrer (the Scout only if mention_allowed). Copy/share is done on the Scout's device."""
     route = Route.objects.select_related("quest", "scout", "quest__requester", "helper_contact").get(pk=route.pk)
-    if route.status != Route.Status.VOUCHED:
+    # FORWARDED again is fine: e.g. the Scout shared the link and then also tapped "Send for me".
+    if route.status not in (Route.Status.VOUCHED, Route.Status.FORWARDED) or route.quest.is_final:
         raise InvalidTransition("Vouch for a Helper first.")
     sent = None
     if channel == "SEND_FOR_ME":
-        _, raw = mint_invite(route, Invite.Role.HELPER, Invite.Channel.EMAIL)
+        invite, raw = mint_invite(route, Invite.Role.HELPER, Invite.Channel.EMAIL)
         link = invite_url(Invite.Role.HELPER, raw)
         helper = route.helper_contact
         subject = f"{route.quest.requester.display_name or 'Someone'} would love a quick favor"
         body = (
-            f"Hi {helper.display_name.split()[0]}, {_referrer(route)} thought you'd be a great fit.\n\n"
+            f"Hi {first_name(helper.display_name)}, {referrer_label(route)} thought you'd be a great fit.\n\n"
             f"The ask: {route.quest.ask}\n\nSee details and accept or decline (no account needed):\n{link}\n\n"
             "Don't want messages like this? You can opt out on that page."
         )
@@ -269,6 +286,8 @@ def forward(route: Route, *, channel: str, helper_link: str = "") -> dict:
             result = send_sms(helper.phone, f"{subject}: {link}")
         sent = result.sent
         if not sent:
+            invite.revoked_at = timezone.now()  # never delivered; the copy link still works
+            invite.save(update_fields=["revoked_at"])
             return {"status": "NOT_SENT", "message": "We couldn't send it. Copy the link and send it yourself."}
     transition_route(
         route.pk,
