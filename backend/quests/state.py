@@ -91,6 +91,10 @@ def transition(
             summary=reason or f"Quest moved from {from_status} to {to_status}.",
             data={"from": from_status, "to": to_status} | (data or {}),
         )
+        if to_status in (Quest.Status.CANCELLED, Quest.Status.EXPIRED):
+            from rewards.ledger import void_rows  # rewards builds on quests, not the other way round
+
+            void_rows(quest)  # same transaction: a cancelled quest never keeps a live reward row
         return quest
 
 
