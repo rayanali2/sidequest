@@ -48,6 +48,11 @@ export interface Env {
   twilioAccountSid: string;
   twilioAuthToken: string;
   twilioFrom: string;
+  /** Stripe test-mode secret key. Only sk_test_ keys are ever used. */
+  stripeSecretKey: string;
+  stripeHelperAccount: string;
+  stripeScoutAccount: string;
+  stripeTimeoutMs: number;
 }
 
 function read(name: string): string {
@@ -110,6 +115,10 @@ export function loadEnv(overrides: Partial<Env> = {}): Env {
     twilioAccountSid: read("TWILIO_ACCOUNT_SID"),
     twilioAuthToken: read("TWILIO_AUTH_TOKEN"),
     twilioFrom: read("TWILIO_FROM"),
+    stripeSecretKey: read("STRIPE_SECRET_KEY"),
+    stripeHelperAccount: read("STRIPE_HELPER_ACCOUNT"),
+    stripeScoutAccount: read("STRIPE_SCOUT_ACCOUNT"),
+    stripeTimeoutMs: Number(read("STRIPE_TIMEOUT_MS") || "5000"),
   };
   return { ...env, ...overrides };
 }

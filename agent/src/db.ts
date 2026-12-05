@@ -81,7 +81,17 @@ export function openDatabase(filePath: string): DatabaseSync {
       currency TEXT NOT NULL,
       simulated INTEGER NOT NULL DEFAULT 1,
       created_at INTEGER NOT NULL,
+      stripe_payment_intent TEXT NOT NULL DEFAULT '',
+      stripe_transfer TEXT NOT NULL DEFAULT '',
       UNIQUE (quest_id, party)
+    );
+    CREATE TABLE IF NOT EXISTS stripe_payments (
+      quest_id TEXT PRIMARY KEY,
+      payment_intent TEXT NOT NULL,
+      charge TEXT NOT NULL DEFAULT '',
+      amount_cents INTEGER NOT NULL,
+      currency TEXT NOT NULL,
+      created_at INTEGER NOT NULL
     );
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
@@ -111,6 +121,10 @@ export function openDatabase(filePath: string): DatabaseSync {
     );
     CREATE INDEX IF NOT EXISTS contacts_owner_idx ON contacts (owner_id);
   `);
+  for (const column of ['stripe_payment_intent', 'stripe_transfer']) {
+    const have = db.prepare('PRAGMA table_info(ledger)').all() as { name: string }[];
+    if (!have.some((c) => c.name === column)) db.exec(`ALTER TABLE ledger ADD COLUMN ${column} TEXT NOT NULL DEFAULT ''`);
+  }
   seedDemoGraph(db);
   return db;
 }
@@ -340,17 +354,28 @@ export interface LedgerEntry {
   amount_cents: number;
   currency: string;
   simulated: boolean;
+  /** Present only when the row was backed by a Stripe test-mode PaymentIntent. */
+  stripe?: { mode: "test"; payment_intent: string; transfer?: string };
 }
 
 export function listLedger(db: DatabaseSync, questId: string): LedgerEntry[] {
   const rows = db
-    .prepare("SELECT party, amount_cents, currency, simulated FROM ledger WHERE quest_id = ? ORDER BY id ASC")
+    .prepare("SELECT party, amount_cents, currency, simulated, stripe_payment_intent, stripe_transfer FROM ledger WHERE quest_id = ? ORDER BY id ASC")
     .all(questId) as Record<string, unknown>[];
   return rows.map((row) => ({
     party: String(row.party) as "helper" | "scout",
     amount_cents: Number(row.amount_cents),
     currency: String(row.currency),
     simulated: Number(row.simulated) === 1,
+    ...(row.stripe_payment_intent
+      ? {
+          stripe: {
+            mode: "test" as const,
+            payment_intent: String(row.stripe_payment_intent),
+            ...(row.stripe_transfer ? { transfer: String(row.stripe_transfer) } : {}),
+          },
+        }
+      : {}),
   }));
 }
 
