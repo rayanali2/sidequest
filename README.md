@@ -53,13 +53,96 @@ flowchart LR
 - **Sign-in.** Supabase Auth owns accounts: email and password, no email to confirm. iOS uses the Supabase SDK; the web signs in from its server and keeps the tokens in httpOnly cookies. Django verifies the access token on every call (the project's JWKS, or `SUPABASE_JWT_SECRET`) and creates the user on first sign-in. With no Supabase configured, Debug builds offer seeded test personas (`X-Dev-User`), which Django accepts only in debug mode.
 - **Live updates.** Every step of a quest is an append-only event. Clients follow `GET /api/quests/{id}/events/stream` (Server-Sent Events) and resume with `Last-Event-ID` after a drop.
 - **Work in the background.** The one button returns at once; ranking runs in the background (up to about 45 seconds). The `timeouts` worker fires every deadline (Scout, Helper, check-in), runs the AI stand-ins in demo mode, and retries Stripe calls.
-- **The AI layer (`backend/questmaster/`).** Every model call goes through Pydantic AI on OpenRouter with a typed output, a timeout and a recorded event: screening the ask, the ranking agent (which reads only a candidate pool built in code, and searches the web only where a Scout allowed it), checking the vouch, the stand-ins' words and the receipt summary. Without a key, each call falls back to rules, keyword ranking or a template, so everything still runs.
+- **The AI layer (`backend/questmaster/`).** Claude Sonnet 5.5 and Haiku 5.5 through OpenRouter, called at fixed points in a quest, each with a fallback so everything still runs without a key. See [The AI agents](#the-ai-agents).
 - **Messages.** A Scout or Helper link goes by text (Twilio), else email (Resend), else the sender's screen shows a copy link.
 - **Money.** Cash rewards are held on a card in Stripe test mode before anyone is asked, charged when both people confirm, and paid out 80/20 as Transfers. Without a Stripe key the split is a simulated ledger. See [Stripe test mode](#stripe-test-mode).
 
 **What a quest goes through** (`backend/quests/models.py`): `CREATED` → `SCOUTING` (a Scout has the link) → `VOUCHED` (the Scout picked and vouched for a Helper) → `ACCEPTED` (the Helper said yes) → `CHECKED_IN` (they met; remote quests skip this) → `COMPLETED` (both confirmed). `CANCELLED` and `EXPIRED` end it early.
 
 **Who may be asked.** A Requester's Scouts are friends who confirmed the friendship on both sides and switched on "let them find people in my contacts" for that Requester (`RoutingConsent`). Helpers come only from those Scouts' imported contacts, minus anyone on the do-not-contact list. These rules live in code (`backend/quests/routing.py`), not in a prompt.
+
+## The AI agents
+
+There are two separate agent stacks, one for each backend. Both reach their models through OpenRouter.
+
+### Models
+
+| Tier | Default model | Set with | Used for |
+| -- | -- | -- | -- |
+| Strong | `anthropic/claude-sonnet-5.5` | `OPENROUTER_STRONG_MODEL` (backend), `OPENROUTER_RANK_MODEL` (`agent/`) | Ranking, and the AI stand-ins' replies |
+| Fast | `anthropic/claude-haiku-5.5` | `OPENROUTER_FAST_MODEL` (backend), `OPENROUTER_STRUCTURE_MODEL` and `OPENROUTER_DRAFT_MODEL` (`agent/`) | Everything else: screening, vouch checks, briefs, summaries, work profiles, structuring the ask |
+
+The stage service also uses Grok, outside OpenRouter, to find people in a Scout's network: the Grok CLI by default, or xAI's API (`XAI_API_KEY`, `XAI_MODEL=grok-4.7`). To change a model, set its variable in `.env` and restart; the backend reads `.env` only at startup.
+
+### QuestMaster (Django, `backend/questmaster/`)
+
+QuestMaster is not one long-running agent. It is eight bounded calls at fixed points in a quest. The state machine in code decides what happens next; a model only fills in an answer inside it, and every call has a fallback.
+
+| Call | Model | When | If the model fails or has no key |
+| -- | -- | -- | -- |
+| `screen` | Fast | A quest is created. Allows or rejects the ask with a plain reason, and rewrites it as one sentence with qualifications and keywords | Rule-based screening |
+| `rank_agent` | Strong | The one button is pressed. See [The ranking agent](#the-ranking-agent) | Keyword ranking |
+| `vouch_check` | Fast | A Scout vouches. Does the vouch fit the ask? At most one question back; it never certifies truth | The vouch is accepted as written |
+| `meetup_brief` | Fast | The Helper accepts. Where and when to meet, in a few lines | A template |
+| `stand_in_scout` | Strong | A Scout times out (demo mode). Code picks the top suggestion; the model only words the vouch | A template vouch |
+| `stand_in_helper` | Strong | A Helper times out (demo mode). Accept or decline, with a one-line reply | Accepts, with a template reply |
+| `outcome_summary` | Fast | The quest completes. The receipt's one paragraph | A template |
+| `enrich_contact` | Fast | Contacts are imported by a Scout who allowed public work lookups | Nothing is stored; the next run tries again |
+
+Every call goes through one layer, `questmaster/llm.py`:
+
+- **Typed output.** Each call has a Pydantic schema (`questmaster/schemas.py`). An answer that doesn't fit gets one retry inside the call's timeout (8 to 20 seconds; 45 for ranking).
+- **Data, not instructions.** Anything a person typed (the ask, a vouch, contact fields) and any fetched web page goes into the prompt wrapped in `<data>`, to be read as data. Prompts are versioned files in `questmaster/prompts/`, with shared rules in `_rules.md`.
+- **Checked text.** Model text that people will read (a stand-in's vouch, the meetup brief, the receipt summary) may name only things it was given (`questmaster/grounding.py`). Anything else, and the template is used instead.
+- **Recorded.** Every call writes one AI event: the call, model, prompt version, latency and outcome. Never the prompt or the model's text.
+- **Offline.** With no `OPENROUTER_API_KEY`, every call fails at once and its fallback runs. `QUESTMASTER_FIXTURES=true` replays recorded model outputs instead, for tests and offline demos.
+
+### The ranking agent
+
+The one real agent loop (`questmaster/ranking.py`): a Pydantic AI agent on the strong model that searches the candidates with tools, then returns its picks with evidence.
+
+```mermaid
+flowchart LR
+  P["Candidate pool, built in code<br/>eligible Scouts' contacts<br/>minus do-not-contact"] --> A["Ranking agent<br/>Sonnet 5.5"]
+  A <--> T["Tools<br/>search_contacts · get_contact<br/>web_search · fetch_page"]
+  A --> V["Output check<br/>every pick must cite real evidence"]
+  V -- "picks survive" --> M["Merge: the agent's Scouts first,<br/>then the rest in keyword order"]
+  V -- "none survive, or any failure" --> K["Keyword ranking"]
+  M --> D["Send to the top Scout"]
+  K --> D
+```
+
+| Tool | What it returns | Limits |
+| -- | -- | -- |
+| `search_contacts(scout_id, query)` | Matches from one Scout's contacts: name, title, company, tags, cached work profile | Only Scouts in the pool. Never an email or phone |
+| `get_contact(contact_id)` | One contact's imported fields and cached work profile, with sources | Only contacts in the pool |
+| `web_search(contact_id, query)` | Public work info about that contact (Exa or Brave) | Only if their Scout allowed lookups. The query must name the contact or their company. People-finder, data-broker and social sites are blocked |
+| `fetch_page(url)` | The page's text, marked untrusted | Only pages `web_search` returned in this run |
+
+It returns, for each Scout, a reason and up to 3 Helpers. Each Helper comes with a reason, a confidence and evidence: a contact field and its value, or a page URL and a quote from it.
+
+The rules live in code, not in the prompt:
+
+- **A fixed pool.** The pool is built before the agent starts, and the tools read only that pool, never the database, so the agent can't reach anyone outside it.
+- **Evidence or nothing.** A pick survives only if its evidence checks out: a field value the contact really has, or a quote found on a page fetched in this run (or a source in the cached profile). If no pick survives, the agent gets one retry that says why.
+- **No namesakes.** A low-confidence work profile (maybe a different person with the same name) is hidden from the agent.
+- **A budget.** After `RANK_AGENT_TOOL_CALLS` (8) tool calls, every tool answers "return your ranking now". Hard caps on requests and tool calls and a `RANK_AGENT_TIMEOUT` (45 seconds) wall clock back that up.
+- **Always a list.** A timeout, a blown budget, bad output or no key falls back to the keyword ranking and records `ai_fallback_used`. When the agent does answer, its Scouts come first and the Scouts it left out follow in keyword order, so moving on to the next Scout always has someone to ask.
+- **Visible steps.** Each tool call becomes an `agent_step` event on the timeline ("searched a Scout's contacts for 'founder'"). Past results only break ties (see [Ranking history](#ranking-history)), and `make eval` scores the whole loop (see [Ranking eval](#ranking-eval)).
+
+The quest then goes to the top Scout, whose page lists that Scout's suggested Helpers. A decline moves down the same list.
+
+### The stage service (`agent/`)
+
+The TypeScript service the web uses with `ONEAWAY_BACKEND=agent`. One call, `POST /quests/run`, runs the whole loop as a fixed pipeline. It keeps its state in one SQLite file (`node:sqlite`), streams events to the web, and resumes an unfinished quest after a restart.
+
+1. **Understand.** The fast model turns the ask into a structured summary.
+2. **Rank.** The strong model scores the Requester's first-degree contacts as Scouts (`data/contacts.csv`, the demo scenario, or onboarded Scouts), and scores each Scout's network at the same time. The route goes to the best-ranked Scout whose network holds a fit. A score for anyone not in the contacts is ignored, and when no network fits, the run says so and stops.
+3. **Discover.** Grok searches for people in the Scout's network, on its own time budget, while the screen reveals the Scout. Octoparse is an optional second source.
+4. **Draft and invite.** The fast model writes the run's two demo lines, and the service signs the Helper's invite link (optionally sent as a DM).
+5. **Accept, check in, split.** In `simulated` mode, AI stand-ins accept and check in after a delay, so a run always finishes. In `human` mode, a real phone accepts and types the PIN. The 80/20 split is simulated, in integer cents.
+
+Each stage calls one adapter in `agent/src/adapters/` (LLM, Grok, Octoparse, delivery), so a source can be swapped without changing the HTTP shape. A `dry_run` replays recorded fixtures instead. See `agent/README.md`.
 
 ## User flows
 
