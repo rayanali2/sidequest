@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     "contacts",
     "quests",
     "rewards",
+    "questmaster",
 ]
 
 MIDDLEWARE = [
@@ -117,6 +118,13 @@ AUTH_USER_MODEL = "accounts.User"
 
 # Signs Scout/Helper/viewer links. Falls back to SECRET_KEY in dev only.
 LINK_SIGNING_SECRET = os.environ.get("LINK_SIGNING_SECRET") or SECRET_KEY
+
+# QuestMaster LLM layer (SID-61): Pydantic AI on OpenRouter. Backend-only key.
+OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
+OPENROUTER_FAST_MODEL = os.environ.get("OPENROUTER_FAST_MODEL", "anthropic/claude-haiku-5.5")
+OPENROUTER_STRONG_MODEL = os.environ.get("OPENROUTER_STRONG_MODEL", "anthropic/claude-sonnet-5.5")
+# Replay recorded outputs from questmaster/fixtures/ instead of calling the network (offline dev / demo backup).
+QUESTMASTER_FIXTURES = env_bool("QUESTMASTER_FIXTURES", default=False)
 
 # Server-Sent Events (SID-47): DB poll interval, heartbeat, and max stream lifetime (seconds).
 SSE_POLL_SECONDS = float(os.environ.get("SSE_POLL_SECONDS", "0.5"))

@@ -12,6 +12,7 @@ dependencies = [
     "httpx>=0.29.0",
     "phonenumbers>=9.0.45",
     "psycopg[binary]>=3.3.9",
+    "pydantic-ai-slim[openai]>=2.79.0",
     "pyjwt[crypto]>=2.15.1",
     "python-dotenv>=1.2.4",
     "uvicorn[standard]>=0.55.0",
