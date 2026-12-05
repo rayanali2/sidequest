@@ -1,6 +1,6 @@
 # Same commands for everyone. Run `make help` for the list.
 .DEFAULT_GOAL := help
-.PHONY: help install backend backend-offline timeouts enrich eval web migrate test ios ios-test ios-ui contract up down reset logs compose-smoke fake-stripe fake-supabase check-secrets lint fmt seed reseed smoke
+.PHONY: help install backend backend-offline timeouts enrich eval web migrate test ios ios-test ios-ui contract up down reset logs compose-smoke fake-stripe fake-delivery real-stack real-rehearsal fake-supabase check-secrets lint fmt seed reseed smoke
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -49,6 +49,15 @@ timeouts: ## Fire Scout/Helper/check-in timeouts every second (run next to `make
 
 fake-stripe: ## A local stand-in for Stripe's API on :12111, to run the hold, claim and Transfers with no Stripe account
 	python3 scripts/fake-stripe.py 12111
+
+fake-delivery: ## A local stand-in for Resend and Twilio on :12112: texts and emails land in a sink you can read at /outbox (see scripts/fake-delivery.py for the backend env that points at it)
+	python3 scripts/fake-delivery.py 12112
+
+real-stack: ## The whole local stack for the genuine run, nothing delivered: Django + test people, fake Resend/Twilio/Stripe, the web build. Prints the origin; Ctrl-C stops it
+	node scripts/real-run-stack.mjs
+
+real-rehearsal: ## Rehearse the genuine two-hop run end to end in headless Chrome (laptop + two 390 px phones), every message to the local sink
+	cd web && npm run e2e:real
 
 fake-supabase: ## A local stand-in for Supabase Auth on :54321 (email code 123456, a Google redirect), to run sign-in with no project
 	python3 scripts/fake-supabase.py 54321
