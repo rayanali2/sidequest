@@ -103,6 +103,8 @@ Do not commit `.env`.
 | `GROK_TIMEOUT_MS` | Grok CLI budget. Default is 30000. |
 | `OCTOPARSE_ENABLED` | Set to `1` to call Octoparse. Default is off. |
 | `SCENARIO_PATH` | Preset scenario. Default is `demo/scenario.json`. |
+| `PRESETS_PATH` | The stage asks and their recorded scores. Default is `demo/presets.json`. The live model ranks first; a failed or slow call falls back to the recorded scores of the matching ask, so the same route appears. |
+| `MATCH_THRESHOLD` | A Helper scoring under this (0 to 100) is no match: the run ends on "Nobody one away yet." with no invite and no charge. Default 35. |
 | `DEMO_LOG_PATH` | Server fallback log. Default is `data/demo.log`. |
 | `CONTACTS_PATH` | CSV or JSON contact file. Default is `data/contacts.csv`. |
 | `DRY_RUN_FIXTURE` | Recorded provider payload. Default is `fixtures/discovery.json`. |

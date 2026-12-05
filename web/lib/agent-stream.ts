@@ -247,6 +247,7 @@ export function createFrameMapper(): FrameMapper {
         if ((link || !linkless) && !validInviteToken(token)) throw new Error("Invalid agent invite");
         requester = text(evidence.requester);
         mode = evidence.mode === "human" ? "human" : "simulated";
+        const share = record(evidence.split).helper_cents;
         return {
           limit: mode === "human" ? humanWaitLimit : waitLimit,
           event: {
@@ -261,6 +262,9 @@ export function createFrameMapper(): FrameMapper {
             acts: acts(evidence.acts),
             mode,
             pin: mode === "human" ? text(evidence.pin) || undefined : undefined,
+            share: typeof share === "number" && Number.isSafeInteger(share) && share >= 0 ? share : undefined,
+            place: text(evidence.place) || undefined,
+            time: text(evidence.time) || undefined,
           },
         };
       }
@@ -302,6 +306,9 @@ export function createFrameMapper(): FrameMapper {
           },
         };
       }
+      case "nomatch":
+        // Nobody fits. The run ends on this one event; it is not an error and nothing was sent.
+        return { event: { kind: "no_match", acts: acts(evidence.acts) } };
       case "expire":
         return { stopped: "expired" };
       case "cancel":

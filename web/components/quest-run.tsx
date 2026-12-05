@@ -24,6 +24,7 @@ import {
   type Candidate,
   cleanAsk,
   isNote,
+  presetAsks,
   type DemoMode,
   demoLink,
   type QuestEvent,
@@ -78,6 +79,8 @@ export function QuestRun() {
   // The ranking on screen while the field chooses between people.
   const [listing, setListing] = useState<{ who: "scout" | "helper"; candidates: Candidate[] } | null>(null);
   const [sound, setSound] = useState<SoundMode>("tones");
+  // The agent looked through the network and nobody fits. The run ends on one line.
+  const [noMatch, setNoMatch] = useState(false);
   const [loopOpen, setLoopOpen] = useState(false);
   useLoopKey(() => setLoopOpen((open) => !open));
   const voice = useRef<Voice | null>(null);
@@ -140,7 +143,7 @@ export function QuestRun() {
   const helper = helperEvent?.candidates[0];
   latest.current = { scout, helper };
   // What a live lookup found about the Helper: one line, shown only while they are being asked.
-  const found = events.flatMap((event) => (event.kind === "agent_act" && event.found ? [event.found] : []))[0];
+  const finding = events.flatMap((event) => (event.kind === "agent_act" && event.found ? [event.found] : []))[0];
   const requester = sent?.requester || "Rayan";
   const invite = sent?.invite;
   // Human mode: only a real phone accepts and checks in, so the requester reads the PIN out.
@@ -150,7 +153,15 @@ export function QuestRun() {
   const pin = human ? sent?.pin : accepted?.kind === "helper_accepted" && accepted.by === "phone" ? accepted.pin : undefined;
 
   const active = status === "running" ? steps.find((step) => !events.some((event) => event.kind === step.kind)) : undefined;
-  const helperHref = invite ? demoLink("/helper", submittedAsk, { token: invite, scout: scout?.name ?? "Scout", from: requester }) : "";
+  const helperHref = invite ? demoLink("/helper", submittedAsk, {
+    token: invite,
+    scout: scout?.name ?? "Scout",
+    from: requester,
+    // What this quest actually pays, and where and when, so the Helper's phone shows the same terms.
+    ...(sent?.share !== undefined ? { share: String(sent.share) } : {}),
+    ...(sent?.place ? { place: sent.place } : {}),
+    ...(sent?.time ? { time: sent.time } : {}),
+  }) : "";
   const receiptHref = django && questId ? `/receipt?quest=${questId}` : demoLink("/receipt", submittedAsk, {
     from: requester,
     ...(helper && scout ? { helper: reward?.helperName ?? helper.name, scout: reward?.scoutName ?? scout.name } : {}),
@@ -216,7 +227,8 @@ export function QuestRun() {
   // The agent says one short line at each hop. It never waits for the voice and the voice never waits for it.
   function speakFor(next: QuestEvent, progress: Resume) {
     const say = (line: string) => voice.current?.say(line, questRef.current || undefined);
-    if (next.kind === "ask_understood") say(lines.understood());
+    if (next.kind === "no_match") say(lines.noMatch());
+    else if (next.kind === "ask_understood") say(lines.understood());
     else if (next.kind === "scouts_ranked") say(lines.scout(next.candidates[0].name));
     else if (next.kind === "helpers_ranked") say(lines.helper(next.candidates[0].name, progress.scout || next.via));
     else if (next.kind === "ask_sent") say(lines.invited(next.helper));
@@ -238,6 +250,7 @@ export function QuestRun() {
     setQuestId("");
     setStopped("");
     setRefusal("");
+    setNoMatch(false);
     setHold(null);
     setReroute({ times: 0, scout: "" });
     setListing(null);
@@ -262,6 +275,7 @@ export function QuestRun() {
     const began = performance.now();
     const progress: Resume = { cursor: 0, scout: "", helper: "" };
     let lastShown = began;
+    let found = true;
 
     async function play(source: QuestEventSource) {
       try {
@@ -275,6 +289,12 @@ export function QuestRun() {
           setEvents((previous) => [...previous, next]);
           cueFor(next);
           speakFor(next, progress);
+          if (next.kind === "no_match") {
+            // Nobody fits: the run is over, and it is an answer, not a failure.
+            found = false;
+            setNoMatch(true);
+            return;
+          }
           continue;
         }
         const step = steps[progress.cursor];
@@ -309,7 +329,7 @@ export function QuestRun() {
       } catch (error) {
         if (progress.cursor < steps.length) throw error;
       }
-      if (!runController.signal.aborted && progress.cursor < steps.length) throw new Error("Quest stream ended before the receipt");
+      if (!runController.signal.aborted && found && progress.cursor < steps.length) throw new Error("Quest stream ended before the receipt");
     }
 
     try {
@@ -350,7 +370,10 @@ export function QuestRun() {
           break;
         }
       }
-      if (!runController.signal.aborted) {
+      if (!runController.signal.aborted && !found) {
+        setSeconds(Math.round((performance.now() - began) / 1000));
+        setStatus("error");
+      } else if (!runController.signal.aborted) {
         // No closing sentence came from the agent (a bundled run): say the plain one.
         if (!closed.current) voice.current?.say(lines.done(), questRef.current || undefined);
         setSeconds(Math.round((performance.now() - began) / 1000));
@@ -371,13 +394,14 @@ export function QuestRun() {
     setListing(null);
     voice.current?.stop();
     setQuestId("");
+    setNoMatch(false);
     setAsk("");
     setStatus("ready");
   }
 
   const running = status !== "ready";
   // A soft tick while the field is searching, five a second at most. It stops when someone is found and starts again for the next search.
-  const searching = status === "running" && !focus && !revealing && !hold && (active?.kind === "scouts_ranked" || active?.kind === "helpers_ranked");
+  const searching = status === "running" && !noMatch && !focus && !revealing && !hold && (active?.kind === "scouts_ranked" || active?.kind === "helpers_ranked");
   useEffect(() => {
     if (!searching) return;
     const timer = setInterval(() => playCue("tick"), 200);
@@ -394,7 +418,8 @@ export function QuestRun() {
   let lineByAi = false;
   // The agent's own closing sentence. It is not anyone's words, so it is never set as a quote.
   let closing = "";
-  if (status === "error") headline = stopped === "expired" ? "No one answered in time." : stopped === "cancelled" ? "Quest cancelled." : stopped === "refused" ? "This one can’t be sent." : "That run was interrupted.";
+  if (status === "error" && noMatch) headline = "Nobody one away yet.";
+  else if (status === "error") headline = stopped === "expired" ? "No one answered in time." : stopped === "cancelled" ? "Quest cancelled." : stopped === "refused" ? "This one can’t be sent." : "That run was interrupted.";
   else if (reward && helper) { headline = `${firstName(helper.name)} said yes.`; closing = outcome?.kind === "outcome" ? outcome.text : ""; }
   else if (checkedIn) headline = "Checking in.";
   else if (accepted && helper) { headline = `${firstName(helper.name)} said yes.`; line = accepted.line ?? ""; lineByAi = accepted.by === "demo"; }
@@ -433,6 +458,13 @@ export function QuestRun() {
         <section className="entry" data-hidden={running} data-travel={travelling} inert={running}>
           <h1 className="tagline">You’re closer <span>than you think.</span></h1>
           <Composer value={ask} onChange={setAsk} onSubmit={run} hidden={running} />
+          <div className="presets" role="group" aria-label="Asks">
+            {presetAsks.map((preset) => (
+              <button key={preset.id} className="preset" type="button" tabIndex={running ? -1 : 0} title={preset.ask} onClick={() => run(preset.ask)}>
+                {preset.label}
+              </button>
+            ))}
+          </div>
         </section>
 
         <p className="sr-only" role="status">
@@ -452,8 +484,8 @@ export function QuestRun() {
 
         <section className="verdict" data-show={(finale || status === "error") && Boolean(headline)} aria-live="polite">
           {headline && <h2 className="verdict-title" key={headline}>{headline}</h2>}
-          {found && sent && !accepted && !reward && status === "running" && (
-            <p className="verdict-found" key={found.text}>{found.text}<cite>{found.host}</cite></p>
+          {finding && sent && !accepted && !reward && status === "running" && (
+            <p className="verdict-found" key={finding.text}>{finding.text}<cite>{finding.host}</cite></p>
           )}
           {line && <p className="verdict-line" key={line}>“{line.replace(/^["“]|["”]$/g, "")}” {lineByAi && <StandIn />}</p>}
           {/* The agent's closing sentence is spoken and kept for screen readers; the faces and the split already show it. */}

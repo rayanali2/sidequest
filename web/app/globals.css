@@ -616,6 +616,21 @@ body > .masthead { position: relative; inset: auto; }
 }
 .tagline span { color: var(--accent); }
 
+/* The staged asks: four quiet words under the line, each one sends the ask it stands for. */
+.presets { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.preset {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 999px;
+  border: 1px solid var(--rule);
+  color: var(--muted-foreground);
+  font: 500 var(--text-sm)/1 var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+  transition: color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), background-color var(--dur-1) var(--ease);
+}
+.preset:hover, .preset:focus-visible { color: var(--accent); border-color: var(--accent); background-color: var(--accent-wash); }
+.entry > :nth-child(3) { animation-delay: 220ms; }
+
 .composer { width: 100%; }
 .composer-line {
   position: relative;

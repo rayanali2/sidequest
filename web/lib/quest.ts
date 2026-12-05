@@ -1,6 +1,17 @@
 export const sampleAsk = "I want an intro to a CEO";
 export const maxAskLength = 120;
 
+/**
+ * The asks offered on the first screen, each with the route it takes in the agent's cast. The words are the ask:
+ * choosing one sends exactly what typing it would. The last one is for nobody in the cast, and ends on the no-match line.
+ */
+export const presetAsks = [
+  { id: "ceo", ask: "I want an intro to a CEO", label: "CEO" },
+  { id: "designer", ask: "I need a designer to look at my landing page", label: "Designer" },
+  { id: "video", ask: "I need someone to film a short product video", label: "Video" },
+  { id: "nobody", ask: "I need a pastry chef for my wedding", label: "Pastry chef" },
+] as const;
+
 export function cleanAsk(value: string | string[] | undefined) {
   return typeof value === "string" ? value.trim().slice(0, maxAskLength) : "";
 }
@@ -84,7 +95,7 @@ export type DemoMode = "simulated" | "human";
 export type QuestEvent =
   | { kind: "scouts_ranked"; candidates: Candidate[]; acts?: Act[] }
   | { kind: "helpers_ranked"; candidates: Candidate[]; via: string; acts?: Act[] }
-  | { kind: "ask_sent"; scout: string; helper: string; via: Via; invite?: string; requester?: string; vouch?: string; message?: string; acts?: Act[]; mode?: DemoMode; pin?: string }
+  | { kind: "ask_sent"; scout: string; helper: string; via: Via; invite?: string; requester?: string; vouch?: string; message?: string; acts?: Act[]; mode?: DemoMode; pin?: string; share?: number; place?: string; time?: string }
   | { kind: "helper_accepted"; helper: string; by: "phone" | "demo"; line?: string; /** A phone said yes in a simulated run and checks in itself; the requester reads this PIN out. */ pin?: string }
   | { kind: "check_in_confirmed"; method: "PIN" | "QR" }
   | {
@@ -102,7 +113,9 @@ export type AgentNote =
   | { kind: "ask_understood"; summary: string; acts: Act[] }
   | { kind: "agent_act"; acts: Act[]; /** A live lookup's one-line finding and the host it came from. Absent when recorded or failed. */ found?: Found }
   | { kind: "outcome"; text: string; acts: Act[] }
-  | { kind: "payment"; paymentIntent: string; helperTransfer: string; scoutTransfer: string };
+  | { kind: "payment"; paymentIntent: string; helperTransfer: string; scoutTransfer: string }
+  /** Nobody in the network fits the ask. The run ends here, with no invite. */
+  | { kind: "no_match"; acts: Act[] };
 
 export interface Found {
   text: string;
@@ -110,7 +123,7 @@ export interface Found {
 }
 
 export function isNote(event: QuestEvent): event is AgentNote {
-  return event.kind === "ask_understood" || event.kind === "agent_act" || event.kind === "outcome" || event.kind === "payment";
+  return event.kind === "ask_understood" || event.kind === "agent_act" || event.kind === "outcome" || event.kind === "payment" || event.kind === "no_match";
 }
 
 /** Where a run resumes when the live stream drops: how many events were shown and who was found. */
@@ -176,6 +189,8 @@ export function eventDetail(event: QuestEvent) {
     case "ask_understood":
     case "agent_act":
       return "";
+    case "no_match":
+      return "Nobody one away yet.";
     case "outcome":
       return event.text;
     case "scouts_ranked":

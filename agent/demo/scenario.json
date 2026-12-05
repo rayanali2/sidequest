@@ -1,5 +1,5 @@
 {
-  "note": "Edit requester, contacts, scout_x_handle, and helper. Set photo to a path under web/public/people/ (empty draws a monogram). Rythm Panchal's role is left blank to edit. The Samir Adeyemi and Helen Ward rows are placeholders. The network rows are other people in the Scout's contacts, so the agent ranks the Helper against them. They are real first names with nothing else claimed.",
+  "note": "Edit requester, contacts, scout_x_handle, and helper. Set photo to a path under web/public/people/ (empty draws a monogram). Rythm Panchal's role is left blank to edit. The Samir Adeyemi and Helen Ward rows are placeholders. The network rows are other people Rayan knows (Nitya and Jay through Rythm, Jack and Sammy through Jimmy Chung), so the agent ranks the Helper against them. First names and a plausible demo role, nothing else claimed.",
   "requester": {
     "name": "Rayan",
     "photo": "/people/rayan.jpg"
@@ -57,9 +57,9 @@
   "network": [
     {
       "name": "Nitya",
-      "role": "",
+      "role": "videographer",
       "company": "",
-      "notes": "Rayan knows Nitya personally.",
+      "notes": "Rayan knows Nitya personally. Shoots and edits short videos as a camera operator.",
       "profile_url": "",
       "channel": "email",
       "x_handle": "",
@@ -67,9 +67,9 @@
     },
     {
       "name": "Jack",
-      "role": "",
+      "role": "software engineer",
       "company": "",
-      "notes": "Rayan knows Jack personally.",
+      "notes": "Rayan knows Jack personally. Builds backends and web apps, reviews code.",
       "profile_url": "",
       "channel": "email",
       "x_handle": "",
@@ -77,9 +77,9 @@
     },
     {
       "name": "Jay",
-      "role": "",
+      "role": "angel investor",
       "company": "",
-      "notes": "Rayan knows Jay personally.",
+      "notes": "Rayan knows Jay personally. Invests early in startups and backs founders.",
       "profile_url": "",
       "channel": "email",
       "x_handle": "",
@@ -87,9 +87,9 @@
     },
     {
       "name": "Sammy",
-      "role": "",
+      "role": "product designer",
       "company": "",
-      "notes": "Rayan knows Sammy personally.",
+      "notes": "Rayan knows Sammy personally. Designs product interfaces, landing pages and brands.",
       "profile_url": "",
       "channel": "email",
       "x_handle": "",

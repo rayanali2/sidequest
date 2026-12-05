@@ -10,6 +10,7 @@ import {
 } from "./adapters/fixture.js";
 import { discoverWithOctoparse } from "./adapters/octoparse.js";
 import { loadContacts } from "./contacts.js";
+import { loadPresets, matchPreset } from "./presets.js";
 import { llmReachable, unreachableLlm } from "./probe.js";
 import { appendEvent, listResumable, mustGetQuest, patchQuest, transition } from "./db.js";
 import type { Env } from "./env.js";
@@ -58,6 +59,18 @@ const running = new Set<string>();
 function askBlob(quest: QuestRow, structured: StructuredAsk | null): string {
   const skills = structured?.skills_needed.join(" ") ?? "";
   return [quest.text, quest.place, quest.time_window, structured?.summary ?? "", skills].join(" ");
+}
+
+/** What a Scout can introduce, in the Scout's own notes, so ranking Scouts weighs the people behind them and not only their own job. */
+function withNetwork(db: DatabaseSync, scouts: Person[]): Person[] {
+  return scouts.map((scout) => {
+    if (!scout.user_id) return scout;
+    const circle = listOwnedContacts(db, scout.user_id).map((person) => {
+      const what = [person.role, person.company].filter(Boolean).join(", ");
+      return what ? `${person.name} (${what})` : person.name;
+    });
+    return circle.length > 0 ? { ...scout, notes: `${scout.notes} Can introduce: ${circle.join("; ")}.`.trim() } : scout;
+  });
 }
 
 function dedupe(people: Person[]): Person[] {
@@ -133,8 +146,6 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
   if (quest.status !== "CREATED" && quest.status !== "SCOUTING") return;
   if (quest.step === "stalled" || quest.step === "error" || quest.step === "nominated") return;
 
-  // Quest creation: put the reward on a Stripe test PaymentIntent. Falls back to the simulated ledger on any problem.
-  await timed(db, questId, { kind: "tool", name: "stripe.payment_intent", purpose: "reward" }, () => createPayment(db, env, questId), (id) => id !== null);
   const now = () => Date.now();
   const fixture = quest.dry_run ? loadFixture(env.fixturePath) : null;
   const grok = options.grok ?? defaultGrok(env);
@@ -146,6 +157,8 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     reward_cents: quest.reward_cents,
     currency: quest.currency,
   };
+
+  const preset = options.scenario ? matchPreset(loadPresets(env.presetsPath), quest.text, options.heard) : null;
 
   if (quest.status === "CREATED") {
     let structured: StructuredAsk;
@@ -162,7 +175,8 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
         understand,
         () => structureWithLlm(llm, fields, env.stageTimeoutMs),
         () => {
-          const recorded = readRecorded(env);
+          // Only an ask with a recording gets one. Another ask's recorded summary would say something the person never asked.
+          const recorded = preset?.structured ? { llm: { structured: preset.structured } } : null;
           return recorded
             ? structuredFromFixture(recorded, fields)
             : {
@@ -211,23 +225,45 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
 
   const rankProbe: Probe = { ...modelProbe(env, "rank", "rank"), log: "scouts" };
   const helperRankProbe: Probe = { ...rankProbe, log: "helpers" };
-  const scoutRanking: Observed<ModelScore[]> = fixture
-    ? replayed(rankProbe, scoresFromFixture(fixture.llm?.scout_scores))
-    : await observed(
+  // The words the heuristic matches on: what was asked, not where or when.
+  const needBlob = [quest.text, structured?.summary ?? "", structured?.skills_needed.join(" ") ?? ""].join(" ");
+  const people = (list: Person[]) => list.map((person) => ({ name: person.name, role: person.role, company: person.company, notes: person.notes }));
+  const rankable = useGraph ? withNetwork(db, contacts) : contacts;
+  const scoutRankingRun: Promise<Observed<ModelScore[]>> = fixture
+    ? Promise.resolve(replayed(rankProbe, scoresFromFixture(fixture.llm?.scout_scores)))
+    : observed(
         db,
         env,
         questId,
         rankProbe,
-        () =>
-          scoreWithLlm(
-            llm,
-            blob,
-            contacts.map((person) => ({ name: person.name, role: person.role, company: person.company, notes: person.notes })),
-            env.stageTimeoutMs,
-          ),
-        () => scoresFromFixture(readRecorded(env)?.llm?.scout_scores),
+        () => scoreWithLlm(llm, blob, people(rankable), env.stageTimeoutMs),
+        () => scoresFromFixture(preset ? preset.scout_scores : useGraph ? [] : readRecorded(env)?.llm?.scout_scores),
       );
-  const rankedScouts = rankPeople(blob, contacts, scoutRanking.value);
+  // Every Scout's network is ranked beside the Scout ranking, so the route can follow the ask without another round trip.
+  const networks = new Map<string, { pool: Person[]; ranking: Promise<Observed<ModelScore[]>> }>();
+  if (useGraph) {
+    for (const person of contacts) {
+      if (!person.user_id) continue;
+      const pool = listOwnedContacts(db, person.user_id);
+      networks.set(person.name, {
+        pool,
+        ranking: observed(
+          db,
+          env,
+          questId,
+          helperRankProbe,
+          () => scoreWithLlm(llm, blob, people(pool), env.stageTimeoutMs),
+          // Another ask's recorded scores would name the wrong people, so an ask with no recording falls back to matching roles.
+          () => scoresFromFixture(preset ? preset.helper_scores : []),
+        ),
+      });
+    }
+  }
+  const scoutRanking = await scoutRankingRun;
+  const rankedScouts = rankPeople(needBlob, rankable, scoutRanking.value).map((row) => ({
+    ...row,
+    person: contacts.find((person) => person.name === row.person.name) ?? row.person,
+  }));
   if (rankedScouts.length === 0) {
     appendEvent(
       db,
@@ -240,10 +276,46 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     patchQuest(db, questId, { step: "stalled" }, now());
     return;
   }
-  const designated = options.scenario
+  // When nobody fits, the run says so and stops: no invite, no stand-in, no payment.
+  const noMatch = (closest: RankedPerson | null, via: Person | null, acts: Act[]): void => {
+    appendEvent(
+      db,
+      mustGetQuest(db, questId),
+      "nomatch",
+      "Nobody one away yet.",
+      { closest: closest ? shown(options.scenario, closest) : null, scout: via?.name ?? "", threshold: env.matchThreshold, acts },
+      now(),
+    );
+    patchQuest(db, questId, { step: "nomatch" }, now());
+    transition(db, questId, "CANCELLED", now());
+  };
+  // The route follows the ask: the best-ranked Scout whose network holds a fit. A Scout the model likes but whose
+  // people do not fit passes the ask to the next Scout, and when no network fits there is no route at all.
+  let route: { scout: Person; ranked: RankedPerson[]; act: Act } | null = null;
+  if (useGraph) {
+    const tried: { scout: Person; best: RankedPerson | null; act: Act }[] = [];
+    for (const row of rankedScouts) {
+      const network = networks.get(row.person.name);
+      if (!network) continue;
+      const ranking = await network.ranking;
+      const ranked = rankPeople(needBlob, network.pool, ranking.value);
+      tried.push({ scout: row.person, best: ranked[0] ?? null, act: ranking.act });
+      if (ranked.length > 0 && ranked[0].score >= env.matchThreshold) {
+        route = { scout: row.person, ranked, act: ranking.act };
+        break;
+      }
+    }
+    if (!route) {
+      const closest = tried.filter((row) => row.best).sort((a, b) => (b.best?.score ?? 0) - (a.best?.score ?? 0))[0];
+      noMatch(closest?.best ?? null, closest?.scout ?? null, [scoutRanking.act, ...(closest ? [closest.act] : [])]);
+      return;
+    }
+  }
+  // Without the graph the scenario names the Scout, and the model's order is kept for display.
+  const designated = !useGraph && options.scenario
     ? rankedScouts.find((row) => row.person.x_handle === options.scenario?.scout_x_handle)
     : undefined;
-  const scout = designated?.person ?? rankedScouts[0].person;
+  const scout = route?.scout ?? designated?.person ?? rankedScouts[0].person;
   patchQuest(db, questId, { scout_json: JSON.stringify(scout), step: "scouted" }, now());
   quest = mustGetQuest(db, questId);
   appendEvent(
@@ -405,6 +477,10 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     } else {
       rankedHelpers = [{ person: helper, score: 100, reason: "Example CEO named in the scenario." }];
     }
+  } else if (route) {
+    rankedHelpers = route.ranked;
+    helper = rankedHelpers[0].person;
+    helperActs = [route.act];
   } else {
     const helperRanking: Observed<ModelScore[]> = fixture
       ? replayed(rankProbe, scoresFromFixture(fixture.llm?.helper_scores))
@@ -420,11 +496,15 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
               candidates.map((person) => ({ name: person.name, role: person.role, company: person.company, notes: person.notes })),
               env.stageTimeoutMs,
             ),
-          () => scoresFromFixture(readRecorded(env)?.llm?.helper_scores),
+          () => scoresFromFixture(preset?.helper_scores ?? readRecorded(env)?.llm?.helper_scores),
         );
     helperActs = [helperRanking.act];
-    rankedHelpers = rankPeople(blob, candidates, helperRanking.value);
+    rankedHelpers = rankPeople(needBlob, candidates, helperRanking.value);
     helper = rankedHelpers[0].person;
+    if (helper && rankedHelpers[0].score < env.matchThreshold) {
+      noMatch(rankedHelpers[0], scout, [scoutRanking.act, ...helperActs]);
+      return;
+    }
   }
   // The profile lookup is slow and nothing waits for it. It starts as soon as the Helper is known and runs beside the rest.
   const lookingUp = useGraph
@@ -462,6 +542,9 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
   quest = transition(db, questId, "NOMINATED", now());
   patchQuest(db, questId, { step: "nominated" }, now());
   quest = mustGetQuest(db, questId);
+  // The reward goes on a Stripe test PaymentIntent only now that someone fits, so a run that finds nobody leaves no charge behind.
+  // It runs beside the draft below and falls back to the simulated ledger on any problem.
+  const paying = timed(db, questId, { kind: "tool", name: "stripe.payment_intent", purpose: "reward" }, () => createPayment(db, env, questId), (id) => id !== null).catch(() => null);
   const script: ScenarioScript = options.scenario?.script ?? {
     vouch: `${scout.name} can introduce ${helper.name}.`,
     accept: `${helper.name} accepted.`,
@@ -512,7 +595,7 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     },
     now(),
   );
-  const [drafted] = await Promise.all([drafting, !fixture && options.scenario ? (options.sleep ?? delay)(env.revealMs) : Promise.resolve()]);
+  const [drafted] = await Promise.all([drafting, paying, !fixture && options.scenario ? (options.sleep ?? delay)(env.revealMs) : Promise.resolve()]);
   const lines: ScenarioScript = {
     ...drafted.value,
     message:
@@ -534,6 +617,9 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
       acts: [drafted.act, { id: "channel", tool: via, model: "", ms: 0, live: true }],
       via,
       requester: requester?.name ?? "",
+      // What the Helper's phone shows: where and when, beside the share in split.
+      place: quest.place,
+      time: quest.time_window,
       expires_at: new Date(exp).toISOString(),
       mode: env.demoMode,
       helper: personView(rankedHelpers[0]),

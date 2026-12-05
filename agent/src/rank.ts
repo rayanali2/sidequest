@@ -18,11 +18,17 @@ export function tokens(value: string): string[] {
     .filter((word) => word.length > 2 && !STOP.has(word));
 }
 
+/** "designers" and "designer" are the same word to the matcher. */
+function singular(word: string): string {
+  return word.length > 4 && word.endsWith("s") && !word.endsWith("ss") ? word.slice(0, -1) : word;
+}
+
 export function heuristicScore(ask: string, person: Person): { score: number; reason: string } {
-  const wanted = new Set(tokens(ask));
-  const blob = tokens([person.name, person.role, person.company, person.notes, person.channel].join(" "));
+  const wanted = new Set(tokens(ask).map(singular));
+  const blob = tokens([person.name, person.role, person.company, person.notes, person.channel].join(" ")).map(singular);
   const matched = [...wanted].filter((word) => blob.includes(word));
-  let score = wanted.size === 0 ? 0 : Math.round((matched.length / wanted.size) * 100);
+  // A long ask must not make a clear role match look weak, so the share is out of at most three words.
+  let score = wanted.size === 0 ? 0 : Math.min(100, Math.round((matched.length / Math.min(wanted.size, 3)) * 100));
   const notes = person.notes.toLowerCase();
   if (/\b(knows|introduc|network|crew|neighbor|neighbour)\b/.test(notes)) {
     score += 10;

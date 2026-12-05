@@ -6,9 +6,11 @@ Development only; it sends no email and knows no Google.
     backend:  SUPABASE_JWT_SECRET=fake-supabase-secret-for-local-runs-only make backend
     web:      NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_ANON_KEY=anon-fake
 
-It answers the calls the web makes (web/lib/session.ts):
+It answers the calls the web makes (web/lib/session.ts) and the iOS app makes (ios/OneAway/SessionStore.swift):
   POST /auth/v1/otp                              "sends" a code; the code is always 123456
   POST /auth/v1/verify                           that code -> a session
+  POST /auth/v1/signup                           email + password -> a session at once ("Confirm email" off)
+  POST /auth/v1/token?grant_type=password        email + password -> a session
   POST /auth/v1/token?grant_type=refresh_token   a new session; the old refresh token stops working
   GET  /auth/v1/settings                         which providers are on (FAKE_SUPABASE_PROVIDERS, default email,google)
   GET  /auth/v1/authorize?provider=google|apple  straight back to redirect_to with a one-time code
@@ -43,6 +45,7 @@ SENT: set[str] = set()  # emails a code was "sent" to
 REFRESH: dict[str, dict] = {}  # refresh token -> user
 CODES: dict[str, dict] = {}  # one-time auth code -> {user, challenge}
 LINKS: dict[str, str] = {}  # email -> the link the sign-in email would carry
+PASSWORDS: dict[str, str] = {}  # email -> password, for accounts made through /signup
 
 
 def b64(data: bytes) -> str:
@@ -69,13 +72,24 @@ def jwt(user: dict) -> str:
 def session(user: dict, **extra) -> dict:
     refresh = secrets.token_urlsafe(16)
     REFRESH[refresh] = user
+    # supabase-swift won't decode a user without id, aud, the metadata and the two dates.
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     return {
         "access_token": jwt(user),
         "refresh_token": refresh,
         "token_type": "bearer",
         "expires_in": TTL,
         "expires_at": int(time.time()) + TTL,
-        "user": {"email": user["email"]},
+        "user": {
+            "id": str(uuid.uuid5(uuid.NAMESPACE_DNS, user["email"])),
+            "aud": "authenticated",
+            "role": "authenticated",
+            "email": user["email"],
+            "app_metadata": {"provider": "email"},
+            "user_metadata": {"full_name": user["name"]},
+            "created_at": stamp,
+            "updated_at": stamp,
+        },
         **extra,
     }
 
@@ -104,6 +118,23 @@ def handle(path: str, query: dict, body: dict) -> tuple[int, dict]:
             return 403, {"error_code": "otp_expired", "msg": "Token has expired or is invalid"}
         SENT.discard(email)
         return 200, session(person(email))
+    if path == "/auth/v1/signup":
+        email, password = str(body.get("email", "")).strip().lower(), str(body.get("password", ""))
+        if "@" not in email:
+            return 400, {"error_code": "validation_failed", "msg": "Unable to validate email address: invalid format"}
+        if len(password) < 6:
+            return 422, {"error_code": "weak_password", "msg": "Password should be at least 6 characters."}
+        if email in PASSWORDS:
+            return 422, {"error_code": "user_already_exists", "msg": "User already registered"}
+        PASSWORDS[email] = password
+        return 200, session(person(email))
+    if path == "/auth/v1/token" and query.get("grant_type") == ["password"]:
+        email = str(body.get("email", "")).strip().lower()
+        if PASSWORDS.get(email) != str(body.get("password", "")) or email not in PASSWORDS:
+            return 400, {"error_code": "invalid_credentials", "msg": "Invalid login credentials"}
+        return 200, session(person(email))
+    if path == "/auth/v1/logout":  # Supabase says 204; this writes a body, so 200. Nothing to forget here.
+        return 200, {}
     if path == "/auth/v1/token" and query.get("grant_type") == ["refresh_token"]:
         user = REFRESH.pop(str(body.get("refresh_token", "")), None)  # rotation: each one works once
         if user is None:

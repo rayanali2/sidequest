@@ -98,6 +98,16 @@ try {
   check("scout stage view shows the finished quest", true);
   clock.lap("scout stage view checked");
 
+  // 8. An ask nobody fits ends on one line, fast, with no invite sent.
+  const nobody = await (await browser.newContext(laptop)).newPage();
+  await nobody.goto(origin + "/", { waitUntil: "domcontentloaded" });
+  const asked = Date.now();
+  await nobody.getByRole("button", { name: "Pastry chef" }).click();
+  await nobody.getByRole("heading", { name: "Nobody one away yet." }).waitFor({ timeout: 10000 });
+  check("an ask nobody fits ends on the no-match line within 10 s", Date.now() - asked < 10000, `${Date.now() - asked} ms`);
+  check("no Helper link after a no-match", (await nobody.getByRole("link", { name: /Helper link/ }).count()) === 0);
+  clock.lap("no-match ask checked");
+
   console.log("\ntimings:\n" + table(clock.laps));
   console.log(`\nSMOKE PASS: ${checks.length} checks, ${(clock.total() / 1000).toFixed(1)} s`);
 } catch (error) {

@@ -27,6 +27,10 @@ export interface Env {
   contactsPath: string;
   fixturePath: string;
   scenarioPath: string;
+  /** The stage asks and their recorded scores. */
+  presetsPath: string;
+  /** A Helper scoring under this (0 to 100) is no match: the run says so instead of inviting someone. */
+  matchThreshold: number;
   demoLogPath: string;
   grokBin: string;
   grokCli: boolean;
@@ -105,6 +109,8 @@ export function loadEnv(overrides: Partial<Env> = {}): Env {
     contactsPath: abs(read("CONTACTS_PATH"), path.join("data", "contacts.csv")),
     fixturePath: abs(read("DRY_RUN_FIXTURE"), path.join("fixtures", "discovery.json")),
     scenarioPath: abs(read("SCENARIO_PATH"), path.join("demo", "scenario.json")),
+    presetsPath: abs(read("PRESETS_PATH"), path.join("demo", "presets.json")),
+    matchThreshold: Number(read("MATCH_THRESHOLD") || "35"),
     demoLogPath: abs(read("DEMO_LOG_PATH"), path.join("data", "demo.log")),
     grokBin: read("GROK_BIN") || "grok",
     grokCli: read("GROK_CLI") !== "0",
