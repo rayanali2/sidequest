@@ -60,10 +60,67 @@ paths:
                 $ref: '#/components/schemas/Consent'
           description: ''
   /api/contacts:
+    get:
+      operationId: contacts_list
+      description: |-
+        GET: search my contacts. POST: add one by hand (merged like any import). DELETE: hard delete,
+        all or one source (GOOGLE, LINKEDIN, CSV, MANUAL).
+      parameters:
+      - in: query
+        name: search
+        schema:
+          type: string
+        description: Name, title or company
+      tags:
+      - contacts
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Contact'
+          description: ''
+    post:
+      operationId: contacts_create
+      description: |-
+        GET: search my contacts. POST: add one by hand (merged like any import). DELETE: hard delete,
+        all or one source (GOOGLE, LINKEDIN, CSV, MANUAL).
+      tags:
+      - contacts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ContactCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ContactCreateRequest'
+        required: true
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportResult'
+          description: ''
     delete:
       operationId: contacts_delete
-      description: 'Delete my contacts: all of them, or one source (GOOGLE, LINKEDIN,
-        CSV, MANUAL). Hard delete.'
+      description: |-
+        GET: search my contacts. POST: add one by hand (merged like any import). DELETE: hard delete,
+        all or one source (GOOGLE, LINKEDIN, CSV, MANUAL).
       parameters:
       - in: query
         name: source
@@ -85,6 +142,95 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/contacts/import/csv:
+    post:
+      operationId: contacts_import_csv
+      description: |-
+        Generic CSV. Header: name,email,phone,title,company,profile_url,tags (tags ';'-separated; only name
+        is required). Bad rows are reported, not silently dropped.
+      tags:
+      - contacts
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FileUploadRequest'
+        required: true
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportResult'
+          description: ''
+  /api/contacts/import/google:
+    post:
+      operationId: contacts_import_google
+      description: Saved contacts + "other contacts" via the Google People API, using
+        the provider token once.
+      tags:
+      - contacts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoogleImportRequest'
+        required: true
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportResult'
+          description: ''
+  /api/contacts/import/linkedin:
+    post:
+      operationId: contacts_import_linkedin
+      description: LinkedIn Connections.csv (note lines before the header are skipped).
+      tags:
+      - contacts
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FileUploadRequest'
+        required: true
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportResult'
+          description: ''
+  /api/contacts/summary:
+    get:
+      operationId: contacts_summary
+      description: Counts per source for the onboarding wizard.
+      tags:
+      - contacts
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactSummary'
+          description: ''
   /api/friends:
     get:
       operationId: friends_list
@@ -417,6 +563,96 @@ components:
           description: Name me in invites.
       required:
       - requester
+    Contact:
+      type: object
+      description: A Scout's own contact, shown only to that Scout (never to Requesters).
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        display_name:
+          type: string
+          maxLength: 200
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        phone:
+          type: string
+          description: E.164 when known
+          maxLength: 32
+        title:
+          type: string
+          maxLength: 200
+        company:
+          type: string
+          maxLength: 200
+        profile_url:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 200
+          - type: string
+            maxLength: 0
+        tags: {}
+        source:
+          allOf:
+          - $ref: '#/components/schemas/SourceEnum'
+          readOnly: true
+        provenance:
+          readOnly: true
+      required:
+      - display_name
+      - id
+      - provenance
+      - source
+    ContactCreateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        email:
+          type: string
+        phone:
+          type: string
+        title:
+          type: string
+          maxLength: 200
+        company:
+          type: string
+          maxLength: 200
+        profile_url:
+          type: string
+          maxLength: 200
+        tags:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 40
+          maxItems: 20
+      required:
+      - name
+    ContactSummary:
+      type: object
+      properties:
+        total:
+          type: integer
+        by_source:
+          type: object
+          additionalProperties:
+            type: integer
+        enriched:
+          type: integer
+      required:
+      - by_source
+      - enriched
+      - total
     DatabaseEnum:
       enum:
       - ok
@@ -505,6 +741,14 @@ components:
         * `ai_fallback_used` - Ai Fallback Used
         * `agent_step` - Agent Step
         * `enrichment_batch` - Enrichment Batch
+    FileUploadRequest:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+      required:
+      - file
     FriendInvite:
       type: object
       properties:
@@ -564,6 +808,16 @@ components:
         * `PENDING` - Pending
         * `CONFIRMED` - Confirmed
         * `REMOVED` - Removed
+    GoogleImportRequest:
+      type: object
+      properties:
+        provider_token:
+          type: string
+          minLength: 1
+          description: Google provider token from Supabase sign-in; used once, never
+            stored
+      required:
+      - provider_token
     Health:
       type: object
       properties:
@@ -582,6 +836,26 @@ components:
       description: |-
         * `ok` - ok
         * `error` - error
+    ImportResult:
+      type: object
+      properties:
+        created:
+          type: integer
+        updated:
+          type: integer
+        unchanged:
+          type: integer
+        errors:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          description: 'Per-row problems: {row, error}'
+      required:
+      - created
+      - errors
+      - unchanged
+      - updated
     InvitePreview:
       type: object
       properties:
@@ -790,6 +1064,20 @@ components:
         * `COMPLETED` - Completed
         * `CANCELLED` - Cancelled
         * `EXPIRED` - Expired
+    SourceEnum:
+      enum:
+      - GOOGLE
+      - LINKEDIN
+      - CSV
+      - MANUAL
+      - WEB
+      type: string
+      description: |-
+        * `GOOGLE` - Google
+        * `LINKEDIN` - Linkedin
+        * `CSV` - Csv
+        * `MANUAL` - Manual
+        * `WEB` - Web
     ErrorCode:
       type: string
       enum:
