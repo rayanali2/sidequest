@@ -176,6 +176,55 @@ try {
     await helperContext.close();
   });
 
+  const watchFlood = () => {
+    window.__stage = { floods: 0, on: false, seen: 0, gone: 0, yesAt: 0 };
+    new MutationObserver(() => {
+      const node = document.querySelector(".yes-flood");
+      if (node && !window.__stage.on) { window.__stage.on = true; if (!window.__stage.floods++) window.__stage.seen = performance.now(); }
+      if (!node && window.__stage.on) { window.__stage.on = false; if (!window.__stage.gone) window.__stage.gone = performance.now(); }
+      if (!window.__stage.yesAt && /said yes/.test(document.querySelector(".stage-headline")?.textContent ?? "")) window.__stage.yesAt = performance.now();
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  };
+  const floods = (page) => page.evaluate(() => window.__stage);
+
+  await test("the stage floods once, within 300 ms of a live yes and clear by 900 ms; a reload and a late stage do not flood again", async () => {
+    const requesterContext = await browser.newContext(laptop);
+    const helperContext = await browser.newContext(phone);
+    const stageContext = await browser.newContext(laptop);
+    await stageContext.addInitScript(watchFlood);
+    const requester = await requesterContext.newPage();
+    const helper = await helperContext.newPage();
+    const stage = await stageContext.newPage();
+    const href = await startAgentQuest(requester, human.webOrigin);
+    const stageHref = new URL(await requester.getByRole("link", { name: /^Stage/ }).getAttribute("href"), human.webOrigin).toString();
+    await stage.goto(stageHref, { waitUntil: "domcontentloaded" });
+    await stage.getByRole("heading", { name: /Waiting for/ }).waitFor({ timeout: 30000 });
+    expect((await floods(stage)).floods === 0, "the stage flooded before any yes");
+    await helper.goto(href, { waitUntil: "domcontentloaded" });
+    const yes = helper.getByRole("button", { name: /Yes, I.ll help/ });
+    await yes.waitFor();
+    await yes.tap();
+    await stage.waitForFunction(() => window.__stage.gone > 0, null, { timeout: 15000 });
+    const live = await floods(stage);
+    expect(live.floods === 1, `floods on a live yes: ${live.floods}`);
+    expect(live.gone - live.seen < 900, `flood lasted ${Math.round(live.gone - live.seen)} ms`);
+    expect(Math.abs(live.seen - live.yesAt) < 300, `flood ${Math.round(live.seen - live.yesAt)} ms from the headline`);
+    // The stage replays the whole history when it reconnects: a reload reads the same burst.
+    await stage.reload({ waitUntil: "domcontentloaded" });
+    await stage.getByRole("heading", { name: /said yes/ }).waitFor({ timeout: 15000 });
+    await stage.waitForTimeout(2500);
+    expect((await floods(stage)).floods === 0, "a replayed yes flooded again");
+    // And a stage opened after the yes never floods.
+    const late = await stageContext.newPage();
+    await late.goto(stageHref, { waitUntil: "domcontentloaded" });
+    await late.getByRole("heading", { name: /said yes/ }).waitFor({ timeout: 15000 });
+    await late.waitForTimeout(2500);
+    expect((await floods(late)).floods === 0, "a stage opened after the yes flooded");
+    await requesterContext.close();
+    await helperContext.close();
+    await stageContext.close();
+  });
+
   await test("with reduced motion the flood is a still colour, not an animation", async () => {
     const requesterContext = await browser.newContext(laptop);
     const helperContext = await browser.newContext({ ...phone, reducedMotion: "reduce" });

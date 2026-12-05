@@ -8,7 +8,7 @@
  */
 
 import { gsap } from "gsap";
-import { motion } from "@/lib/motion";
+import { motion, yesRoute } from "@/lib/motion";
 import { crowdSprites, type FacePerson, glow, knownPhoto, portrait, seeded, silhouetteSprite } from "@/lib/people";
 
 export type FieldMode = "idle" | "running" | "complete" | "error";
@@ -44,7 +44,13 @@ export interface FieldFrame {
   candidates: { id: string; name: string; x: number; y: number; r: number; a: number }[];
 }
 
-export type Beat = { kind: "locked"; who: "scout" | "helper" } | { kind: "released"; who: "scout" | "helper" };
+export type Beat =
+  | { kind: "locked"; who: "scout" | "helper" }
+  | { kind: "released"; who: "scout" | "helper" }
+  /** The yes sets off from the Helper. */
+  | { kind: "yes" }
+  /** The yes has reached the requester. */
+  | { kind: "landed" };
 
 export interface FieldHandle {
   update(input: FieldInput): void;
@@ -173,6 +179,7 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
     routeB: 0,
     form: 0,
     accept: 0,
+    yes: 0,
     meet: 0,
     split: 0,
     waiting: 0,
@@ -333,7 +340,7 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
     Object.assign(cam, rest);
     shift.x = 0;
     shift.y = 0;
-    Object.assign(state, { scan: 0, hop: 1, routeA: 0, routeB: 0, form: 0, accept: 0, meet: 0, split: 0, waiting: 0, flash: 0, youIn: 0 });
+    Object.assign(state, { scan: 0, hop: 1, routeA: 0, routeB: 0, form: 0, accept: 0, yes: 0, meet: 0, split: 0, waiting: 0, flash: 0, youIn: 0 });
     for (const face of faces) {
       if (!ambient.includes(face)) continue;
       face.alpha = 1; face.lit = 0; face.dim = 0; face.drop = 0; face.pulse = 0;
@@ -540,6 +547,10 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
       timeline.to(state, { waiting: 0, duration: D(0.4) }, 0);
       timeline.to(state, { accept: 1, duration: D(1.1), ease: motion.out.gsap }, 0);
       timeline.add(() => pulses.push({ x: "helper", t0: clock, dur: 1.4, max: 2.2, strong: true }), D(0.2));
+      // The yes goes back down the route it came by: Helper, Scout, requester. With reduced motion it does not travel.
+      timeline.add(() => options.onBeat({ kind: "yes" }), 0);
+      timeline.to(state, { yes: 1, duration: D(yesRoute.travel), ease: motion.inOut.gsap }, 0);
+      timeline.add(() => options.onBeat({ kind: "landed" }), D(yesRoute.travel));
       return timeline;
     });
   }
@@ -843,8 +854,16 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
       g.globalAlpha = slot.a;
       g.drawImage(sprite, slot.x - slot.r, slot.y - slot.r, slot.r * 2, slot.r * 2);
       g.globalAlpha = 1;
-      ring(slot.x, slot.y, slot.r * 1.07, slot.a * 0.95, Math.max(1.6, slot.r * 0.028));
+      ring(slot.x, slot.y, slot.r * 1.07, slot.a * 0.95, Math.max(1.6, slot.r * 0.028) * (1 + 1.5 * passed(key)));
     }
+  }
+
+  /** How far the yes has passed a face, 0 to 1: the helper at the start, the Scout halfway, the requester at the end. */
+  function passed(actor: Actor) {
+    const at = state.yes;
+    if (actor === "helper") return smooth(0, 0.04, at);
+    if (actor === "scout") return smooth(yesRoute.scout - 0.06, yesRoute.scout + 0.06, at);
+    return smooth(0.94, 1, at);
   }
 
   function drawFinish() {
@@ -881,7 +900,6 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
     };
     const first = seg(you, scout, ease(Math.min(1, f * 1.4)), a);
     const second = seg(scout, helper, ease(Math.max(0, Math.min(1, (f - 0.25) * 1.4))), a);
-    void first;
     if (second && state.waiting > 0.01) {
       // The invite travelling to the Helper, over and over until a yes arrives.
       const p = (clock % 1.9) / 1.9;
@@ -922,13 +940,46 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
         g.stroke();
       }
     }
+    // The yes going back: a bright head, and the stretch of route behind it, from the Helper through the Scout to the requester.
+    if (first && second && state.yes > 0.001 && state.yes < 0.999 && !reduce) {
+      const stops = [
+        [second[2], second[3]],
+        [second[0], second[1]],
+        [first[2], first[3]],
+        [first[0], first[1]],
+      ] as const;
+      const legs = [0, 1, 2].map((i) => Math.hypot(stops[i + 1][0] - stops[i][0], stops[i + 1][1] - stops[i][1]));
+      const length = legs[0] + legs[1] + legs[2] || 1;
+      let left = state.yes * length;
+      let hx = stops[0][0];
+      let hy = stops[0][1];
+      g.strokeStyle = `rgb(${accent})`;
+      g.lineWidth = compact ? 3 : 4;
+      for (let i = 0; i < 3; i++) {
+        const t = legs[i] > 0 ? Math.min(1, Math.max(0, left / legs[i])) : 0;
+        hx = lerp(stops[i][0], stops[i + 1][0], t);
+        hy = lerp(stops[i][1], stops[i + 1][1], t);
+        // The stretch inside the Scout's face is not drawn; only the head crosses it.
+        if (i !== 1 && t > 0) {
+          g.beginPath();
+          g.moveTo(stops[i][0], stops[i][1]);
+          g.lineTo(hx, hy);
+          g.stroke();
+        }
+        left -= legs[i];
+        if (left <= 0) break;
+      }
+      g.fillStyle = `rgb(${accent})`;
+      g.beginPath();
+      g.arc(hx, hy, Math.max(5, you.r * 0.07), 0, Math.PI * 2);
+      g.fill();
+    }
     // The yes: a badge on the Helper.
     if (state.accept > 0.01) {
       const bx = helper.x + helper.r * 0.74;
       const by = helper.y - helper.r * 0.74;
       const br = Math.max(11, helper.r * 0.22) * ease(state.accept);
-      bloom(bx, by, br * 3, state.accept);
-      g.fillStyle = `rgb(${accent})`;
+            g.fillStyle = `rgb(${accent})`;
       g.beginPath();
       g.arc(bx, by, br, 0, Math.PI * 2);
       g.fill();

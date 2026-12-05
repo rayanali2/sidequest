@@ -62,6 +62,9 @@ export function QuestRun() {
   const [focus, setFocus] = useState<{ who: "scout" | "helper"; candidate: Candidate } | null>(null);
   // True from the moment a person is named until the field lets go of them.
   const [revealing, setRevealing] = useState(false);
+  // The yes has travelled back to the requester; the headline says it then, not before, and keeps saying it for a beat.
+  const [landed, setLanded] = useState(false);
+  const [settled, setSettled] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [reachable, setReachable] = useState(false);
   const [questId, setQuestId] = useState("");
@@ -187,6 +190,20 @@ export function QuestRun() {
     split: Boolean(reward),
   }), [status, requester, scoutEvent, helperEvent, sent, accepted, checkedIn, reward]);
 
+  // If the field never reports the yes arriving (a screen with no canvas), the headline does not wait for it for long.
+  const yesIn = Boolean(accepted);
+  useEffect(() => {
+    if (!yesIn) { setLanded(false); return; }
+    const timer = setTimeout(() => setLanded(true), 4500);
+    return () => clearTimeout(timer);
+  }, [yesIn]);
+  // Whatever follows the yes (the check-in, the split) waits a beat after it lands, so it can be read.
+  useEffect(() => {
+    if (!landed) { setSettled(false); return; }
+    const timer = setTimeout(() => setSettled(true), 800);
+    return () => clearTimeout(timer);
+  }, [landed]);
+
   // The ask does not fade and reappear: the line the requester wrote shrinks and rises into place.
   useLayoutEffect(() => {
     const from = travel.current;
@@ -210,22 +227,26 @@ export function QuestRun() {
     voice.current?.setMuted(next !== "voice");
   }
 
+  // Each person sounds their own note, from the side of the screen their face is on.
+  const who = (actor: Actor, name: string | undefined) => ({ name: name ?? "", pan: field.current?.pan(actor) });
+
   // The room hears the same moments the screen shows. A cue never waits and never throws.
   function cueFor(next: QuestEvent) {
     const cue: Cue | "" = next.kind === "scouts_ranked" || next.kind === "helpers_ranked" ? "resolve"
-      : next.kind === "helper_accepted" ? "yes"
       : next.kind === "reward_split" ? "split" : "";
     if (!cue) return;
-    // Each person sounds their own note, from the side of the screen their face is on.
-    const who = (actor: Actor, name: string | undefined) => ({ name: name ?? "", pan: field.current?.pan(actor) });
     const { scout: s, helper: h } = latest.current;
-    if (cue === "yes") playCue(cue, [who("you", requesterName.current), who("scout", s?.name), who("helper", h?.name)]);
-    else if (cue === "split" && next.kind === "reward_split") playCue(cue, [who("scout", next.scoutName ?? s?.name), who("helper", next.helperName ?? h?.name)]);
+    if (cue === "split" && next.kind === "reward_split") playCue(cue, [who("scout", next.scoutName ?? s?.name), who("helper", next.helperName ?? h?.name)]);
     else playCue(cue);
   }
 
   function beat(next: Beat) {
-    if (next.kind === "locked") {
+    // The yes sounds as it leaves the Helper, so its notes land on the places it passes: Helper, Scout, requester, headline.
+    if (next.kind === "yes") {
+      const { scout: s, helper: h } = latest.current;
+      playCue("yes", [who("you", requesterName.current), who("scout", s?.name), who("helper", h?.name)]);
+    } else if (next.kind === "landed") setLanded(true);
+    else if (next.kind === "locked") {
       const candidate = next.who === "scout" ? latest.current.scout : latest.current.helper;
       playCue("lock", candidate ? [{ name: candidate.name, pan: field.current?.pan(next.who) }] : undefined);
       if (candidate) setFocus({ who: next.who, candidate });
@@ -435,6 +456,11 @@ export function QuestRun() {
   let closing = "";
   if (status === "error" && noMatch) headline = "Nobody one away yet.";
   else if (status === "error") headline = stopped === "expired" ? "No one answered in time." : stopped === "cancelled" ? "Quest cancelled." : stopped === "refused" ? "This one can’t be sent." : "That run was interrupted.";
+  // The yes is travelling back, or has just landed: say so before anything that follows it.
+  else if (accepted && helper && status === "running" && !(landed && settled)) {
+    if (landed) { headline = `${firstName(helper.name)} said yes.`; line = accepted.line ?? ""; lineByAi = accepted.by === "demo"; }
+    else headline = `Asking ${firstName(helper.name)}.`;
+  }
   else if (reward && helper) { headline = `${firstName(helper.name)} said yes.`; closing = outcome?.kind === "outcome" ? outcome.text : ""; }
   else if (checkedIn) headline = "Checking in.";
   else if (accepted && helper) { headline = `${firstName(helper.name)} said yes.`; line = accepted.line ?? ""; lineByAi = accepted.by === "demo"; }

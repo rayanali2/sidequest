@@ -14,3 +14,12 @@ export const motion = {
     { token: "--dur-4", ms: 1100, use: "A line draws, the ask travels" },
   ],
 } as const;
+
+/**
+ * The yes coming back down the route, in seconds. The field draws it (`lib/field.ts`), the cue is spaced to it
+ * (`lib/sound.ts`) and the headline lands with it, so all three read the same numbers.
+ * The head leaves the Helper, passes the Scout halfway (the route is symmetric, and `inOut` is too),
+ * reaches the requester at `travel`, and the headline settles `headline` seconds after that.
+ */
+export const yesRoute = { travel: 1.0, scout: 0.5, headline: 0.1 } as const;
+
