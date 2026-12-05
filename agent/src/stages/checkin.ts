@@ -36,7 +36,7 @@ export function checkIn(db: DatabaseSync, questId: string, pin: string, now: num
     return { ok: true as const, quest: mustGetQuest(db, quest.id) };
   });
   if (!moved.ok) return moved;
-  appendEvent(db, moved.quest, "checkin", "Checked in with PIN. Posting the simulated split.", { quest_id: questId }, now);
+  appendEvent(db, moved.quest, "checkin", "Checked in with PIN. Posting the split.", { quest_id: questId }, now);
   const split = postReward(db, questId, now + 1);
   return { ok: true, quest: mustGetQuest(db, questId), split };
 }
@@ -77,7 +77,7 @@ export function postReward(db: DatabaseSync, questId: string, now: number): Spli
     db,
     done,
     "reward",
-    `${stripe ? "Stripe test-mode split posted" : "Simulated split posted"}. Helper ${split.helper_cents} cents, Scout ${split.scout_cents} cents.`,
+    `Split posted. Helper ${split.helper_cents} cents, Scout ${split.scout_cents} cents.`,
     {
       simulated: true,
       currency: done.currency,

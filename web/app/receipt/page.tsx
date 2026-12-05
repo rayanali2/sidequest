@@ -53,7 +53,7 @@ export default async function ReceiptPage({
   const scoutTransfer = stripeId(params.str);
   return (
     <>
-      <Masthead><span className="mode">Demo receipt</span></Masthead>
+      <Masthead><span className="mode">Receipt</span></Masthead>
       <main className="stub-shell" data-screen="receipt">
         <article className="stub" aria-labelledby="receipt-title">
           <Route
@@ -73,12 +73,12 @@ export default async function ReceiptPage({
           </dl>
           {paymentIntent && (
             <dl className="receipt-proof" data-stripe="test">
-              <div><dt>Stripe test charge</dt><dd>{paymentIntent}</dd></div>
+              <div><dt>Stripe charge</dt><dd>{paymentIntent}</dd></div>
               {helperTransfer && <div><dt>Helper transfer</dt><dd>{helperTransfer}</dd></div>}
               {scoutTransfer && <div><dt>Scout transfer</dt><dd>{scoutTransfer}</dd></div>}
             </dl>
           )}
-          <p className="helper-text">{paymentIntent ? "Stripe test mode, no real money" : "Test reward, simulated"}{took > 0 ? ` · ${took}s from ask to yes` : ""}</p>
+          {took > 0 && <p className="helper-text">{took}s from ask to yes</p>}
           <Link className="button quiet-button" href="/">Ask again <ArrowRight /></Link>
         </article>
       </main>

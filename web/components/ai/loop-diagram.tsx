@@ -70,7 +70,7 @@ export function LoopDiagram({ events }: { events: QuestEvent[] }) {
         <p className="loop-title">Under the hood</p>
         <p className="loop-legend" aria-hidden="true"><span>plan</span><span>act</span><span>observe</span></p>
         <dl className="loop-totals">
-          <div><dd>{totals.calls}</dd><dt>AI calls</dt></div>
+          <div><dd>{totals.calls}</dd><dt>Calls</dt></div>
           <div><dd>{totals.thinkingMs ? formatMs(totals.thinkingMs) : "0s"}</dd><dt>live thinking</dt></div>
           <div><dd>{totals.recorded}</dd><dt>recorded</dt></div>
         </dl>

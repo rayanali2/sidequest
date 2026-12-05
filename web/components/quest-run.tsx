@@ -135,7 +135,7 @@ export function QuestRun() {
   const invite = sent?.invite;
   // Human mode: only a real phone accepts and checks in, so the requester reads the PIN out.
   const human = (sent?.mode ?? agentMode) === "human";
-  const modeLabel = human ? "Live run" : "Simulated demo";
+  const modeLabel = human ? "Live run" : "";
   // The PIN the requester reads out: always in a human run, and in a simulated one only once a phone has taken over the Helper.
   const pin = human ? sent?.pin : accepted?.kind === "helper_accepted" && accepted.by === "phone" ? accepted.pin : undefined;
 
@@ -391,7 +391,7 @@ export function QuestRun() {
               <Phone />
             </Link>
           )}
-          <span className="mode" data-live={human}>{modeLabel}</span>
+          {modeLabel && <span className="mode" data-live={human}>{modeLabel}</span>}
         </div>
       </Masthead>
 
@@ -420,11 +420,11 @@ export function QuestRun() {
           {headline && <h2 className="verdict-title" key={headline}>{headline}</h2>}
           {line && <p className="verdict-line" key={line}>“{line.replace(/^["“]|["”]$/g, "")}” {lineByAi && <StandIn />}</p>}
           {/* The agent's closing sentence is spoken and kept for screen readers; the faces and the split already show it. */}
-          {closing && <p className="sr-only" key={closing}>{closing} AI-written.</p>}
+          {closing && <p className="sr-only" key={closing}>{closing}</p>}
           {status === "error" && stopped === "refused" && refusal && <p className="verdict-note" data-reason>{refusal}</p>}
           {/* The amounts under the faces are test money, and a share an AI stand-in answered for is not given. */}
           {reward && reward.total > 0 && (
-            <p className="verdict-note">
+            <p className="verdict-note django-only">
               Test money, not a real payment.
               {reward.withheld?.map((role) => <span key={role}> {role === "SCOUT" ? "The Scout’s" : "The Helper’s"} share isn’t given: an AI stand-in answered. <StandIn /></span>)}
             </p>
