@@ -1,0 +1,18 @@
+// Build settings the app reads at launch (through Info.plist). Safe defaults only: nothing secret.
+// Put your own values in Config/Local.xcconfig (not in git); copy Local.xcconfig.example to start.
+//
+// In an .xcconfig "//" starts a comment, so URLs are written with $() between the slashes.
+
+// Where the Django API lives. The simulator can reach the Mac at localhost; a phone needs the Mac's
+// LAN address (e.g. http:/$()/192.168.1.20:8000) or a tunnel.
+API_BASE_URL = http:/$()/localhost:8000
+
+// Supabase project URL and anon key. Both are public by design. Leave empty to run without
+// Supabase: a DEBUG build then signs in as the seeded test persona below.
+SUPABASE_URL =
+SUPABASE_ANON_KEY =
+
+// DEBUG builds only, and only against a DEBUG backend with DEV_AUTH_ENABLED: a seeded test persona.
+DEV_USER = demo_rayan
+
+#include? "Local.xcconfig"

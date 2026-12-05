@@ -1,0 +1,86 @@
+{
+ "ask": "5-minute intro chat with a founder or CEO",
+ "call_link": "",
+ "created_at": "2026-12-05T16:24:15.852538Z",
+ "criteria": "Founder or CEO",
+ "currency": "CAD",
+ "deadline": null,
+ "duration_minutes": 5,
+ "helper_share_pct": 80,
+ "id": "2939a96e-ac44-4688-b35a-cad16c5279b9",
+ "location": "Stan HQ",
+ "meetup": {
+  "brief": {
+   "brief": "Rayan and Runbo meet at the main entrance at Stan HQ at 5:24 PM. Rayan shows the check-in code. The favor: 5-minute intro chat with a founder or CEO",
+   "landmark": "the main entrance at Stan HQ",
+   "source": "template",
+   "time": "5:24 PM"
+  },
+  "checked_in_at": "2026-12-05T16:24:15.888411Z",
+  "helper": {
+   "display_name": "Runbo Li"
+  },
+  "helper_confirmed": true,
+  "requester_confirmed": true
+ },
+ "mode": "IRL",
+ "payment": {
+  "amount_cents": 2000,
+  "currency": "CAD",
+  "error": null,
+  "intent_id": null,
+  "label": "Stripe test mode, not real money",
+  "message": "Simulated reward: no card needed.",
+  "required": false,
+  "shares": [
+   {
+    "amount_cents": 1600,
+    "currency": "CAD",
+    "label": "Helper share: $16.00 CAD \u00b7 simulated \u00b7 Stripe test mode",
+    "role": "HELPER",
+    "simulated": true,
+    "status": "ALLOCATED",
+    "transfer_id": null
+   },
+   {
+    "amount_cents": 400,
+    "currency": "CAD",
+    "label": "Scout share: $4.00 CAD \u00b7 simulated \u00b7 Stripe test mode",
+    "role": "SCOUT",
+    "simulated": true,
+    "status": "ALLOCATED",
+    "transfer_id": null
+   }
+  ],
+  "status": "NONE",
+  "test_mode": true
+ },
+ "payment_status": "NONE",
+ "perk": "",
+ "reward_cents": 2000,
+ "reward_type": "CASH",
+ "split": {
+  "currency": "CAD",
+  "helper_cents": 1600,
+  "helper_share_pct": 80,
+  "scout_cents": 400,
+  "simulated": true,
+  "total_cents": 2000
+ },
+ "stand_in_enabled": false,
+ "status": "COMPLETED",
+ "structured": {
+  "qualifications": [
+   "Has founded a company"
+  ],
+  "structured_ask": null,
+  "tags": [
+   "founder",
+   "ceo"
+  ]
+ },
+ "success_condition": "A 5-minute chat happens",
+ "viewer_token": "2939a96e-ac44-4688-b35a-cad16c5279b9:1xZsYZ:QJXERADrc5biw0w5FtulHf2m029dttcnE6ofNu6gv_M",
+ "window_end": null,
+ "window_start": "2026-12-05T17:24:15.852424Z"
+}

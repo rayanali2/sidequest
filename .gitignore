@@ -28,3 +28,8 @@ node_modules/
 xcuserdata/
 DerivedData/
 *.xcuserstate
+
+# iOS per-developer build config (API address, Supabase URL/anon key, signing team)
+ios/Config/Local.xcconfig
+.build/
+.swiftpm/

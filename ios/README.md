@@ -1,13 +1,54 @@
 # OneAway iOS (Requester app)
 
-SwiftUI placeholder for the Requester app. Features land from SID-104 onward.
+The SwiftUI app the Requester uses: sign in, see their quests, and (from SID-105 onward) invite friends, press the one button, watch the live timeline, show the QR/PIN and read the receipt. Scouts and Helpers use the web.
 
-The Xcode project is generated from `project.yml` with [XcodeGen](https://github.com/yonaskolb/XcodeGen):
+## Layout
+
+| Path | What it is |
+| -- | -- |
+| `OneAwayKit/` | A Swift package with everything the app knows about the API: models, the client, the live-event stream and the timeline logic. No UI and no third-party code, so its tests run on a Mac in seconds. |
+| `OneAway/` | The SwiftUI app: config, session (Supabase Auth), screens. |
+| `Config/App.xcconfig` | Build settings the app reads at launch. Safe defaults only. |
+| `project.yml` | The Xcode project is generated from this with [XcodeGen](https://github.com/yonaskolb/XcodeGen). |
+
+## Run it
 
 ```sh
-brew install xcodegen   # once
-cd ios && xcodegen generate
-open OneAway.xcodeproj
+brew install xcodegen                 # once
+make ios                              # regenerates ios/OneAway.xcodeproj
+make backend seed                     # the API on localhost:8000 with the test personas
+open ios/OneAway.xcodeproj            # run the OneAway scheme on a simulator
 ```
 
-Edit `project.yml`, not the `.xcodeproj`, then regenerate. The generated project is committed so it opens without XcodeGen.
+With no Supabase project configured, a Debug build offers "Continue as test persona" (`demo_rayan`). That only works against a local backend running with `DJANGO_DEBUG` and `DEV_AUTH_ENABLED`, and never exists in a Release build.
+
+To use real sign-in or a real phone, copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` (ignored by git) and set:
+
+- `API_BASE_URL`: the Mac's LAN address or a tunnel. A phone can't reach `localhost`.
+- `SUPABASE_URL` and `SUPABASE_ANON_KEY`: both are public by design. No server key ever goes in the app.
+- `DEVELOPMENT_TEAM`: your Apple team, to install on a device.
+
+In Supabase, add `oneaway://auth-callback` to the allowed redirect URLs (Google sign-in returns through it) and enable the Apple, Google and Email providers (SID-49).
+
+Edit `project.yml`, not the `.xcodeproj`, then run `make ios`. The generated project is committed so it opens without XcodeGen.
+
+## Tests
+
+```sh
+make ios-test        # swift test in ios/OneAwayKit
+```
+
+The tests decode JSON files in `OneAwayKit/Tests/OneAwayKitTests/Fixtures`. Those files are real API responses written by `backend/core/test_ios_fixtures.py`, which also fails the backend's CI when the API's shape drifts from them. After an intended API change:
+
+```sh
+cd backend && UPDATE_IOS_FIXTURES=1 uv run python manage.py test core.test_ios_fixtures
+make ios-test        # then fix the Swift models
+```
+
+## How the client behaves
+
+- **Errors:** every failure is one `APIError` with the server's `code` and message. Offline and unreadable answers get their own codes.
+- **Sign-in expiry:** an expired token is refreshed once and the call retried. If that fails the person is signed out, never left half signed in.
+- **Unknown values:** a status or event type this build doesn't know decodes as `.unknown` or a plain row. It never crashes.
+- **Money:** integer cents plus a currency code, never a `Double`.
+- **Live timeline:** the stream resumes with `Last-Event-ID` after a drop, backs off, falls back to polling after three failed connections, and tries the stream again later. Events are unique by id and shown in server order.
