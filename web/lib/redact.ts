@@ -99,6 +99,17 @@ export function redactStep(raw: unknown): unknown | null {
           simulated: evidence.simulated,
         },
       };
+    case "payment":
+      // Stripe test-mode ids only, for the receipt. Never an amount, an account or a key.
+      return {
+        ...base,
+        evidence: {
+          mode: "test",
+          payment_intent: str(evidence.payment_intent, 80),
+          helper_transfer: str(evidence.helper_transfer, 80),
+          scout_transfer: str(evidence.scout_transfer, 80),
+        },
+      };
     case "error":
     case "cancel":
     case "expire":

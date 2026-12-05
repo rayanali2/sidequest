@@ -210,6 +210,22 @@ try {
     await a.close();
   });
 
+  await test("no wakeLock (plain http): a hidden looping video keeps the Helper's screen on until check-in", async () => {
+    const a = await actors({ init: () => Object.defineProperty(navigator, "wakeLock", { value: undefined, configurable: true }) });
+    await a.helper.goto(a.href, { waitUntil: "domcontentloaded" });
+    expect((await a.helper.locator("video").count()) === 0, "a video was added before the yes");
+    await a.helper.getByRole("button", { name: /Yes, I.ll help/ }).tap();
+    await a.helper.getByRole("button", { name: /You.re in/ }).waitFor({ timeout: 15000 });
+    const playing = () => a.helper.evaluate(() => { const v = document.querySelector("video"); return !!v && !v.paused && v.muted && v.loop && v.currentTime > 0; });
+    await a.helper.waitForFunction(() => { const v = document.querySelector("video"); return !!v && !v.paused && v.currentTime > 0; }, null, { timeout: 8000 });
+    expect(await playing(), "the keep-awake video is not playing while the Helper waits for the PIN");
+    const pin = await pinOf(a.requester);
+    await a.helper.locator("#pin").fill(pin);
+    await a.helper.getByRole("button", { name: /Check in/ }).tap();
+    await a.helper.waitForFunction(() => document.querySelector("video") === null, null, { timeout: 8000 });
+    await a.close();
+  });
+
   await test("no Web Speech API (iPhone Safari in some modes): the mic is hidden, typing still works", async () => {
     const context = await browser.newContext(phone);
     await context.addInitScript(() => { delete window.SpeechRecognition; delete window.webkitSpeechRecognition; Object.defineProperty(navigator, "wakeLock", { value: undefined, configurable: true }); });

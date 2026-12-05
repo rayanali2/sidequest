@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import { getQuest } from "./db.js";
+import { appendEvent, getQuest, listEvents } from "./db.js";
 import type { Env } from "./env.js";
 import { logServer } from "./log.js";
 import { splitCents } from "./money.js";
@@ -76,7 +76,8 @@ export async function createPayment(
       {
         amount: String(quest.reward_cents),
         currency: quest.currency.toLowerCase(),
-        payment_method: "pm_card_visa",
+        // Test card whose funds are available at once, so a Transfer never waits on a pending balance.
+        payment_method: "pm_card_bypassPending",
         confirm: "true",
         "automatic_payment_methods[enabled]": "true",
         "automatic_payment_methods[allow_redirects]": "never",
@@ -95,6 +96,8 @@ export async function createPayment(
        VALUES (?, ?, ?, ?, ?, ?)`,
     ).run(questId, id, String(intent.latest_charge ?? ""), quest.reward_cents, quest.currency, Date.now());
     logServer(env, questId, `stripe test mode: PaymentIntent ${id} confirmed for ${quest.reward_cents} ${quest.currency}`);
+    // Warm the two connected accounts now (first quest only), so the Transfers at check-in are one call each.
+    await connectedAccounts(db, env, questId, doFetch);
     return id;
   } catch (err) {
     logServer(env, questId, `stripe fallback: ${reason(err)}; simulated ledger kept`);
@@ -107,6 +110,94 @@ export function paymentFor(db: DatabaseSync, questId: string): { payment_intent:
     | { payment_intent: string; charge: string }
     | undefined;
   return row ?? null;
+}
+
+export interface Accounts {
+  helper: string;
+  scout: string;
+}
+
+// Test-mode people for the two connected accounts. Names only; every other field is Stripe's documented test data.
+const people = [
+  { party: "scout", first: "Rythm", last: "Panchal" },
+  { party: "helper", first: "Runbo", last: "Li" },
+] as const;
+
+// A db whose Connect provisioning already failed this process: do not pay the round trip again for every quest.
+const connectFailed = new WeakSet<DatabaseSync>();
+
+function cachedAccount(db: DatabaseSync, party: string): string {
+  const row = db.prepare("SELECT account_id FROM stripe_accounts WHERE party = ?").get(party) as { account_id: string } | undefined;
+  return row?.account_id ?? "";
+}
+
+/**
+ * The Helper and Scout connected accounts. STRIPE_HELPER_ACCOUNT / STRIPE_SCOUT_ACCOUNT win. Otherwise, in test mode,
+ * two test accounts are created once and their ids kept in SQLite. Null when Connect is unavailable (logged once):
+ * the split then stays a ledger row. Never throws.
+ */
+export async function connectedAccounts(
+  db: DatabaseSync,
+  env: Env,
+  questId: string,
+  doFetch: StripeFetch = fetch,
+): Promise<Accounts | null> {
+  try {
+    if (!stripeEnabled(env)) return null;
+    if (env.stripeHelperAccount && env.stripeScoutAccount) return { helper: env.stripeHelperAccount, scout: env.stripeScoutAccount };
+    const have = { helper: cachedAccount(db, "helper"), scout: cachedAccount(db, "scout") };
+    if (have.helper && have.scout) return have;
+    if (connectFailed.has(db)) return null;
+    for (const person of people) {
+      if (have[person.party]) continue;
+      const account = await call(
+        env,
+        doFetch,
+        "/accounts",
+        {
+          type: "custom",
+          country: "CA",
+          "capabilities[transfers][requested]": "true",
+          business_type: "individual",
+          email: `${person.first.toLowerCase()}.${person.party}@example.com`,
+          "individual[first_name]": person.first,
+          "individual[last_name]": person.last,
+          "individual[email]": `${person.first.toLowerCase()}.${person.party}@example.com`,
+          "individual[phone]": "000 000 0000",
+          "individual[dob][day]": "1",
+          "individual[dob][month]": "1",
+          "individual[dob][year]": "1901",
+          "individual[id_number]": "000000000",
+          "individual[address][line1]": "address_full_match",
+          "individual[address][city]": "Toronto",
+          "individual[address][state]": "ON",
+          "individual[address][postal_code]": "M5V 2T6",
+          "individual[address][country]": "CA",
+          "business_profile[url]": "https://accountonboarding.com",
+          "business_profile[mcc]": "5734",
+          "external_account[object]": "bank_account",
+          "external_account[country]": "CA",
+          "external_account[currency]": "cad",
+          "external_account[routing_number]": "11000-000",
+          "external_account[account_number]": "000123456789",
+          "tos_acceptance[date]": String(Math.floor(Date.now() / 1000)),
+          "tos_acceptance[ip]": "127.0.0.1",
+          "metadata[oneaway_party]": person.party,
+        },
+        `oneaway-acct-${person.party}-${Date.now().toString(36)}`,
+      );
+      const id = String(account.id ?? "");
+      if (!id.startsWith("acct_")) throw new Error("account returned no id");
+      db.prepare("INSERT OR REPLACE INTO stripe_accounts (party, account_id, created_at) VALUES (?, ?, ?)").run(person.party, id, Date.now());
+      have[person.party] = id;
+      logServer(env, questId, `stripe test mode: connected account ${id} created for the ${person.party}`);
+    }
+    return have;
+  } catch (err) {
+    connectFailed.add(db);
+    logServer(env, questId, `stripe connect unavailable: ${reason(err)}; Transfers skipped, split kept in the ledger`);
+    return null;
+  }
 }
 
 /**
@@ -122,16 +213,18 @@ export async function settleTransfers(
   try {
     const payment = paymentFor(db, questId);
     if (!payment || !stripeEnabled(env)) return;
-    if (!env.stripeHelperAccount || !env.stripeScoutAccount) {
-      logServer(env, questId, `stripe test mode: split recorded in the ledger against ${payment.payment_intent} (no connected accounts set)`);
-      return;
-    }
     const quest = getQuest(db, questId);
     if (!quest || quest.status !== "COMPLETED") return;
+    const accounts = await connectedAccounts(db, env, questId, doFetch);
+    if (!accounts) {
+      logServer(env, questId, `stripe test mode: split recorded in the ledger against ${payment.payment_intent} (no connected accounts)`);
+      recordPayment(db, questId, payment.payment_intent);
+      return;
+    }
     const split = splitCents(quest.reward_cents);
     const legs = [
-      { party: "helper", cents: split.helper_cents, account: env.stripeHelperAccount },
-      { party: "scout", cents: split.scout_cents, account: env.stripeScoutAccount },
+      { party: "helper", cents: split.helper_cents, account: accounts.helper },
+      { party: "scout", cents: split.scout_cents, account: accounts.scout },
     ] as const;
     const made: string[] = [];
     for (const leg of legs) {
@@ -160,7 +253,26 @@ export async function settleTransfers(
       }
     }
     if (made.length > 0) logServer(env, questId, `stripe test mode: transfers ${made.join(" ")}`);
+    recordPayment(db, questId, payment.payment_intent);
   } catch (err) {
     logServer(env, questId, `stripe fallback: ${reason(err)}`);
   }
+}
+
+/** One "payment" event per quest, after the Transfers: the receipt reads the test-mode ids from it. */
+function recordPayment(db: DatabaseSync, questId: string, paymentIntent: string): void {
+  const quest = getQuest(db, questId);
+  if (!quest || listEvents(db, questId).some((e) => e.stage === "payment")) return;
+  const transfer = (party: string) =>
+    (db.prepare("SELECT stripe_transfer FROM ledger WHERE quest_id = ? AND party = ?").get(questId, party) as { stripe_transfer?: string } | undefined)?.stripe_transfer ?? "";
+  const helperTransfer = transfer("helper");
+  const scoutTransfer = transfer("scout");
+  appendEvent(
+    db,
+    quest,
+    "payment",
+    helperTransfer && scoutTransfer ? "Stripe test mode: charge and both Transfers made." : "Stripe test mode: charge confirmed, split kept in the ledger.",
+    { mode: "test", payment_intent: paymentIntent, helper_transfer: helperTransfer, scout_transfer: scoutTransfer },
+    Date.now(),
+  );
 }

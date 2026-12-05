@@ -93,10 +93,11 @@ export type QuestEvent =
 export type AgentNote =
   | { kind: "ask_understood"; summary: string; acts: Act[] }
   | { kind: "agent_act"; acts: Act[] }
-  | { kind: "outcome"; text: string; acts: Act[] };
+  | { kind: "outcome"; text: string; acts: Act[] }
+  | { kind: "payment"; paymentIntent: string; helperTransfer: string; scoutTransfer: string };
 
 export function isNote(event: QuestEvent): event is AgentNote {
-  return event.kind === "ask_understood" || event.kind === "agent_act" || event.kind === "outcome";
+  return event.kind === "ask_understood" || event.kind === "agent_act" || event.kind === "outcome" || event.kind === "payment";
 }
 
 /** Where a run resumes when the live stream drops: how many events were shown and who was found. */

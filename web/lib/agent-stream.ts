@@ -137,6 +137,11 @@ export function createFrameMapper(): FrameMapper {
         const sentence = text(payload.summary);
         return sentence ? { event: { kind: "outcome", text: sentence, acts: acts(evidence.acts) } } : {};
       }
+      case "payment": {
+        const id = (value: unknown) => (typeof value === "string" && /^[a-z]{2,3}_[\w]{4,70}$/.test(value) ? value : "");
+        const paymentIntent = id(evidence.payment_intent);
+        return paymentIntent ? { event: { kind: "payment", paymentIntent, helperTransfer: id(evidence.helper_transfer), scoutTransfer: id(evidence.scout_transfer) } } : {};
+      }
       case "scouts": {
         const ranked = candidates(evidence, "Scout");
         scout = ranked[0].name;
