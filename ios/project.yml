@@ -42,17 +42,13 @@ targets:
         OneAwaySupabaseURL: $(SUPABASE_URL)
         OneAwaySupabaseAnonKey: $(SUPABASE_ANON_KEY)
         OneAwayDevUser: $(DEV_USER)
-        # Sign-in callbacks (Google, magic links) and invite / check-in links.
+        # Invite and check-in links.
         CFBundleURLTypes:
           - CFBundleURLName: com.oneaway.requester
             CFBundleURLSchemes: [oneaway]
         # A laptop on the same Wi-Fi serves the API over http during development and on stage.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
-    entitlements:
-      path: OneAway/OneAway.entitlements
-      properties:
-        com.apple.developer.applesignin: [Default]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.oneaway.requester
