@@ -238,6 +238,8 @@ SPECTACULAR_SETTINGS = {
         "QuestStatusEnum": "quests.models.Quest.Status",
         "ModeEnum": "quests.models.Quest.Mode",
         "PaymentStatusEnum": "quests.models.Quest.PaymentStatus",
+        "RewardTypeEnum": "quests.models.Quest.RewardType",
+        "SourceEnum": "contacts.models.Contact.Source",
         "EventTypeEnum": "quests.event_types.EventType",
         "ActorKindEnum": "quests.models.Event.ActorKind",
     },
