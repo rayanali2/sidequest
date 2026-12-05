@@ -4,6 +4,147 @@ info:
   version: 0.1.0
   description: Requester → Scout → Helper. Every non-2xx response uses ErrorEnvelope.
 paths:
+  /api/consents:
+    get:
+      operationId: consents_list
+      description: 'As a Scout: one entry per confirmed friend. Missing rows mean
+        both flags off.'
+      tags:
+      - consents
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Consent'
+          description: ''
+  /api/consents/{requester_id}:
+    patch:
+      operationId: consent_update
+      description: Set "Let {Requester} find people in my contacts" and/or "Name me
+        in invites". Revocable any time.
+      parameters:
+      - in: path
+        name: requester_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - consents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedConsentUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedConsentUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedConsentUpdateRequest'
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Consent'
+          description: ''
+  /api/contacts:
+    delete:
+      operationId: contacts_delete
+      description: 'Delete my contacts: all of them, or one source (GOOGLE, LINKEDIN,
+        CSV, MANUAL). Hard delete.'
+      parameters:
+      - in: query
+        name: source
+        schema:
+          type: string
+          enum:
+          - CSV
+          - GOOGLE
+          - LINKEDIN
+          - MANUAL
+          - WEB
+        description: Only this source
+      tags:
+      - contacts
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/friends:
+    get:
+      operationId: friends_list
+      description: Pending and confirmed friends, with confirmation and routing-consent
+        flags.
+      tags:
+      - friends
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Friendship'
+          description: ''
+  /api/friends/{friendship_id}:
+    delete:
+      operationId: friend_remove
+      parameters:
+      - in: path
+        name: friendship_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - friends
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/friends/{friendship_id}/confirm:
+    post:
+      operationId: friend_confirm
+      parameters:
+      - in: path
+        name: friendship_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - friends
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Friendship'
+          description: ''
   /api/health:
     get:
       operationId: health
@@ -25,6 +166,119 @@ paths:
               schema:
                 $ref: '#/components/schemas/Health'
           description: ''
+  /api/invites/friend:
+    post:
+      operationId: friend_invite_create
+      description: Your personal invite link. Anyone who opens it can only start a
+        PENDING friendship.
+      tags:
+      - invites
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FriendInvite'
+          description: ''
+  /api/invites/friend/{token}:
+    get:
+      operationId: friend_invite_preview
+      description: 'Public: who sent this invite (name + photo only), for the landing
+        page.'
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - invites
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitePreview'
+          description: ''
+  /api/invites/friend/{token}/accept:
+    post:
+      operationId: friend_invite_accept
+      description: Invitee taps "Yes, we're friends". The inviter still has to confirm
+        this person.
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - invites
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Friendship'
+          description: ''
+  /api/me:
+    get:
+      operationId: me_get
+      description: The signed-in user. PATCH display_name or enrichment_allowed (off
+        deletes cached web profiles).
+      tags:
+      - me
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+          description: ''
+    patch:
+      operationId: me_update
+      description: The signed-in user. PATCH display_name or enrichment_allowed (off
+        deletes cached web profiles).
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMeRequest'
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+          description: ''
   /api/metrics:
     get:
       operationId: metrics
@@ -39,8 +293,9 @@ paths:
       tags:
       - system
       security:
+      - supabaseJWT: []
+      - devUser: []
       - cookieAuth: []
-      - basicAuth: []
       - {}
       responses:
         '200':
@@ -74,8 +329,9 @@ paths:
       tags:
       - quests
       security:
+      - supabaseJWT: []
+      - devUser: []
       - cookieAuth: []
-      - basicAuth: []
       - {}
       responses:
         '200':
@@ -146,6 +402,21 @@ components:
         * `AI` - Ai
         * `STAND_IN` - Stand In
         * `SYSTEM` - System
+    Consent:
+      type: object
+      properties:
+        requester:
+          allOf:
+          - $ref: '#/components/schemas/PublicUser'
+          readOnly: true
+        routing_allowed:
+          type: boolean
+          description: Let the Requester find people in my contacts.
+        mention_allowed:
+          type: boolean
+          description: Name me in invites.
+      required:
+      - requester
     DatabaseEnum:
       enum:
       - ok
@@ -234,16 +505,120 @@ components:
         * `ai_fallback_used` - Ai Fallback Used
         * `agent_step` - Agent Step
         * `enrichment_batch` - Enrichment Batch
+    FriendInvite:
+      type: object
+      properties:
+        token:
+          type: string
+        url:
+          type: string
+          format: uri
+      required:
+      - token
+      - url
+    Friendship:
+      type: object
+      description: A friendship from the point of view of the signed-in user.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        status:
+          $ref: '#/components/schemas/FriendshipStatusEnum'
+        friend:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        i_confirmed:
+          type: boolean
+          readOnly: true
+        they_confirmed:
+          type: boolean
+          readOnly: true
+        awaiting_my_confirmation:
+          type: boolean
+          readOnly: true
+        they_allow_routing:
+          type: boolean
+          readOnly: true
+          description: Friend lets you find people in their contacts
+        i_allow_routing:
+          type: boolean
+          readOnly: true
+          description: You let the friend find people in your contacts
+      required:
+      - awaiting_my_confirmation
+      - friend
+      - i_allow_routing
+      - i_confirmed
+      - id
+      - they_allow_routing
+      - they_confirmed
+    FriendshipStatusEnum:
+      enum:
+      - PENDING
+      - CONFIRMED
+      - REMOVED
+      type: string
+      description: |-
+        * `PENDING` - Pending
+        * `CONFIRMED` - Confirmed
+        * `REMOVED` - Removed
     Health:
       type: object
       properties:
         status:
-          $ref: '#/components/schemas/StatusEnum'
+          $ref: '#/components/schemas/HealthStatusEnum'
         database:
           $ref: '#/components/schemas/DatabaseEnum'
       required:
       - database
       - status
+    HealthStatusEnum:
+      enum:
+      - ok
+      - error
+      type: string
+      description: |-
+        * `ok` - ok
+        * `error` - error
+    InvitePreview:
+      type: object
+      properties:
+        inviter:
+          $ref: '#/components/schemas/PublicUser'
+      required:
+      - inviter
+    Me:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        display_name:
+          type: string
+          maxLength: 120
+        email:
+          type: string
+          format: email
+          readOnly: true
+          title: Email address
+        photo_url:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 200
+          - type: string
+            maxLength: 0
+        enrichment_allowed:
+          type: boolean
+        has_payout_account:
+          type: boolean
+          readOnly: true
+      required:
+      - email
+      - has_payout_account
+      - id
     Metrics:
       type: object
       properties:
@@ -283,6 +658,46 @@ components:
       - per_quest
       - quests
       - stand_in_rate
+    PatchedConsentUpdateRequest:
+      type: object
+      properties:
+        routing_allowed:
+          type: boolean
+        mention_allowed:
+          type: boolean
+    PatchedMeRequest:
+      type: object
+      properties:
+        display_name:
+          type: string
+          maxLength: 120
+        photo_url:
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 200
+          - type: string
+            maxLength: 0
+        enrichment_allowed:
+          type: boolean
+    PublicUser:
+      type: object
+      description: 'What other people may see about a user: never email or phone.'
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        display_name:
+          type: string
+          readOnly: true
+        photo_url:
+          type: string
+          format: uri
+          readOnly: true
+      required:
+      - display_name
+      - id
+      - photo_url
     QuestEvent:
       type: object
       description: |-
@@ -375,14 +790,6 @@ components:
         * `COMPLETED` - Completed
         * `CANCELLED` - Cancelled
         * `EXPIRED` - Expired
-    StatusEnum:
-      enum:
-      - ok
-      - error
-      type: string
-      description: |-
-        * `ok` - ok
-        * `error` - error
     ErrorCode:
       type: string
       enum:
@@ -426,10 +833,17 @@ components:
               description: Per-field validation messages (VALIDATION_ERROR only).
       description: Shape of every non-2xx API response.
   securitySchemes:
-    basicAuth:
-      type: http
-      scheme: basic
     cookieAuth:
       type: apiKey
       in: cookie
       name: sessionid
+    devUser:
+      type: apiKey
+      in: header
+      name: X-Dev-User
+      description: 'DEBUG only: seeded test user'
+    supabaseJWT:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Supabase access token

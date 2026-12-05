@@ -127,8 +127,21 @@ SSE_MAX_SECONDS = float(os.environ.get("SSE_MAX_SECONDS", "1800"))
 CONTACT_HASH_SECRET = os.environ.get("CONTACT_HASH_SECRET") or SECRET_KEY
 DEFAULT_PHONE_REGION = os.environ.get("DEFAULT_PHONE_REGION", "CA")
 
+# Supabase Auth (SID-50). URL + anon key are public; the JWT secret is backend-only.
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "")
+SUPABASE_JWT_SECRET = os.environ.get("SUPABASE_JWT_SECRET", "")
+SUPABASE_JWKS_URL = os.environ.get("SUPABASE_JWKS_URL", "")
+# DEBUG-only `X-Dev-User` header for seeded test personas, so the app runs before Supabase keys exist.
+DEV_AUTH_ENABLED = env_bool("DEV_AUTH_ENABLED", default=True)
+
 REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "accounts.auth.SupabaseJWTAuthentication",
+        "accounts.auth.DevUserAuthentication",
+        "rest_framework.authentication.SessionAuthentication",
+    ],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "EXCEPTION_HANDLER": "core.errors.exception_handler",
 }

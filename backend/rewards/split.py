@@ -1,8 +1,8 @@
 """The 80/20 reward split (SID-92). One pure function shared by the create-screen preview and the
 ledger, so they can never disagree.
 
-Rounding rule: the Helper's share is rounded DOWN to a whole cent and the Scout gets the
-remainder, so the parts always add up to the bounty exactly (e.g. 99¢ → Helper 79¢, Scout 20¢).
+Rounding rule (same as agent/src/money.ts): the Scout's share is rounded DOWN to a whole cent and
+the Helper keeps the remainder, so the parts always add up exactly (e.g. 99¢ → Helper 80¢, Scout 19¢).
 """
 
 from __future__ import annotations
@@ -46,8 +46,8 @@ def split_reward(total_cents: int, currency: str, helper_share_pct: int = DEFAUL
         raise SplitError("Reward must be a whole, non-negative number of cents.")
     if isinstance(helper_share_pct, bool) or not isinstance(helper_share_pct, int) or not 0 <= helper_share_pct <= 100:
         raise SplitError("Helper share must be a whole percentage from 0 to 100.")
-    helper = total_cents * helper_share_pct // 100
-    split = Split(total_cents, helper, total_cents - helper, _check_currency(currency), helper_share_pct)
+    scout = total_cents * (100 - helper_share_pct) // 100
+    split = Split(total_cents, total_cents - scout, scout, _check_currency(currency), helper_share_pct)
     check_allocation(split.total_cents, [split.helper_cents, split.scout_cents])
     return split
 
