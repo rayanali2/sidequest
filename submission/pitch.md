@@ -4,7 +4,15 @@ Tagline: **You're closer than you think.**
 
 Cast key — edit this one line if the people change on the day: `[SCOUT]` = Rythm Panchal (Scout, Magic Hour, personally known to Rayan); `[HELPER]` = Runbo Li (Helper, CEO of Magic Hour, personally known to Rayan).
 
-Roles: Rayan narrates and drives the requester flow; Jimmy handles service/evidence. When speaking, substitute the names from the cast key for `[SCOUT]` and `[HELPER]`. Both participants are pre-arranged and consenting. If `[SCOUT]`'s vouch or `[HELPER]`'s acceptance is answered by AI because the human timed out, call it an **AI stand-in** at that moment; never blur the difference.
+Roles: Rayan narrates and drives the requester flow; Jimmy handles service/evidence. When speaking, substitute the names from the cast key for `[SCOUT]` and `[HELPER]`. Both participants are pre-arranged and consenting. Never blur a human answer and an **AI stand-in**.
+
+## Ground truth before speaking
+
+- **Stable rehearsal default:** `agent/` in simulated mode. It always reaches the receipt because AI stand-ins answer the responsive steps; name those stand-ins aloud.
+- **Real-run mode:** `agent/` in `DEMO_MODE=human`. The Helper must use a real phone to accept and enter the PIN. In this mode the agent stack has no Scout page, so `[SCOUT]`'s vouch is a labeled AI stand-in in product state. The Django stack has real Scout (`/s/<token>`) and Helper (`/h/<token>`) pages when a both-human run is available.
+- **What the room sees:** the requester types or speaks one ask; the screen becomes a field of faces; the route comes into focus through the Scout to the Helper. Open `/loop/<questId>` on a second screen for the under-the-hood plan → act → observe loop, or `/stage/<questId>` for the room-sized route view.
+- **Stripe truth:** with an `sk_test_` key the agent confirms a $20 CAD Stripe test PaymentIntent with a Stripe test payment method. On the current sandbox, Stripe Connect is disabled, so the $16 Helper / $4 Scout split is recorded in the ledger and no Transfers are made. Transfers are created only when Connect is enabled or connected-account ids are configured. Never call the split a real payout.
+- **Rehearsal evidence you may use:** `npm run smoke` passed from a fresh clone in 34.7 seconds with 8/8 checks; four agent human-mode runs completed in 28.6–34.7 seconds; the Stripe test PaymentIntent confirmed in 1.1 seconds in the recorded test run. Fill real-room numbers only after the judged run.
 
 ## Timing plan
 
@@ -12,7 +20,7 @@ Roles: Rayan narrates and drives the requester flow; Jimmy handles service/evide
 |---:|---|---|
 | 0:00–0:30 | Solo story | Rayan |
 | 0:30–0:50 | The need | Rayan |
-| 0:50–2:35 | Live one-button run | Rayan drives; Jimmy narrates state |
+| 0:50–2:35 | Live type-or-voice run | Rayan drives; Jimmy narrates state |
 | 2:35–3:25 | AI, evidence, and real test results | Jimmy |
 | 3:25–4:00 | Business, continuation, close | Rayan |
 
@@ -36,52 +44,55 @@ The people we know can unlock the people and opportunities we need. That is why 
 
 You do not need another directory. You need a trusted path. OneAway turns that path into one small, concrete quest.”
 
-### 0:50–2:35 — Live one-button run
+### 0:50–2:35 — Live type-or-voice run
 
-Before this section, confirm the room can see the requester screen and at least one phone. Speak over the UI; do not wait silently.
+Before this section, confirm the room can see the requester screen and the second screen. Put `/loop/<questId>` on the second screen if the run has already started; otherwise keep `/stage/<questId>` or the requester display mirrored until the quest id exists. Speak over the UI; do not wait silently.
 
 **Rayan, 0:50:**
 
-“We pre-arranged willing participants for a live-room demo, but routing, acceptance, check-in, and receipt are live. One real-world ask, one button.”
+“We pre-arranged willing participants for a live-room demo, but routing, acceptance, check-in, and receipt are live product state. One real-world ask, typed or spoken.”
 
-Type or reveal the preset ask, then press the primary action:
+Type the preset ask, or press the mic and say it if the browser supports Web Speech:
 
 > “I want an intro to a CEO in Toronto this week. $20 CAD in Stripe test mode — test card, no real money.”
 
+Press the primary action once.
+
 **Rayan, 0:58–1:12:**
 
-“OneAway structures the ask and chooses a Scout from people I know who onboarded. Scouts connect contacts once, with consent; those contacts stay private to the Scout and are never shown to me.”
+“Watch the network become faces. OneAway structures the ask and scans people I know who onboarded. The crowd is not a contact list being exposed; it is the visual route narrowing toward one trusted path.”
 
 **Jimmy, 1:12–1:27:**
 
-“Created, then scouting. OpenRouter ranks Helper candidates from `[SCOUT]`'s own contacts and shows why `[HELPER]` fits without exposing `[SCOUT]`'s contact book.”
+“Created, then scouting. Claude ranks first-degree Scout candidates; `[SCOUT]` locks in. Then the agent ranks Helper candidates from `[SCOUT]`'s own contacts and shows why `[HELPER]` fits without exposing `[SCOUT]`'s contact book.”
 
 **Rayan, 1:27–1:43:**
 
-“`[SCOUT]`'s step is zero-install: vouch and forward. No download, no contact-book exposure to me, no mass message. If the human does not vouch in time, this line is an AI stand-in for `[SCOUT]`.”
+“`[SCOUT]`'s step is zero-install when the Django Scout page is used: vouch and forward. In the agent demo stack there is no Scout page, so if this vouch appears it is an AI stand-in for `[SCOUT]` and the product marks it that way.”
 
-Stage cue: Scout phone shows vouch/forward, or the screen shows the AI stand-in badge. Then Helper phone shows accept screen or the stand-in timer continues.
+Stage cue: Scout phone shows vouch/forward on Django, or the screen shows the AI stand-in mark on agent mode. Then Helper phone shows the accept screen or the stand-in timer continues.
 
 **Rayan, 1:43–1:58:**
 
-“`[HELPER]` sees who referred them, the ask, terms, and their share — then can accept. If no phone answer arrives in time, the yes is an AI stand-in for `[HELPER]`.”
+“`[HELPER]` sees who referred them, the ask, terms, and their share — then can accept from a zero-install phone page. In simulated mode an AI stand-in can answer inside the demo window; in human mode no stand-in accepts or checks in.”
 
 After the acceptance, use the one disclosure line that matches what happened:
 
-- Both humans answered: “Both the vouch and the acceptance just came from the real participants.”
-- Only the Scout timed out: “`[SCOUT]`'s vouch was an AI stand-in; `[HELPER]`'s acceptance was human.”
-- Only the Helper timed out: “`[SCOUT]`'s vouch was human; `[HELPER]`'s acceptance was an AI stand-in.”
-- Both timed out: “Both `[SCOUT]`'s vouch and `[HELPER]`'s acceptance were AI stand-ins; the product labels them instead of hiding them.”
+- Both humans answered on Django: “Both the vouch and the acceptance just came from the real participants.”
+- Agent human mode: “`[HELPER]`'s acceptance and PIN check-in were human; `[SCOUT]`'s vouch was the labeled AI stand-in because this agent stack has no Scout page.”
+- Only the Scout timed out on Django: “`[SCOUT]`'s vouch was an AI stand-in; `[HELPER]`'s acceptance was human.”
+- Only the Helper timed out on Django: “`[SCOUT]`'s vouch was human; `[HELPER]`'s acceptance was an AI stand-in.”
+- Both timed out / simulated mode: “Both `[SCOUT]`'s vouch and `[HELPER]`'s acceptance were AI stand-ins; the product labels them instead of hiding them.”
 
 **Rayan, 1:58–2:17:**
 
 “This does not end with a match. Today's compressed favor is a CEO introduction: one reply, piece of advice, or next step. Then we check in together.”
 
-Stage cue: requester shows QR/PIN; Helper scans or enters PIN. Both confirm. If the running build automates any part of check-in, do not call it a human confirmation; disclose the actor in the evidence beat.
+Stage cue: in agent human mode the requester shows the PIN and the Helper enters it; in Django mode the requester can show the check-in QR beside the PIN. In Django mode both sides tap “It happened.” If the running build automates any part of check-in in simulated mode, do not call it a human confirmation; disclose the actor in the evidence beat.
 
 **Jimmy, 2:17–2:35:**
 
-“The state machine validated token, expiry, and both confirmations: created, scouting, vouched, accepted, checked in, completed. The receipt shows the path and Stripe test-mode split: $20 becomes $16 Helper, $4 Scout — test card, no real money.”
+“The deterministic state machine validated token, expiry, acceptance, check-in, and completion: created, scouting, vouched, accepted, checked in, completed. The receipt shows the path and the Stripe test-mode payment. The $20 CAD PaymentIntent is confirmed in test mode. Because Connect is disabled on this sandbox, the $16 Helper / $4 Scout split is recorded in the ledger; Transfers happen only when Connect is enabled. Test card, no real money.”
 
 ### 2:35–3:25 — AI and evidence
 
@@ -89,9 +100,15 @@ Stage cue: requester shows QR/PIN; Helper scans or enters PIN. Both confirm. If 
 
 “OneAway uses AI for judgment help and deterministic code for trust.
 
-AI structures the quest, helps rank Scouts, and uses OpenRouter to rank Helpers from the Scout's contacts. In demo stand-in mode it can answer as Scout or Helper, but the actor is recorded and labeled. Acceptance validity, expiry, tokens, completion, and rewards stay server-side.
+Claude structures the quest, ranks Scouts, and ranks Helpers. Grok can add public context. ElevenLabs or browser speech gives the agent a voice. The loop view on the second screen shows the plan, act, observe cells and the real tool timings. Acceptance validity, expiry, tokens, completion, and rewards stay server-side.
 
-The evidence is the point. In our real test, `[[FILL: number]]` devices completed in `[[FILL: measured time]]`; Helper acceptance took `[[FILL: measured time]]`; the favor was `[[FILL: real outcome]]`; the next step was `[[FILL: real feedback, with permission]]`. Human steps: `[[FILL: exact human steps]]`. AI stand-in steps: `[[FILL: exact stand-in steps or none]]`. Money: Stripe test mode, test card, no real money.”
+The stable rehearsal proof is `npm run smoke`: one command boots the agent and production web build, drives three browser contexts with real clicks and taps, and passed 8/8 checks from a fresh clone in 34.7 seconds. The agent human-mode rehearsal completed in 28.6–34.7 seconds across four runs; the Stripe test PaymentIntent confirmed in 1.1 seconds in the test-mode run. The Django browser-driven run also passed end to end.
+
+The remaining gaps are explicit: real iPhone Safari still needs a pre-show check, venue Wi-Fi client isolation can block phone-to-laptop traffic, Auto-Lock can put the Helper phone to sleep, live model latency was not measured without keys, and Stripe Connect is disabled in this sandbox.”
+
+Then fill the real-room evidence only if it happened:
+
+“In our judged real run, `[[FILL: number]]` devices completed in `[[FILL: measured time]]`; Helper acceptance took `[[FILL: measured time]]`; the favor was `[[FILL: real outcome]]`; the next step was `[[FILL: real feedback, with permission]]`. Human steps: `[[FILL: exact human steps]]`. AI stand-in steps: `[[FILL: exact stand-in steps or none]]`. Money: Stripe test mode, test card, no real money; PaymentIntent confirmed, split recorded, Transfers only if Connect is enabled.”
 
 If time is tight, replace that evidence paragraph with:
 
@@ -115,11 +132,11 @@ Use only when the matching failure happens. Never pretend a recording or sample 
 
 ### A. Service or create-quest action stalls
 
-“Live software is doing what live software does. While Jimmy reloads the service, the key point is that this is not a chatbot demo. OneAway writes a structured request into a deterministic state machine: created, scouting, vouched, accepted, checked in, completed. The one button starts that state machine, and every later transition has a human confirmation, a labeled AI stand-in where demo stand-in mode is enabled, or explicit expiry. If the service recovers, we continue live; if not, I will show the recorded run of the same flow and label it as recorded.”
+“Live software is doing what live software does. While Jimmy reloads the service, the key point is that this is not a chatbot demo. OneAway writes a structured request into a deterministic state machine: created, scouting, vouched, accepted, checked in, completed. The one action starts that state machine, and every later transition has a human confirmation, a labeled AI stand-in where stand-in mode is enabled, or explicit expiry. If the service recovers, we continue live; if not, I will show the recorded run of the same flow and label it as recorded.”
 
 ### B. Scout ranking or OpenRouter response is slow
 
-“The AI is the probabilistic part by design, so the product does not depend on it for correctness. It helps formulate the ask, rank plausible first-degree Scouts, and rank Helper candidates from the Scout's own contacts through OpenRouter, but a person can override the suggestion. If the model stalls, deterministic routing still works: the requester picks a Scout manually, signed links still go out, and expiry, acceptance, check-in, and completion remain server-controlled. AI assists the route; it does not certify trust.”
+“The AI is the probabilistic part by design, so the product does not depend on it for correctness. It helps formulate the ask, rank plausible first-degree Scouts, and rank Helper candidates from the Scout's own contacts through OpenRouter. In rehearsal an empty OpenRouter result and a Grok timeout were real failures; the system now uses bounded timeouts and recorded fallbacks while logging that a fallback happened. AI assists the route; it does not certify trust.”
 
 ### C. Scout link does not open or forward
 
@@ -127,15 +144,15 @@ Use only when the matching failure happens. Never pretend a recording or sample 
 
 ### D. Helper does not accept quickly
 
-“A non-instant answer is real behavior, not a product failure. The quest is time-boxed, and OneAway has bounded rerouting: if the first Helper declines or does not answer, the route expires and the Scout or requester can try another fit. In this pre-arranged live-room demo, an AI stand-in may answer for the Helper only inside the disclosed demo window, and it is labeled AI stand-in. We do not fake a match. If neither the human nor the labeled stand-in path lands soon, I will show the state timeline and then the recorded completion.”
+“A non-instant answer is real behavior, not a product failure. The quest is time-boxed, and OneAway has bounded rerouting: if the first Helper declines or does not answer, the route expires and the Scout or requester can try another fit. In this pre-arranged live-room demo, an AI stand-in may answer for the Helper only inside the disclosed simulated-mode window, and it is labeled AI stand-in. In human mode no stand-in accepts. If neither the human nor the labeled stand-in path lands soon, I will show the state timeline and then the recorded completion.”
 
 ### E. QR or PIN check-in fails
 
-“The check-in connects two confirmations to the same active route; it is not proof that the work was good and it is not a fraud-proof identity system. If camera scanning fails, the PIN is the intended fallback. If PIN entry also fails because of network state, the honest thing is to show the pending state rather than mark it complete. Completion requires both people to confirm the favor happened.”
+“The check-in connects the active route to the intended confirmation path; it is not proof that the work was good and it is not a fraud-proof identity system. In agent human mode the PIN is the check-in path. Where the Django QR is used and camera scanning fails, the PIN is the intended fallback. If PIN entry also fails because of network state, the honest thing is to show the pending state rather than mark it complete.”
 
 ### F. Receipt or reward split does not render
 
-“The reward is intentionally explicit and boring: integer cents, one currency, and a split shown before dispatch. In this demo it is Stripe in test mode with a Stripe test card — no real money moves, and we never call that a real payout. If the receipt UI stalls, the underlying event log still records the route: requester, Scout vouch, Helper acceptance, check-in, and dual confirmation. The receipt is a view over those facts.”
+“The reward is intentionally explicit and boring: integer cents, one currency, and a split shown before dispatch. In this demo the Stripe PaymentIntent is test mode with a Stripe test payment method — no real money moves. The current sandbox cannot make Connect Transfers because Connect is disabled, so the split is a ledger record unless Connect is enabled. If the receipt UI stalls, the underlying event log still records the route: requester, Scout vouch, Helper acceptance, check-in, and completion.”
 
 ### G. Wi-Fi drops completely
 
@@ -147,6 +164,8 @@ Use only when the matching failure happens. Never pretend a recording or sample 
 - Do not make market-novelty claims.
 - Do not call a pre-arranged participant random or unsolicited.
 - Do not call Stripe test-mode money real money; say test card, no real money.
+- Do not say the $16/$4 Transfer happened unless Connect was enabled and the receipt shows `tr_...` ids. Otherwise say PaymentIntent confirmed and split recorded.
 - Say “AI stand-in” whenever `[SCOUT]`'s vouch or `[HELPER]`'s acceptance was answered by AI.
+- In agent human mode, do not claim a human Scout vouch: that stack has no Scout page.
 - Do not read implementation details while the screen is progressing.
 - If the demo finishes early, spend the extra time on the real outcome and exact evidence timeline.

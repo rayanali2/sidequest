@@ -8,12 +8,12 @@ Plan and tickets: Linear project **OneAway v5** (team SideQuest). Coordination t
 
 | Folder | What it is |
 | -- | -- |
-| `backend/` | Django + Django REST Framework, served over ASGI (uvicorn) so Server-Sent Events work. Source of truth for state, money and the API. |
-| `web/` | Next.js + Tailwind + shadcn: Scout pages, Helper page, receipt, stage view, Requester web fallback. |
+| `backend/` | Django + Django REST Framework, served over ASGI (uvicorn) so Server-Sent Events work: auth, contacts, Scout/Helper link APIs, state machines, check-in, completion and reward ledger. |
+| `web/` | Next.js + Tailwind + shadcn: type-or-voice Requester run, field-of-faces route, Scout and Helper pages, receipt, stage view, agent loop view. |
 | `ios/` | SwiftUI Requester app (placeholder for now). Project generated from `ios/project.yml` with XcodeGen. |
 | `contract/` | Generated `openapi.yaml` shared by web and iOS. Never edited by hand. |
-| `agent/` | Earlier TypeScript loop service. Kept until the port inventory (SID-27) maps it onto `backend/`. |
-| `submission/` | Devpost, pitch, video script, runbook, public deployment notes (`deploy.md`). |
+| `agent/` | TypeScript stage/demo loop service. This is the stable default demo path; the Django backend is the fuller backend path. |
+| `submission/` | Devpost, pitch, video script, runbook, test evidence, build-in-public drafts, public deployment notes (`deploy.md`). |
 
 ## Getting started
 
@@ -47,6 +47,17 @@ make test        # backend tests
 make help        # everything else
 ```
 
+### Stable demo smoke test
+
+The stable stage demo is the `agent/` + `web/` path. The one-command rehearsal check boots its own agent and production web stack, then drives requester, Helper and Scout browser contexts with real clicks/taps:
+
+```sh
+(cd agent && npm ci)
+(cd web && npm ci)
+cd web && npm run smoke    # or `make smoke` from the repo root
+```
+
+Google Chrome must be installed. See `submission/demo-runbook.md` for the stage setup and `submission/test-evidence.md` for the evidence and risks.
 
 ## Quest rules the backend enforces
 
