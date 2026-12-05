@@ -3,7 +3,7 @@
 Rows are written only once a quest is COMPLETED: one per role (HELPER, SCOUT), both in one
 transaction, keyed `{quest_id}:{role}` so a retry or a concurrent second call never adds a row.
 Cancel or expire marks rows VOID; rows are never deleted. `simulated=True` means Stripe test mode at
-most: never real money, and never called escrow. Free and perk quests get no rows, only an event.
+most: never real money, never described as held in trust. Free and perk quests get no rows, only an event.
 
 Open decision (flagged, not settled here): when an AI stand-in handled the Scout's or Helper's step,
 the share still goes to that person and the event says a stand-in acted.
@@ -35,6 +35,13 @@ def _assert_distinct(quest: Quest, route: Route) -> None:
     helper = set(route.helper_contact.identifier_hashes())
     if route.scout_id == quest.requester_id or helper & (requester | scout):
         raise InvalidTransition("No one can be rewarded on their own quest.")
+
+
+def _rail() -> str:
+    """How the money moves, for every line that shows an amount (SID-94)."""
+    from rewards.stripe_gateway import enabled
+
+    return "Stripe test mode" if enabled() else "simulated"
 
 
 def allocate(quest_id) -> list[LedgerEntry]:
@@ -95,7 +102,7 @@ def allocate(quest_id) -> list[LedgerEntry]:
             actor="system",
             actor_kind=Event.ActorKind.SYSTEM,
             summary=(
-                f"Reward split (simulated): {money_text(split.helper_cents, split.currency)} to {helper_name}, "
+                f"Reward split ({_rail()}): {money_text(split.helper_cents, split.currency)} to {helper_name}, "
                 f"{money_text(split.scout_cents, split.currency)} to {scout_name}."
             ),
             data={

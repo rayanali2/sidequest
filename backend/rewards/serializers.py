@@ -11,6 +11,7 @@ class ShareSerializer(serializers.Serializer):
     role = serializers.ChoiceField(choices=LedgerEntry.Role.choices)
     amount_cents = serializers.IntegerField()
     currency = serializers.CharField()
+    simulated = serializers.BooleanField(help_text="Always true: Stripe test mode, never real money")
     status = serializers.ChoiceField(choices=LedgerEntry.Status.choices)
     transfer_id = serializers.CharField(allow_null=True, help_text="Stripe test-mode Transfer id once sent")
     label = serializers.CharField(help_text='e.g. "Helper share: $16.00 CAD · unclaimed · Stripe test mode"')
