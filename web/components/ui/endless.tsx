@@ -170,8 +170,12 @@ interface EndlessProps {
   caption: string;
 }
 
-export default function Endless({ images, title, caption }: EndlessProps) {
+// Phones and small tablets draw half the planes. The corridor reads the same and the compositor has less to do.
+const MOBILE_PLANES = 6;
+
+export default function Endless({ images: all, title, caption }: EndlessProps) {
   const worldRef = useRef<HTMLDivElement>(null);
+  const images = typeof window !== "undefined" && window.innerWidth < 768 ? all.slice(0, MOBILE_PLANES) : all;
 
   useEffect(() => {
     const world = worldRef.current;
@@ -223,9 +227,12 @@ export default function Endless({ images, title, caption }: EndlessProps) {
           repeat: -1,
           immediateRender: false,
           onUpdate() {
+            // Write to the DOM only when a value changes, so most frames touch nothing but the transform.
             const progress = this.progress();
-            img.style.opacity = String(opacityForProgress(progress));
-            plane.style.zIndex = String(Math.round(progress * 1000));
+            const opacity = String(Math.round(opacityForProgress(progress) * 100) / 100);
+            if (opacity !== img.style.opacity) img.style.opacity = opacity;
+            const layer = String(Math.round(progress * 100));
+            if (layer !== plane.style.zIndex) plane.style.zIndex = layer;
           },
         },
       );

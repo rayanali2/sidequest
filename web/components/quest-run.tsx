@@ -8,7 +8,8 @@ import { Reveal } from "@/components/reveal";
 import { Route } from "@/components/route";
 import Endless from "@/components/ui/endless";
 import TeamShowcase from "@/components/ui/team-showcase";
-import { streamAgent } from "@/lib/agent-stream";
+import { onQuestId, streamAgent } from "@/lib/agent-stream";
+import { StandIn } from "@/components/stand-in";
 import { candidateArt } from "@/lib/candidate-art";
 import {
   type Candidate,
@@ -40,6 +41,8 @@ const statusLabel: Record<RunStatus, string> = {
 
 // Never let two screen changes land closer together than this, even when the agent batches events.
 const minGap = 500;
+// A search always shows for at least this long, even when a recorded answer is instant.
+const minSearch = 2400;
 
 function sleep(ms: number, signal: AbortSignal) {
   return new Promise<void>((resolve) => {
@@ -68,6 +71,7 @@ export function QuestRun() {
   const [corridor, setCorridor] = useState<{ Scout: string[]; Helper: string[] }>({ Scout: [], Helper: [] });
   const [seconds, setSeconds] = useState(0);
   const [reachable, setReachable] = useState(false);
+  const [questId, setQuestId] = useState("");
   const controller = useRef<AbortController | null>(null);
   const relay = useRef<HTMLElement>(null);
 
@@ -80,7 +84,11 @@ export function QuestRun() {
     });
     // A phone cannot open a loopback address, so only offer the code on a LAN or hosted origin.
     setReachable(!["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname));
-    return () => controller.current?.abort();
+    onQuestId((id) => setQuestId(/^q_[0-9a-f]{16}$/.test(id) ? id : ""));
+    return () => {
+      onQuestId(undefined);
+      controller.current?.abort();
+    };
   }, []);
 
   const scoutEvent = events.find((event) => event.kind === "scouts_ranked");
@@ -127,19 +135,21 @@ export function QuestRun() {
     controller.current = runController;
     setEvents([]);
     setRevealed(null);
+    setQuestId("");
     setSubmittedAsk(request);
     setStatus("running");
     window.scrollTo(0, 0);
 
     const began = performance.now();
     const progress: Resume = { cursor: 0, scout: "", helper: "" };
-    let lastShown = 0;
+    let lastShown = began;
 
     async function play(source: QuestEventSource) {
       for await (const next of source(request, runController.signal, { ...progress })) {
         const step = steps[progress.cursor];
         if (!step || next.kind !== step.kind) throw new Error("Unexpected quest event");
-        const wait = minGap - (performance.now() - lastShown);
+        const ranked = next.kind === "scouts_ranked" || next.kind === "helpers_ranked";
+        const wait = (ranked ? minSearch : minGap) - (performance.now() - lastShown);
         if (wait > 0) await sleep(wait, runController.signal);
         if (runController.signal.aborted) return;
 
@@ -201,6 +211,11 @@ export function QuestRun() {
   return (
     <div className="experience" data-scene={scene} data-status={status}>
       <Masthead>
+        {scene === "relay" && questId && (
+          <Link className="quiet-link" href={`/stage/${questId}`} target="_blank" rel="noreferrer" prefetch={false}>
+            Stage view <span aria-hidden="true">↗</span>
+          </Link>
+        )}
         {scene === "relay" && (
           invite ? <Link className="quiet-link" href={helperHref} target="_blank" rel="noreferrer" prefetch={false}>
             Helper invite <span aria-hidden="true">↗</span>
@@ -288,6 +303,12 @@ export function QuestRun() {
                   <div>
                     <h3>{step.label}</h3>
                     {result && <p>{eventDetail(result)}</p>}
+                    {result?.kind === "ask_sent" && result.vouch && (
+                      <p className="quote">{result.scout}: “{result.vouch}” <StandIn /></p>
+                    )}
+                    {result?.kind === "helper_accepted" && result.by === "demo" && result.line && (
+                      <p className="quote">“{result.line}” <StandIn /></p>
+                    )}
                     {current && <p className={waiting ? "waiting" : undefined}>{waiting && helper ? `Waiting for ${helper}` : step.running}</p>}
                     {step.kind === "ask_sent" && result && !accepted && status === "running" && reachable && helperHref && (
                       <InviteQr href={helperHref} />
@@ -311,7 +332,8 @@ export function QuestRun() {
               id: person.id,
               name: person.name,
               image: artwork[person.id],
-              role: `${person.role} · #${person.rank}`,
+              role: person.detail || person.role,
+              reason: person.evidence,
             }))} />
           </section>
         )}

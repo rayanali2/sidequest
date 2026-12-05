@@ -63,8 +63,8 @@ export type Via = "email" | "sms" | "linkedin" | "link";
 export type QuestEvent =
   | { kind: "scouts_ranked"; candidates: Candidate[] }
   | { kind: "helpers_ranked"; candidates: Candidate[]; via: string }
-  | { kind: "ask_sent"; scout: string; helper: string; via: Via; invite?: string; requester?: string }
-  | { kind: "helper_accepted"; helper: string; by: "phone" | "demo" }
+  | { kind: "ask_sent"; scout: string; helper: string; via: Via; invite?: string; requester?: string; vouch?: string }
+  | { kind: "helper_accepted"; helper: string; by: "phone" | "demo"; line?: string }
   | { kind: "check_in_confirmed"; method: "PIN" | "QR" }
   | { kind: "reward_split"; total: number; helper: number; scout: number; currency: "CAD" };
 
@@ -84,8 +84,8 @@ export const revealDwell = 3800;
 const timeline: { wait: number; build: (resume: Resume) => QuestEvent }[] = [
   { wait: 2400, build: () => ({ kind: "scouts_ranked", candidates: scouts }) },
   { wait: 3000, build: (r) => ({ kind: "helpers_ranked", candidates: helpers, via: r.scout || "Nitya" }) },
-  { wait: 700, build: (r) => ({ kind: "ask_sent", scout: r.scout || "Nitya", helper: r.helper || "Alicia Romero", via: "email" }) },
-  { wait: 14000, build: (r) => ({ kind: "helper_accepted", helper: r.helper || "Alicia Romero", by: "demo" }) },
+  { wait: 700, build: (r) => ({ kind: "ask_sent", scout: r.scout || "Nitya", helper: r.helper || "Alicia Romero", via: "email", vouch: "I know Alicia Romero at Northline Capital, and I can make this intro." }) },
+  { wait: 24000, build: (r) => ({ kind: "helper_accepted", helper: r.helper || "Alicia Romero", by: "demo", line: "I’ll take the intro." }) },
   { wait: 3500, build: () => ({ kind: "check_in_confirmed", method: "PIN" }) },
   { wait: 800, build: () => ({ kind: "reward_split", ...demoReward }) },
 ];
@@ -106,7 +106,7 @@ function pause(ms: number, signal: AbortSignal) {
 export const streamDemo: QuestEventSource = async function* (_ask, signal, resume) {
   const known = { ...resume };
   for (let index = resume.cursor; index < timeline.length; index++) {
-    await pause(index === resume.cursor && index > 0 ? 600 : timeline[index].wait, signal);
+    await pause(index === resume.cursor && index > 0 ? 1500 : timeline[index].wait, signal);
     if (signal.aborted) return;
     const event = timeline[index].build(known);
     if (event.kind === "scouts_ranked") known.scout = event.candidates[0].name;

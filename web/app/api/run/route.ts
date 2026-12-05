@@ -1,3 +1,4 @@
+import { redactedStream } from "@/lib/redact";
 import { cleanAsk, demoReward } from "@/lib/quest";
 
 export const runtime = "nodejs";
@@ -31,8 +32,9 @@ export async function POST(request: Request) {
       return new Response(null, { status: 502 });
     }
 
-    return new Response(stream.body, {
+    return new Response(redactedStream(stream.body), {
       headers: {
+        "X-Quest-Id": id,
         "Content-Type": "text/event-stream; charset=utf-8",
         "Cache-Control": "no-cache, no-transform",
         "X-Accel-Buffering": "no",

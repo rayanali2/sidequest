@@ -6,6 +6,7 @@ export interface TeamMember {
   id: string;
   name: string;
   role: string;
+  reason?: string;
   image: string;
   social?: {
     twitter?: string;
@@ -203,6 +204,9 @@ function MemberRow({
       <p className="mt-1.5 pl-[27px] text-[7px] md:text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
         {member.role}
       </p>
+      {member.reason && (
+        <p className="mt-1 pl-[27px] text-[10px] md:text-xs leading-snug text-muted-foreground max-w-[22rem]">{member.reason}</p>
+      )}
     </div>
   );
 }

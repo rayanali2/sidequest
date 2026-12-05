@@ -58,15 +58,76 @@ function via(value: unknown): Via {
   return value === "email" || value === "sms" || value === "linkedin" ? value : "link";
 }
 
+export interface Frame {
+  event: string;
+  data: unknown;
+}
+
+export type FrameResult = { event?: QuestEvent; end?: boolean; limit?: number };
+
+/** Turns the redacted agent frames into screen events. One mapper follows one run. */
+export function createFrameMapper() {
+  let scout = "";
+  let helper = "";
+  let requester = "";
+
+  return function map(frame: Frame): FrameResult {
+    if (frame.event === "end") return { end: true };
+    if (frame.event !== "step") return {};
+    const payload = record(frame.data);
+    const evidence = record(payload.evidence);
+
+    switch (payload.stage) {
+      case "scouts": {
+        const ranked = candidates(evidence, "Scout");
+        scout = ranked[0].name;
+        return { event: { kind: "scouts_ranked", candidates: ranked } };
+      }
+      case "helpers": {
+        const ranked = candidates(evidence, "Helper");
+        helper = ranked[0].name;
+        return { event: { kind: "helpers_ranked", via: scout, candidates: ranked } };
+      }
+      case "invite": {
+        const url = new URL(text(evidence.link));
+        const token = url.pathname.split("/").at(-1);
+        if (!validInviteToken(token)) throw new Error("Invalid agent invite");
+        requester = text(evidence.requester);
+        return {
+          limit: waitLimit,
+          event: { kind: "ask_sent", scout, helper, invite: token, via: via(evidence.via), requester, vouch: text(evidence.vouch) || undefined },
+        };
+      }
+      case "accept": {
+        const model = evidence.actor === "model";
+        return { event: { kind: "helper_accepted", helper, by: model ? "demo" : "phone", line: model ? text(payload.summary) || undefined : undefined } };
+      }
+      case "checkin":
+        return { event: { kind: "check_in_confirmed", method: "PIN" } };
+      case "reward": {
+        const total = cents(evidence.total_cents);
+        const helperPay = cents(evidence.helper_cents);
+        const scoutPay = cents(evidence.scout_cents);
+        if (evidence.currency !== "CAD" || evidence.simulated !== true || helperPay + scoutPay !== total) {
+          throw new Error("Invalid agent split");
+        }
+        return { event: { kind: "reward_split", total, helper: helperPay, scout: scoutPay, currency: "CAD" } };
+      }
+      case "error":
+      case "cancel":
+        throw new Error("Agent stopped the run");
+    }
+    return {};
+  };
+}
+
 export const streamAgent: QuestEventSource = async function* (ask, signal, resume) {
   if (resume.cursor > 0) throw new Error("A live run cannot resume");
   const deadline = new AbortController();
   const combined = AbortSignal.any([signal, deadline.signal]);
   let timer = setTimeout(() => deadline.abort(), connectLimit);
-  let scout = "";
-  let helper = "";
-  let requester = "";
   let limit = searchLimit;
+  const map = createFrameMapper();
 
   try {
     const response = await fetch("/api/run", {
@@ -76,61 +137,16 @@ export const streamAgent: QuestEventSource = async function* (ask, signal, resum
       signal: combined,
     });
     if (!response.ok || response.status === 204 || !response.body) throw new Error("Agent is unavailable");
+    questIdListener?.(response.headers.get("X-Quest-Id") ?? "");
 
     clearTimeout(timer);
     timer = setTimeout(() => deadline.abort(), limit);
     for await (const frame of readEventStream(response.body)) {
-      if (frame.event === "end") return;
-      if (frame.event !== "step") continue;
-      const payload = record(frame.data);
-      const evidence = record(payload.evidence);
-      let event: QuestEvent | undefined;
-
-      switch (payload.stage) {
-        case "scouts": {
-          const ranked = candidates(evidence, "Scout");
-          scout = ranked[0].name;
-          event = { kind: "scouts_ranked", candidates: ranked };
-          break;
-        }
-        case "helpers": {
-          const ranked = candidates(evidence, "Helper");
-          helper = ranked[0].name;
-          event = { kind: "helpers_ranked", via: scout, candidates: ranked };
-          break;
-        }
-        case "invite": {
-          const url = new URL(text(evidence.link));
-          const token = url.pathname.split("/").at(-1);
-          if (!validInviteToken(token)) throw new Error("Invalid agent invite");
-          requester = text(evidence.requester);
-          limit = waitLimit;
-          event = { kind: "ask_sent", scout, helper, invite: token, via: via(evidence.via), requester };
-          break;
-        }
-        case "accept":
-          event = { kind: "helper_accepted", helper, by: record(evidence).actor === "model" ? "demo" : "phone" };
-          break;
-        case "checkin":
-          event = { kind: "check_in_confirmed", method: "PIN" };
-          break;
-        case "reward": {
-          const total = cents(evidence.total_cents);
-          const helperPay = cents(evidence.helper_cents);
-          const scoutPay = cents(evidence.scout_cents);
-          if (evidence.currency !== "CAD" || evidence.simulated !== true || helperPay + scoutPay !== total) {
-            throw new Error("Invalid agent split");
-          }
-          event = { kind: "reward_split", total, helper: helperPay, scout: scoutPay, currency: "CAD" };
-          break;
-        }
-        case "error":
-        case "cancel":
-          throw new Error("Agent stopped the run");
-      }
-
+      const result = map(frame);
+      if (result.end) return;
+      if (result.limit) limit = result.limit;
       clearTimeout(timer);
-      if (event) yield event;
+      if (result.event) yield result.event;
       timer = setTimeout(() => deadline.abort(), limit);
     }
   } finally {
@@ -138,3 +154,10 @@ export const streamAgent: QuestEventSource = async function* (ask, signal, resum
     deadline.abort();
   }
 };
+
+let questIdListener: ((id: string) => void) | undefined;
+
+/** The run page learns the quest id from the stream so it can link the stage view. */
+export function onQuestId(listener: ((id: string) => void) | undefined) {
+  questIdListener = listener;
+}

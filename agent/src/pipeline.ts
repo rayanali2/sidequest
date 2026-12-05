@@ -352,6 +352,33 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
   quest = transition(db, questId, "NOMINATED", now());
   patchQuest(db, questId, { step: "nominated" }, now());
   quest = mustGetQuest(db, questId);
+  const script: ScenarioScript = options.scenario?.script ?? {
+    vouch: `${scout.name} can introduce ${helper.name}.`,
+    accept: `${helper.name} accepted.`,
+  };
+  const drafting: Promise<ScenarioScript> =
+    fixture || !options.scenario
+      ? Promise.resolve(script)
+      : liveOrRecorded(
+          env,
+          questId,
+          "draft",
+          () =>
+            draftWithLlm(
+              llm,
+              {
+                requester: options.scenario?.requester.name ?? "",
+                scout: scout.name,
+                helper: helper.name,
+                ask: blob,
+                script,
+              },
+              env.stageTimeoutMs,
+            ),
+          () => script,
+        );
+  // Written while the requester reads who was found, so the invite can carry it.
+  drafting.catch(() => undefined);
   const helperSummary = useGraph
     ? `Ranked ${rankedHelpers.length} contact${rankedHelpers.length === 1 ? "" : "s"} in ${scout.name}'s network. Helper is ${helper.name}. ${rankedHelpers[0].reason}`
     : exampleHelper
@@ -365,7 +392,7 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     { hop: 2, chosen: personView(rankedHelpers[0]), ranked: rankedHelpers.map(personView) },
     now(),
   );
-  if (!fixture && options.scenario) await (options.sleep ?? delay)(env.revealMs);
+  const [lines] = await Promise.all([drafting, !fixture && options.scenario ? (options.sleep ?? delay)(env.revealMs) : Promise.resolve()]);
   appendEvent(
     db,
     quest,
@@ -374,6 +401,7 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     {
       link,
       pin,
+      vouch: lines.vouch,
       via: helper.email ? "email" : helper.phone ? "sms" : helper.linkedin_url ? "linkedin" : "link",
       requester: requester?.name ?? "",
       expires_at: new Date(exp).toISOString(),
@@ -410,31 +438,6 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     });
     lookup.catch((err: unknown) => logServer(env, questId, err instanceof Error ? err.message : String(err)));
   }
-  const script: ScenarioScript = options.scenario?.script ?? {
-    vouch: `${scout.name} can introduce ${helper.name}.`,
-    accept: `${helper.name} accepted.`,
-  };
-  const drafting: Promise<ScenarioScript> =
-    fixture || !options.scenario
-      ? Promise.resolve(script)
-      : liveOrRecorded(
-          env,
-          questId,
-          "draft",
-          () =>
-            draftWithLlm(
-              llm,
-              {
-                requester: options.scenario?.requester.name ?? "",
-                scout: scout.name,
-                helper: helper.name,
-                ask: blob,
-                script,
-              },
-              env.stageTimeoutMs,
-            ),
-          () => script,
-        );
   // The accept window opens with the invite, not after the vouch is written and sent.
   const shouldPlay = !fixture && options.scenario && options.play !== false;
   const pending = shouldPlay
@@ -442,7 +445,6 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
         logServer(env, questId, err instanceof Error ? err.message : String(err));
       })
     : null;
-  const lines = await drafting;
   const intro = {
     to: helper.email || helper.phone || "",
     subject: `${scout.name} can introduce ${requester?.name ?? "a friend"}`,
