@@ -31,6 +31,10 @@ export interface Person {
   linkedin_url?: string;
   tags?: string[];
   user_id?: string;
+  /** A contact row's id, so a person added by hand can be taken out again. */
+  contact_id?: string;
+  /** One line from the Scout about this person. When set, the invite carries it word for word and no model writes the vouch. */
+  vouch?: string;
   raw?: unknown;
 }
 

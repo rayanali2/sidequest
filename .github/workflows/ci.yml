@@ -94,6 +94,10 @@ jobs:
         # A phone takes over the Helper in the stage demo's mode; with no phone the AI stand-in answers.
         run: npm run smoke:takeover
         working-directory: web
+      - name: Agent-stack "just met someone" (simulated mode, public QR origin, no API keys)
+        # A person added on /meet is routed to, their phone answers for them, and the QR carries the public origin.
+        run: npm run smoke:meet
+        working-directory: web
 
   compose:
     # A fresh copy + .env.example + `docker compose up`: everything healthy, seeded, and a quest runs (SID-127).

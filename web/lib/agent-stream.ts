@@ -258,6 +258,7 @@ export function createFrameMapper(): FrameMapper {
             via: via(evidence.via),
             requester,
             vouch: spoken(text(evidence.vouch), scout) || undefined,
+            vouchBy: evidence.vouch_by === "scout" ? "scout" : undefined,
             message: text(evidence.message) || undefined,
             acts: acts(evidence.acts),
             mode,

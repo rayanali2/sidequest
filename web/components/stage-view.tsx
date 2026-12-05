@@ -13,6 +13,7 @@ import { StillField } from "@/components/still-field";
 import { createFrameMapper } from "@/lib/agent-stream";
 import { readEventStream } from "@/lib/event-stream";
 import { demoLink, money, type QuestEvent, steps } from "@/lib/quest";
+import { useReach } from "@/lib/reach";
 import { onWake } from "@/lib/wake-lock";
 
 type LinkState = "connecting" | "live" | "ended" | "missing";
@@ -29,10 +30,9 @@ export function StageView({ questId }: { questId: string }) {
   const [link, setLink] = useState<LinkState>("connecting");
   const [stop, setStop] = useState<Stop>("");
   const [loopOpen, setLoopOpen] = useState(false);
-  const [reachable, setReachable] = useState(false);
+  // A phone can open a link to this page only on a LAN or hosted address, or when the server names a public one.
+  const { reachable } = useReach();
   useLoopKey(() => setLoopOpen((open) => !open));
-  // A phone cannot open a loopback address, so only offer the code on a LAN or hosted origin.
-  useEffect(() => setReachable(!["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname)), []);
 
   useEffect(() => {
     const stop = new AbortController();
@@ -111,7 +111,7 @@ export function StageView({ questId }: { questId: string }) {
   else if (reward) { headline = `${helper?.name ?? "The Helper"} said yes.`; detail = ""; }
   else if (checkedIn) { headline = "Checking in"; detail = ""; }
   else if (accepted) { headline = `${accepted.helper} said yes.`; detail = accepted.line ? `“${accepted.line.replace(/^["“]|["”]$/g, "")}”` : ""; standIn = accepted.by === "demo"; quote = Boolean(detail); }
-  else if (sent) { headline = `Waiting for ${sent.helper}`; detail = sent.vouch ? `“${sent.vouch.replace(/^["“]|["”]$/g, "")}”` : ""; standIn = Boolean(sent.vouch); quote = Boolean(detail); }
+  else if (sent) { headline = `Waiting for ${sent.helper}`; detail = sent.vouch ? `“${sent.vouch.replace(/^["“]|["”]$/g, "")}”` : ""; standIn = Boolean(sent.vouch) && sent.vouchBy !== "scout"; quote = Boolean(detail); }
   else if (helper) { headline = helper.name; detail = helper.evidence || helper.detail; }
   else if (scout) { headline = scout.name; detail = scout.evidence || scout.detail; }
 

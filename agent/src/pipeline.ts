@@ -17,7 +17,7 @@ import type { Env } from "./env.js";
 import { delay, playCast } from "./cast.js";
 import { defaultGrok, type GrokRunner } from "./grok-cli.js";
 import { discoverWithGrokCli, enrichWithGrok } from "./grok-stages.js";
-import { findUserByName, listOnboardedScouts, listOwnedContacts } from "./graph.js";
+import { findUserByName, IN_ROOM_TAG, listOnboardedScouts, listOwnedContacts } from "./graph.js";
 import { newPin, signInvite } from "./invite.js";
 import { draftWithLlm, modelFor, openRouterLlm, scoreWithLlm, structureWithLlm, type LlmRunner } from "./llm.js";
 import { logServer } from "./log.js";
@@ -596,8 +596,12 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     now(),
   );
   const [drafted] = await Promise.all([drafting, paying, !fixture && options.scenario ? (options.sleep ?? delay)(env.revealMs) : Promise.resolve()]);
+  // A person added in the room carries the Scout's own line. It goes out word for word, and no stand-in answers for them.
+  const typedVouch = helper.vouch?.trim() ?? "";
+  const inRoom = helper.tags?.includes(IN_ROOM_TAG) ?? false;
   const lines: ScenarioScript = {
     ...drafted.value,
+    ...(typedVouch ? { vouch: `${scout.name}: ${typedVouch}` } : {}),
     message:
       drafted.value.message ||
       `${helper.name.split(/\s+/)[0]}, ${requesterName || "someone"} asks: “${quest.text.replace(/[.!?\s]+$/, "")}.” ${rewardWords} for your time.`,
@@ -612,6 +616,7 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
       link,
       pin,
       vouch: lines.vouch,
+      ...(typedVouch ? { vouch_by: "scout" } : {}),
       message: lines.message,
       // The channel is a decision the agent made from what it knows about the Helper, so it is shown as one.
       acts: [drafted.act, { id: "channel", tool: via, model: "", ms: 0, live: true }],
@@ -621,7 +626,8 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
       place: quest.place,
       time: quest.time_window,
       expires_at: new Date(exp).toISOString(),
-      mode: env.demoMode,
+      // A person in the room answers for themselves, so the run waits for their phone whatever the mode.
+      mode: inRoom ? "human" : env.demoMode,
       helper: personView(rankedHelpers[0]),
       scout: { name: scout.name, role: scout.role, company: scout.company, profile_url: scout.profile_url },
       split: { ...split, currency: quest.currency, simulated: true },
@@ -646,7 +652,7 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
   }
   // The accept window opens with the invite, not after the vouch is written and sent.
   // Human mode never plays the cast: only a real phone accepts and checks in.
-  const shouldPlay = !fixture && options.scenario && options.play !== false && env.demoMode === "simulated";
+  const shouldPlay = !fixture && options.scenario && options.play !== false && env.demoMode === "simulated" && !inRoom;
   const pending = shouldPlay
     ? playCast(db, env, secret, questId, drafting.then((result) => result.value), options.sleep).catch((err: unknown) => {
         logServer(env, questId, err instanceof Error ? err.message : String(err));

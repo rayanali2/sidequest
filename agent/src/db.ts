@@ -144,6 +144,8 @@ export function openDatabase(filePath: string): DatabaseSync {
     const have = db.prepare('PRAGMA table_info(ledger)').all() as { name: string }[];
     if (!have.some((c) => c.name === column)) db.exec(`ALTER TABLE ledger ADD COLUMN ${column} TEXT NOT NULL DEFAULT ''`);
   }
+  const contactColumns = db.prepare("PRAGMA table_info(contacts)").all() as { name: string }[];
+  if (!contactColumns.some((c) => c.name === "vouch")) db.exec("ALTER TABLE contacts ADD COLUMN vouch TEXT NOT NULL DEFAULT ''");
   seedDemoGraph(db);
   return db;
 }
