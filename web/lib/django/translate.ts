@@ -179,10 +179,18 @@ export function createTranslator(facts: QuestFacts) {
       if (finished) return out;
       switch (event.type) {
         case "scout_picked":
-          // A second Scout after a decline does not restart the run: the screen shows the first one.
           if (!done.has("scouts")) {
             scout = scoutNameFrom(event);
             reach("scouts", out);
+          } else {
+            // The first Scout passed and QuestMaster moved on. The run does not restart, but from here on
+            // the next Scout is the one named (the invite, the split), and the requester's screen is told
+            // so it can show the link for the right person.
+            const next = scoutNameFrom(event);
+            if (next && next !== scout) {
+              scout = next;
+              out.push({ id: ++seq, event: "step", data: { stage: "reroute", evidence: { scout } } });
+            }
           }
           break;
         case "route_vouched": {

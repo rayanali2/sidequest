@@ -15,7 +15,7 @@ import { Masthead } from "@/components/masthead";
 import { NetworkField, type NetworkFieldApi } from "@/components/network-field";
 import { CancelQuest, HoldReward, RequesterCheckIn, ScoutHandoff } from "@/components/requester-actions";
 import { StandIn } from "@/components/stand-in";
-import { HumanRunStopped, PaymentNeeded, RunRefused, onQuestId, streamAgent, streamQuest } from "@/lib/agent-stream";
+import { HumanRunStopped, PaymentNeeded, RunRefused, onQuestId, onReroute, streamAgent, streamQuest } from "@/lib/agent-stream";
 import type { Beat, FieldInput } from "@/lib/field";
 import type { FacePerson } from "@/lib/people";
 import { createVoice, lines, readMuted, type Voice } from "@/lib/voice";
@@ -72,6 +72,8 @@ export function QuestRun() {
   // A Django cash quest waits here until its reward is held on a card; the panel resolves it.
   const [hold, setHold] = useState<{ questId: string; split: PaymentNeeded["split"] } | null>(null);
   const holdDone = useRef<((held: boolean) => void) | null>(null);
+  // The first Scout passed and another is being asked: who, and how many times it has happened.
+  const [reroute, setReroute] = useState({ times: 0, scout: "" });
   // The ranking on screen while the field chooses between people.
   const [listing, setListing] = useState<{ who: "scout" | "helper"; candidates: Candidate[] } | null>(null);
   const [muted, setMuted] = useState(false);
@@ -102,6 +104,7 @@ export function QuestRun() {
       questRef.current = /^q_[0-9a-f]{16}$/.test(id) ? id : "";
       setQuestId(questRef.current);
     });
+    onReroute((name) => setReroute((before) => ({ times: before.times + 1, scout: name })));
     const speaker = createVoice(readMuted());
     voice.current = speaker;
     setMuted(speaker.muted);
@@ -109,6 +112,7 @@ export function QuestRun() {
       speaker.stop();
       voice.current = null;
       onQuestId(undefined);
+      onReroute(undefined);
       controller.current?.abort();
     };
   }, []);
@@ -207,6 +211,7 @@ export function QuestRun() {
     setStopped("");
     setRefusal("");
     setHold(null);
+    setReroute({ times: 0, scout: "" });
     setListing(null);
     voice.current?.stop();
     closed.current = false;
@@ -441,7 +446,7 @@ export function QuestRun() {
         )}
 
         {/* Django runs: the Scout link to hand over, then the PIN and "It happened". Each renders nothing in agent mode. */}
-        {human && status === "running" && !sent && !hold && <ScoutHandoff questId={questId} scout={scout?.name} reachable={reachable} />}
+        {human && status === "running" && !sent && !hold && <ScoutHandoff questId={questId} scout={reroute.scout || scout?.name} reachable={reachable} round={reroute.times} />}
         {hold && status === "running" && (
           <HoldReward questId={hold.questId} split={hold.split} onHeld={() => holdDone.current?.(true)} onDropped={again} />
         )}

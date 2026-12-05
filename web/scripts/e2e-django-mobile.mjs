@@ -131,6 +131,40 @@ try {
     expect(!seen.includes("morgan.vale@example.com"), "the requester's screen shows the new person's email");
   });
 
+  await test("Scout passes: the requester's screen moves on and shows the next Scout's link", async () => {
+    const a = await actors();
+    // A second Scout for the requester: Jimmy (a seeded friend) adds one contact and lets Rayan's quests come to him.
+    const api = (path, method = "GET", data) => a.scanner.request.fetch(origin + path, { method, data, headers: data ? { "Content-Type": "application/json" } : undefined });
+    const signedIn = await api("/api/session", "POST", { persona: "demo_jimmy" });
+    if (!signedIn.ok()) throw new Error("No test personas on this stack (is Supabase configured on the web?)");
+    const rayan = (await (await api("/api/me/consents")).json()).find((row) => row.requester.display_name === "Rayan")?.requester.id;
+    expect(Boolean(rayan), "Jimmy and Rayan are not friends in this seed");
+    await api("/api/me/contacts", "POST", { name: "Dana Park", email: "dana.park@example.com", title: "Camera operator" });
+    await api(`/api/me/consents/${rayan}`, "PATCH", { routing_allowed: true });
+    try {
+      await startDjangoQuest(a.requester, a.scout, origin, { scoutOnly: true });
+      const title = a.requester.locator('aside[aria-label="Scout link"] .handoff-title');
+      const link = a.requester.locator('aside[aria-label="Scout link"] a.handoff-link');
+      const first = { title: await title.innerText(), href: await link.getAttribute("href") };
+      await a.scout.getByRole("button", { name: "Can’t help" }).tap();
+      await a.scout.getByText("Thanks. We’ll try someone else.").waitFor({ timeout: 15000 });
+      await title.filter({ hasText: /Trying someone else\. Send this to Jimmy/ }).waitFor({ timeout: 30000 });
+      const second = await link.getAttribute("href");
+      expect(second && second !== first.href, "the link on screen is still the first Scout's");
+      // The new link opens the second Scout's own page; the first Scout's link has moved on.
+      await a.helper.goto(origin + second, { waitUntil: "domcontentloaded" });
+      await a.helper.locator("#vouch").waitFor({ timeout: 30000 });
+      await a.scout.reload({ waitUntil: "domcontentloaded" });
+      await a.scout.getByText(/moved on/).waitFor({ timeout: 30000 });
+      expect(!/can.t help|declined|passed/i.test(await a.requester.locator("main").innerText()), "the requester's screen says why the first Scout passed");
+    } finally {
+      // Leave the seed as it was.
+      await api(`/api/me/consents/${rayan}`, "PATCH", { routing_allowed: false });
+      await api("/api/me/contacts", "DELETE");
+      await api("/api/session", "DELETE");
+    }
+  });
+
   await test("slow 3G: Scout page and Helper page open and work", async (clock) => {
     const a = await actors();
     await throttle(a.scout, "slow-3g");
