@@ -1,6 +1,6 @@
 from django.urls import path
 
-from quests import views
+from quests import scout_views, views
 
 urlpatterns = [
     path("quests", views.quests, name="quests"),
@@ -12,4 +12,9 @@ urlpatterns = [
     path("quests/<uuid:quest_id>/events", views.quest_events, name="quest-events"),
     path("quests/<uuid:quest_id>/events/stream", views.quest_event_stream, name="quest-event-stream"),
     path("metrics", views.metrics, name="metrics"),
+    path("scout/<str:token>", scout_views.scout_card, name="scout-card"),
+    path("scout/<str:token>/contacts", scout_views.scout_contacts, name="scout-contacts"),
+    path("scout/<str:token>/vouch", scout_views.scout_vouch, name="scout-vouch"),
+    path("scout/<str:token>/forward", scout_views.scout_forward, name="scout-forward"),
+    path("scout/<str:token>/decline", scout_views.scout_decline, name="scout-decline"),
 ]
