@@ -1,4 +1,4 @@
-import { asVisitor, auth, devSignIn, signInAsPersona, signInWithTokens, signOut, supabase } from "@/lib/session";
+import { appleSignIn, asVisitor, auth, devSignIn, signInAsPersona, signInWithTokens, signOut, supabase } from "@/lib/session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +12,7 @@ export async function GET() {
   return Response.json(
     {
       me: data ? { id: data.id, display_name: data.display_name ?? "", photo_url: data.photo_url ?? null } : null,
-      ways: { email: Boolean(supabase()), google: Boolean(supabase()), personas: devSignIn() ? ["demo_rythm", "demo_jimmy", "demo_rayan"] : [] },
+      ways: { email: Boolean(supabase()), google: Boolean(supabase()), apple: appleSignIn(), personas: devSignIn() ? ["demo_rythm", "demo_jimmy", "demo_rayan"] : [] },
     },
     { headers: { "Cache-Control": "no-store" } },
   );

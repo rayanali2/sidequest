@@ -5,6 +5,7 @@ Secrets never live in this file; the dev fallbacks below are safe placeholders.
 """
 
 import os
+import sys
 from pathlib import Path
 
 import dj_database_url
@@ -15,7 +16,12 @@ REPO_ROOT = BASE_DIR.parent
 
 # Local runs read the repo-root .env (see .env.example). Real env vars win;
 # docker compose passes values in directly.
-load_dotenv(REPO_ROOT / ".env", override=False)
+#
+# Not under `manage.py test`: the unit tests must never reach Stripe, a model or a search provider, and a
+# developer's .env holds real keys for those. Tests that need a key set their own with override_settings.
+TESTING = len(sys.argv) > 1 and sys.argv[1] == "test"
+if not TESTING:
+    load_dotenv(REPO_ROOT / ".env", override=False)
 
 
 def env_bool(name: str, default: bool = False) -> bool:

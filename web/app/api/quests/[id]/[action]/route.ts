@@ -1,5 +1,6 @@
 import { backendMode } from "@/lib/backend";
-import { djangoBase, djangoHeaders, djangoQuestId } from "@/lib/django/client";
+import { djangoBase, djangoQuestId } from "@/lib/django/client";
+import { requesterHeaders } from "@/lib/django/identity";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,7 +22,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (backendMode() !== "django") return new Response(null, { status: 404 });
   if (!/^q_[0-9a-f]{16}$/.test(id) || !actions.has(action)) return new Response(null, { status: 400 });
   try {
-    const uuid = await djangoQuestId(id);
+    const who = await requesterHeaders();
+    const uuid = await djangoQuestId(id, who);
     if (!uuid) return new Response(null, { status: 404 });
     let body = action === "confirm" ? await request.text() : "";
     if (action === "hold") {
@@ -30,7 +32,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }
     const result = await fetch(`${djangoBase()}/api/quests/${uuid}/${action === "hold" ? "payment" : action}`, {
       method: "POST",
-      headers: { Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}), ...djangoHeaders() },
+      headers: { Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}), ...who },
       body: body || undefined,
       cache: "no-store",
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(8000)]),

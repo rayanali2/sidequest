@@ -23,11 +23,15 @@ export function djangoHeaders(): Record<string, string> {
   return persona ? { "X-Dev-User": persona } : {};
 }
 
-/** A client typed from contract/openapi.yaml (`npm run gen:api` rebuilds lib/django/schema.d.ts). */
-export function djangoClient() {
+/**
+ * A client typed from contract/openapi.yaml (`npm run gen:api` rebuilds lib/django/schema.d.ts).
+ * `headers` says whose calls these are: the server's own identity by default, or a signed-in
+ * visitor's (lib/django/identity.ts).
+ */
+export function djangoClient(headers: Record<string, string> = djangoHeaders()) {
   return createClient<paths>({
     baseUrl: djangoBase(),
-    headers: djangoHeaders(),
+    headers,
     // Next patches fetch and loses the body of a prebuilt Request, so hand it the parts instead.
     fetch: async (request) =>
       fetch(request.url, {
@@ -53,10 +57,10 @@ export function webQuestId(uuid: string): string {
  * Finds the Django quest behind a web id. The mapping lives in memory, and after a web restart it
  * is rebuilt from the account's latest quests, so a stage link keeps working.
  */
-export async function djangoQuestId(id: string): Promise<string | undefined> {
+export async function djangoQuestId(id: string, headers: Record<string, string> = djangoHeaders()): Promise<string | undefined> {
   const known = quests.get(id);
   if (known) return known;
-  const { data } = await djangoClient().GET("/api/quests");
+  const { data } = await djangoClient(headers).GET("/api/quests");
   for (const quest of data ?? []) webQuestId(quest.id);
   return quests.get(id);
 }

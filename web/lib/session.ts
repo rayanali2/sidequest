@@ -28,6 +28,11 @@ export function supabase(): { url: string; anon: string } | null {
   return url && anon ? { url, anon } : null;
 }
 
+/** Apple is offered once its provider is switched on in Supabase (ONEAWAY_APPLE_SIGNIN=true). */
+export function appleSignIn(): boolean {
+  return Boolean(supabase()) && process.env.ONEAWAY_APPLE_SIGNIN === "true";
+}
+
 /** Test personas are offered only when there is no real sign-in to use. */
 export function devSignIn(): boolean {
   return !supabase() && process.env.ONEAWAY_DEV_SIGNIN !== "false";
@@ -142,6 +147,20 @@ export async function sessionHeaders(): Promise<Record<string, string> | null> {
         access = renewed.access_token;
       } // else Supabase couldn't be reached: carry on with the token in hand while it lasts
     }
+    return access && secondsLeft(access) > 0 ? { Authorization: `Bearer ${access}` } : null;
+  }
+  const persona = jar.get(PERSONA)?.value ?? "";
+  return devSignIn() && personaName.test(persona) ? { "X-Dev-User": persona } : null;
+}
+
+/**
+ * The same without refreshing, for Server Components (a page render cannot write cookies).
+ * A token that has run out counts as signed out here; the next Route Handler call renews it.
+ */
+export async function visitorHeaders(): Promise<Record<string, string> | null> {
+  const jar = await cookies();
+  if (supabase()) {
+    const access = jar.get(ACCESS)?.value ?? "";
     return access && secondsLeft(access) > 0 ? { Authorization: `Bearer ${access}` } : null;
   }
   const persona = jar.get(PERSONA)?.value ?? "";

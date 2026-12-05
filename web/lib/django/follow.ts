@@ -1,6 +1,7 @@
 import { readEventStream } from "@/lib/event-stream";
 import { demoReward } from "@/lib/quest";
 import { djangoBase, djangoClient, djangoQuestId, webQuestId } from "./client";
+import { requesterHeaders } from "./identity";
 import { createTranslator, type DjangoEvent, type QuestFacts, type StepFrame } from "./translate";
 
 const encoder = new TextEncoder();
@@ -23,8 +24,8 @@ interface Followed {
 }
 
 /** What the translator needs that the event log does not carry: the requester's name and the split. */
-async function factsFor(uuid: string): Promise<Followed | undefined> {
-  const client = djangoClient();
+async function factsFor(uuid: string, who: Record<string, string>): Promise<Followed | undefined> {
+  const client = djangoClient(who);
   const [quest, me] = await Promise.all([client.GET("/api/quests/{quest_id}", { params: { path: { quest_id: uuid } } }), client.GET("/api/me")]);
   if (!quest.data) return undefined;
   const { split } = quest.data;
@@ -123,14 +124,15 @@ function refusal(status: number, body: unknown, extra: Record<string, unknown> =
 /** POST /api/run in django mode: create the quest, press the one button, and follow the timeline. */
 export async function startDjangoRun(ask: string, request: Request): Promise<Response> {
   if (!ask) return new Response(null, { status: 400 });
-  const client = djangoClient();
+  const who = await requesterHeaders();
+  const client = djangoClient(who);
   const created = await client.POST("/api/quests", {
     body: { ask, mode: "IRL", duration_minutes: 5, reward_type: "CASH", reward_cents: demoReward.total, currency: demoReward.currency },
     signal: request.signal,
   });
   if (!created.data) return refusal(created.response.status, created.error);
   const uuid = created.data.id;
-  const followed = await factsFor(uuid);
+  const followed = await factsFor(uuid, who);
   if (!followed) return new Response(null, { status: 502 });
 
   const started = await client.POST("/api/quests/{quest_id}/run", { params: { path: { quest_id: uuid } }, signal: request.signal });
@@ -145,9 +147,10 @@ export async function startDjangoRun(ask: string, request: Request): Promise<Res
 
 /** GET /api/quests/<id>/events in django mode: replay and follow one quest, resuming after Last-Event-ID. */
 export async function followDjangoQuest(id: string, request: Request): Promise<Response> {
-  const uuid = await djangoQuestId(id).catch(() => undefined);
+  const who = await requesterHeaders();
+  const uuid = await djangoQuestId(id, who).catch(() => undefined);
   if (!uuid) return new Response(null, { status: 404 });
-  const followed = await factsFor(uuid).catch(() => undefined);
+  const followed = await factsFor(uuid, who).catch(() => undefined);
   if (!followed) return new Response(null, { status: 502 });
   const last = request.headers.get("last-event-id") ?? "";
   const after = /^\d{1,12}$/.test(last) ? Number(last) : 0;
