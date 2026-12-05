@@ -280,7 +280,9 @@ def summarize(quest_id) -> dict | None:
     text = sanitize_text(" ".join(reply.summary.split()))[:400]
     honest = not facts["stand_ins"] or _says_stand_in(text)
     if not used_fallback and not (
-        text and honest and grounded_in(text, json.dumps(facts, ensure_ascii=False), everyday=_EVERYDAY)
+        text
+        and honest
+        and grounded_in(text, json.dumps(facts, ensure_ascii=False), everyday=_EVERYDAY, skip_first=True)
     ):
         text, used_fallback = template, True  # named something not in the facts, or hid a stand-in
         record_event(

@@ -38,8 +38,9 @@ export function ScoutHandoff({ questId, scout, reachable, round = 0 }: {
     // The link on screen belongs to the Scout who passed: take it down until the next one's is in.
     if (round > 0) { setLink(""); setWho(""); setCopied(false); }
     (async () => {
-      // A Scout is picked in the same request as the run, so this normally answers at once.
-      for (let attempt = 0; attempt < 6 && live; attempt++) {
+      // With recorded answers a Scout is picked at once. A live ranking takes 10 to 15 seconds, and until
+      // then the backend answers "no Scout yet" (409, nothing is created), so keep asking for a minute.
+      for (let attempt = 0; attempt < 40 && live; attempt++) {
         const result = await ask(questId, "scout-link").catch(() => ({ status: 0, data: null }));
         if (!live || result.status === 404) return;
         const url = typeof result.data?.scout_link === "string" ? result.data.scout_link : "";

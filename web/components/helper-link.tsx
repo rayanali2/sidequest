@@ -118,7 +118,10 @@ export function HelperLink({ token }: { token: string }) {
   const waiting = (view?: Claim | null) =>
     Boolean(view) && (view!.can_claim || (view!.account.status === "READY" && ["ALLOCATED", "UNCLAIMED", "FAILED"].includes(view!.share.status)));
   const claimable = card?.status === "COMPLETED" && waiting(claim ?? card.claim);
-  const settling = claimable && (claim ?? card?.claim)?.account.status === "READY";
+  // Keep reading while the state is about to change by itself: the charge is still being made
+  // ("on its way" becomes "sent" or "unclaimed"), or the account is ready and the share is going out.
+  const latest = claim ?? card?.claim;
+  const settling = claimable && (latest?.account.status === "READY" || latest?.share.status === "ALLOCATED");
   useEffect(() => {
     if (!claimable) return;
     const read = () => {
