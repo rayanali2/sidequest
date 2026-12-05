@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { LoopOverlay, LoopToggle, useLoopKey } from "@/components/ai/loop-diagram";
+import "@/components/ai/ai-native.css";
 import { StandIn } from "@/components/stand-in";
 import { createFrameMapper } from "@/lib/agent-stream";
 import { readEventStream } from "@/lib/event-stream";
@@ -15,6 +17,8 @@ export function StageView({ questId }: { questId: string }) {
   const [events, setEvents] = useState<QuestEvent[]>([]);
   const [link, setLink] = useState<LinkState>("connecting");
   const [stop, setStop] = useState<Stop>("");
+  const [loopOpen, setLoopOpen] = useState(false);
+  useLoopKey(() => setLoopOpen((open) => !open));
 
   useEffect(() => {
     const stop = new AbortController();
@@ -77,7 +81,10 @@ export function StageView({ questId }: { questId: string }) {
     <main className="stage" data-link={link} data-done={done}>
       <header className="stage-top">
         <Link className="brand" href="/"><span className="brand-mark" aria-hidden="true">↗</span>oneaway.</Link>
-        <p className="meta stage-state"><span className="signal" aria-hidden="true" />{link === "missing" ? "Not found" : sent?.mode === "human" ? "Live run" : "Simulated demo"}</p>
+        <div className="stage-end" style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+          <LoopToggle open={loopOpen} onClick={() => setLoopOpen((open) => !open)} />
+          <p className="meta stage-state"><span className="signal" aria-hidden="true" />{link === "missing" ? "Not found" : sent?.mode === "human" ? "Live run" : "Simulated demo"}</p>
+        </div>
       </header>
 
       <section className="stage-hero" aria-live="polite">
@@ -104,6 +111,7 @@ export function StageView({ questId }: { questId: string }) {
           <li key={step.kind} data-lit={lit[index]}>{step.label}</li>
         ))}
       </ol>
+      <LoopOverlay events={events} open={loopOpen} onClose={() => setLoopOpen(false)} />
     </main>
   );
 }

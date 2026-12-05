@@ -17,6 +17,17 @@ export function queryCents(value: string | string[] | undefined, fallback: numbe
   return typeof value === "string" && /^\d{1,9}$/.test(value) ? Number(value) : fallback;
 }
 
+/** One thing the agent did to reach an event: which tool acted, how long it took, and whether the answer was live. */
+export interface Act {
+  id: "understand" | "rank" | "lookup" | "draft" | "channel" | "summary";
+  /** openrouter, grok, or the channel the invite went out on. */
+  tool: string;
+  model: string;
+  ms: number;
+  /** False when a recorded answer stood in for the call. */
+  live: boolean;
+}
+
 export interface Candidate {
   id: string;
   name: string;
@@ -28,6 +39,8 @@ export interface Candidate {
   detail: string;
   /** A file name in web/public/people/. Without one the screen draws a monogram. */
   photo?: string;
+  /** The agent's own score for this person, 0 to 100, when a model or the matcher gave one. */
+  score?: number;
 }
 
 const scouts: Candidate[] = [
@@ -65,12 +78,26 @@ export type Via = "email" | "sms" | "linkedin" | "link";
 export type DemoMode = "simulated" | "human";
 
 export type QuestEvent =
-  | { kind: "scouts_ranked"; candidates: Candidate[] }
-  | { kind: "helpers_ranked"; candidates: Candidate[]; via: string }
-  | { kind: "ask_sent"; scout: string; helper: string; via: Via; invite?: string; requester?: string; vouch?: string; mode?: DemoMode; pin?: string }
+  | { kind: "scouts_ranked"; candidates: Candidate[]; acts?: Act[] }
+  | { kind: "helpers_ranked"; candidates: Candidate[]; via: string; acts?: Act[] }
+  | { kind: "ask_sent"; scout: string; helper: string; via: Via; invite?: string; requester?: string; vouch?: string; message?: string; acts?: Act[]; mode?: DemoMode; pin?: string }
   | { kind: "helper_accepted"; helper: string; by: "phone" | "demo"; line?: string }
   | { kind: "check_in_confirmed"; method: "PIN" | "QR" }
-  | { kind: "reward_split"; total: number; helper: number; scout: number; currency: "CAD" };
+  | { kind: "reward_split"; total: number; helper: number; scout: number; currency: "CAD" }
+  | AgentNote;
+
+/**
+ * What the agent says about its own work, beside the six hops. These never count as a step:
+ * the run screen shows them as they arrive and the step order ignores them.
+ */
+export type AgentNote =
+  | { kind: "ask_understood"; summary: string; acts: Act[] }
+  | { kind: "agent_act"; acts: Act[] }
+  | { kind: "outcome"; text: string; acts: Act[] };
+
+export function isNote(event: QuestEvent): event is AgentNote {
+  return event.kind === "ask_understood" || event.kind === "agent_act" || event.kind === "outcome";
+}
 
 /** Where a run resumes when the live stream drops: how many events were shown and who was found. */
 export interface Resume {
@@ -132,6 +159,11 @@ export function viaPhrase(via: Via) {
 
 export function eventDetail(event: QuestEvent) {
   switch (event.kind) {
+    case "ask_understood":
+    case "agent_act":
+      return "";
+    case "outcome":
+      return event.text;
     case "scouts_ranked":
       return event.candidates[0].name;
     case "helpers_ranked":

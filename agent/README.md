@@ -176,7 +176,9 @@ There is no approval call between stages.
 `POST /quests/:id/checkin` with `{ "pin": "123456" }` checks in and posts the split.
 `POST /quests/:id/cancel` cancels when the state machine allows it.
 `GET /health` returns `{ "ok": true }`.
-`GET /metrics` returns one row per quest: `time_to_scout_ms`, `time_to_accept_ms`, and `time_to_complete_ms`, from the SQLite timestamps. A missing beat is `null`.
+`GET /metrics` returns one row per quest: `time_to_scout_ms`, `time_to_accept_ms`, and `time_to_complete_ms`, from the SQLite timestamps. A missing beat is `null`. It also returns `calls`: every model and tool call (OpenRouter, Grok, delivery, Stripe, ElevenLabs) grouped by name with count, live and recorded counts, errors, and p50, p95, mean and max latency of the live ones, plus the last 60 calls. Each quest row adds `model_calls`, `tool_calls` and `model_ms`.
+
+`POST /voice {"text"}` returns `audio/mpeg` from ElevenLabs when `ELEVENLABS_API_KEY` is set, and `204` otherwise or on any failure, so the browser speaks the line itself. `POST /quests/run` needs only `text`: place, time and reward are read from what was said (`src/ask.ts`) and default to Toronto, this week and 20 CAD.
 `GET /users` lists onboarded users.
 `POST /users` with `{ "name", "email", "phone", "linkedin_url" }` adds one.
 `GET /users/:id/contacts` lists that user's imported contacts.

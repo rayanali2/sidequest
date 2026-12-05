@@ -517,7 +517,7 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     ...drafted.value,
     message:
       drafted.value.message ||
-      `${helper.name.split(/\s+/)[0]}, ${requesterName || "someone"} is looking for help: ${structured?.summary ?? quest.text} ${rewardWords} for your time.`,
+      `${helper.name.split(/\s+/)[0]}, ${requesterName || "someone"} asks: “${quest.text.replace(/[.!?\s]+$/, "")}.” ${rewardWords} for your time.`,
   };
   const via = helper.email ? "email" : helper.phone ? "sms" : helper.linkedin_url ? "linkedin" : "link";
   appendEvent(

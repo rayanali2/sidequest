@@ -14,9 +14,23 @@ function str(value: unknown, limit = 200): string {
   return typeof value === "string" ? value.slice(0, limit) : "";
 }
 
+const actIds = new Set(["understand", "rank", "lookup", "draft", "channel", "summary"]);
+
+/** Which tool acted and how long it took. Nothing else about the call leaves the agent. */
+function acts(value: unknown) {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 4).map(record).flatMap((row) => {
+    const id = str(row.id, 12);
+    if (!actIds.has(id)) return [];
+    const ms = typeof row.ms === "number" && Number.isFinite(row.ms) ? Math.max(0, Math.min(600000, Math.round(row.ms))) : 0;
+    return [{ id, tool: str(row.tool, 24), model: str(row.model, 60), ms, live: row.live === true }];
+  });
+}
+
 function person(value: unknown) {
   const row = record(value);
   return {
+    score: typeof row.score === "number" && Number.isFinite(row.score) ? Math.max(0, Math.min(100, Math.round(row.score))) : undefined,
     name: str(row.name, 80),
     role: str(row.role, 80),
     company: str(row.company, 80),
@@ -39,8 +53,16 @@ export function redactStep(raw: unknown): unknown | null {
         evidence: {
           chosen: person(evidence.chosen),
           ranked: Array.isArray(evidence.ranked) ? evidence.ranked.slice(0, 5).map(person) : [],
+          acts: acts(evidence.acts),
         },
       };
+    case "structure":
+      return { ...base, evidence: { summary: str(record(evidence.structured).summary, 200), acts: acts(evidence.acts) } };
+    case "discover":
+      // Only the fact that a lookup ran. The people and profile text it found stay on the agent.
+      return Array.isArray(evidence.acts) && evidence.acts.length > 0 ? { ...base, evidence: { acts: acts(evidence.acts) } } : null;
+    case "summary":
+      return { ...base, summary: str(event.summary, 300), evidence: { acts: acts(evidence.acts) } };
     case "invite": {
       const split = record(evidence.split);
       const human = evidence.mode === "human";
@@ -54,6 +76,8 @@ export function redactStep(raw: unknown): unknown | null {
           via: str(evidence.via, 20),
           requester: str(evidence.requester, 80),
           vouch: str(evidence.vouch, 400),
+          message: str(evidence.message, 400),
+          acts: acts(evidence.acts),
           split: { helper_cents: split.helper_cents, scout_cents: split.scout_cents },
         },
       };

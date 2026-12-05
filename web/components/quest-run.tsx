@@ -2,6 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AgentTrace } from "@/components/ai/agent-trace";
+import "@/components/ai/ai-native.css";
+import { DraftCard } from "@/components/ai/draft-card";
+import { LoopOverlay, LoopToggle, useLoopKey } from "@/components/ai/loop-diagram";
+import { Shortlist } from "@/components/ai/shortlist";
+import { VoiceToggle } from "@/components/ai/voice-toggle";
 import { Composer } from "@/components/composer";
 import { ArrowUpRight, Redo } from "@/components/icons";
 import { InviteQr } from "@/components/invite-qr";
@@ -11,9 +17,11 @@ import { StandIn } from "@/components/stand-in";
 import { HumanRunStopped, onQuestId, streamAgent } from "@/lib/agent-stream";
 import type { Beat, FieldInput } from "@/lib/field";
 import type { FacePerson } from "@/lib/people";
+import { createVoice, lines, readMuted, type Voice } from "@/lib/voice";
 import {
   type Candidate,
   cleanAsk,
+  isNote,
   type DemoMode,
   demoLink,
   money,
@@ -31,6 +39,8 @@ type RunStatus = "ready" | "running" | "complete" | "error";
 const minGap = 500;
 // A search always shows for at least this long, even when a recorded answer is instant.
 const minSearch = 2400;
+// The drafted invite stays on screen this long before a yes can replace it, so it can be read.
+const minDraft = 5500;
 
 function sleep(ms: number, signal: AbortSignal) {
   return new Promise<void>((resolve) => {
@@ -61,6 +71,14 @@ export function QuestRun() {
   const [questId, setQuestId] = useState("");
   const [agentMode, setAgentMode] = useState<DemoMode>("simulated");
   const [stopped, setStopped] = useState<HumanRunStopped["reason"] | "">("");
+  // The ranking on screen while the field chooses between people.
+  const [listing, setListing] = useState<{ who: "scout" | "helper"; candidates: Candidate[] } | null>(null);
+  const [muted, setMuted] = useState(false);
+  const [loopOpen, setLoopOpen] = useState(false);
+  useLoopKey(() => setLoopOpen((open) => !open));
+  const voice = useRef<Voice | null>(null);
+  const questRef = useRef("");
+  const closed = useRef(false);
   const controller = useRef<AbortController | null>(null);
   const field = useRef<NetworkFieldApi>(null);
   const latest = useRef<{ scout?: Candidate; helper?: Candidate }>({});
@@ -72,13 +90,24 @@ export function QuestRun() {
       .then((response) => response.json())
       .then((body: { mode?: unknown }) => setAgentMode(body.mode === "human" ? "human" : "simulated"))
       .catch(() => undefined);
-    onQuestId((id) => setQuestId(/^q_[0-9a-f]{16}$/.test(id) ? id : ""));
+    onQuestId((id) => {
+      questRef.current = /^q_[0-9a-f]{16}$/.test(id) ? id : "";
+      setQuestId(questRef.current);
+    });
+    const speaker = createVoice(readMuted());
+    voice.current = speaker;
+    setMuted(speaker.muted);
     return () => {
+      speaker.stop();
+      voice.current = null;
       onQuestId(undefined);
       controller.current?.abort();
     };
   }, []);
 
+  // Every tool the agent used so far, in order, from the events themselves.
+  const acts = useMemo(() => events.flatMap((event) => ("acts" in event && event.acts ? event.acts : [])), [events]);
+  const outcome = events.find((event) => event.kind === "outcome");
   const scoutEvent = events.find((event) => event.kind === "scouts_ranked");
   const helperEvent = events.find((event) => event.kind === "helpers_ranked");
   const sent = events.find((event) => event.kind === "ask_sent");
@@ -120,6 +149,21 @@ export function QuestRun() {
     } else {
       setFocus(null);
       setRevealing(false);
+      setListing(null);
+    }
+  }
+
+  // The agent says one short line at each hop. It never waits for the voice and the voice never waits for it.
+  function speakFor(next: QuestEvent, progress: Resume) {
+    const say = (line: string) => voice.current?.say(line, questRef.current || undefined);
+    if (next.kind === "ask_understood") say(lines.understood());
+    else if (next.kind === "scouts_ranked") say(lines.scout(next.candidates[0].name));
+    else if (next.kind === "helpers_ranked") say(lines.helper(next.candidates[0].name, progress.scout || next.via));
+    else if (next.kind === "ask_sent") say(lines.invited(next.helper));
+    else if (next.kind === "helper_accepted") say(lines.accepted(next.helper));
+    else if (next.kind === "outcome") {
+      closed.current = true;
+      say(next.text);
     }
   }
 
@@ -133,6 +177,10 @@ export function QuestRun() {
     setRevealing(false);
     setQuestId("");
     setStopped("");
+    setListing(null);
+    voice.current?.stop();
+    closed.current = false;
+    questRef.current = "";
     setAsk(request);
     setSubmittedAsk(request);
     setStatus("running");
@@ -143,18 +191,28 @@ export function QuestRun() {
     let lastShown = began;
 
     async function play(source: QuestEventSource) {
+      try {
       for await (const next of source(request, runController.signal, { ...progress })) {
+        if (isNote(next)) {
+          // The agent's own notes ride beside the six hops and never move the step order.
+          setEvents((previous) => [...previous, next]);
+          speakFor(next, progress);
+          continue;
+        }
         const step = steps[progress.cursor];
         if (!step || next.kind !== step.kind) throw new Error("Unexpected quest event");
         const ranked = next.kind === "scouts_ranked" || next.kind === "helpers_ranked";
-        const wait = (ranked ? minSearch : minGap) - (performance.now() - lastShown);
+        const wait = (ranked ? minSearch : next.kind === "helper_accepted" ? minDraft : minGap) - (performance.now() - lastShown);
         if (wait > 0) await sleep(wait, runController.signal);
         if (runController.signal.aborted) return;
 
         if (next.kind === "scouts_ranked") progress.scout = next.candidates[0].name;
         if (next.kind === "helpers_ranked") progress.helper = next.candidates[0].name;
         if (ranked) setRevealing(true);
+        if (next.kind === "scouts_ranked") setListing({ who: "scout", candidates: next.candidates });
+        if (next.kind === "helpers_ranked") setListing({ who: "helper", candidates: next.candidates });
         setEvents((previous) => [...previous, next]);
+        speakFor(next, progress);
         progress.cursor++;
         lastShown = performance.now();
 
@@ -165,9 +223,12 @@ export function QuestRun() {
           if (runController.signal.aborted) return;
           lastShown = performance.now();
         }
-        if (progress.cursor === steps.length) return;
+        // After the last hop, keep reading until the agent's closing sentence arrives or the stream ends.
       }
-      if (!runController.signal.aborted) throw new Error("Quest stream ended before the receipt");
+      } catch (error) {
+        if (progress.cursor < steps.length) throw error;
+      }
+      if (!runController.signal.aborted && progress.cursor < steps.length) throw new Error("Quest stream ended before the receipt");
     }
 
     try {
@@ -185,6 +246,8 @@ export function QuestRun() {
         await play(streamDemo);
       }
       if (!runController.signal.aborted) {
+        // No closing sentence came from the agent (a bundled run): say the plain one.
+        if (!closed.current) voice.current?.say(lines.done(), questRef.current || undefined);
         setSeconds(Math.round((performance.now() - began) / 1000));
         setStatus("complete");
       }
@@ -200,6 +263,8 @@ export function QuestRun() {
     controller.current = null;
     setEvents([]);
     setFocus(null);
+    setListing(null);
+    voice.current?.stop();
     setQuestId("");
     setAsk("");
     setStatus("ready");
@@ -215,10 +280,10 @@ export function QuestRun() {
   let line = "";
   let lineByAi = false;
   if (status === "error") headline = stopped === "expired" ? "No one answered in time." : "That run was interrupted.";
-  else if (reward && helper) headline = `${firstName(helper.name)} said yes.`;
+  else if (reward && helper) { headline = `${firstName(helper.name)} said yes.`; line = outcome?.kind === "outcome" ? outcome.text : ""; lineByAi = Boolean(line); }
   else if (checkedIn) headline = "Checking in.";
   else if (accepted && helper) { headline = `${firstName(helper.name)} said yes.`; line = accepted.line ?? ""; lineByAi = accepted.by === "demo"; }
-  else if (sent && helper) { headline = `Asking ${firstName(helper.name)}.`; line = sent.vouch ?? ""; lineByAi = Boolean(sent.vouch); }
+  else if (sent && helper) headline = `Asking ${firstName(helper.name)}.`;
 
   return (
     <div className="experience" data-status={status} data-finale={finale} data-focus={focus?.who ?? ""}>
@@ -238,6 +303,8 @@ export function QuestRun() {
               Stage <ArrowUpRight />
             </Link>
           )}
+          <LoopToggle open={loopOpen} onClick={() => setLoopOpen((open) => !open)} />
+          <VoiceToggle muted={muted} onChange={(next) => { voice.current?.setMuted(next); setMuted(next); }} />
           {running && invite && (
             <Link className="quiet-link" href={helperHref} target="_blank" rel="noreferrer" prefetch={false}>
               Helper link <ArrowUpRight />
@@ -259,6 +326,8 @@ export function QuestRun() {
 
         {running && <p className="ask-echo" data-show={!finale}>{submittedAsk}</p>}
 
+        {listing && running && <Shortlist key={listing.who} who={listing.who} candidates={listing.candidates} />}
+
         {focus && (
           <div className="focus" key={focus.candidate.id} data-role={focus.who}>
             <h2 className="focus-name">{focus.candidate.name}</h2>
@@ -271,6 +340,13 @@ export function QuestRun() {
           {headline && <h2 className="verdict-title" key={headline}>{headline}</h2>}
           {line && <p className="verdict-line" key={line}>“{line.replace(/^["“]|["”]$/g, "")}” {lineByAi && <StandIn />}</p>}
         </section>
+
+        {finale && sent && !accepted && status === "running" && (sent.message || sent.vouch) && (
+          <DraftCard key={sent.invite ?? "draft"} message={sent.message ?? ""} vouch={sent.vouch ?? ""} scout={sent.scout} />
+        )}
+
+        {running && <AgentTrace acts={acts} />}
+        <LoopOverlay events={events} open={loopOpen} onClose={() => setLoopOpen(false)} />
 
         {finale && sent && !accepted && status === "running" && reachable && helperHref && (
           <div className="qr-dock"><InviteQr href={helperHref} /></div>
