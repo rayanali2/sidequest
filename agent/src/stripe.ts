@@ -175,6 +175,9 @@ export async function connectedAccounts(
           "individual[address][country]": "CA",
           "business_profile[url]": "https://accountonboarding.com",
           "business_profile[mcc]": "5734",
+          // Without these two the account stays `transfers: inactive` and every Transfer fails (insufficient_capabilities_for_transfer).
+          "business_profile[product_description]": "Helps people with small local tasks through OneAway (test data).",
+          "individual[relationship][title]": "Owner",
           "external_account[object]": "bank_account",
           "external_account[country]": "CA",
           "external_account[currency]": "cad",

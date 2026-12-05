@@ -18,10 +18,14 @@ The first draft of this file listed these as blocking. They are in, and `web/` c
 
 Proof: `web/screenshots/django-*.png` come from browser runs (requester at 1280, Scout and Helper at 390), clicks only; `django-standin-*.png` and `django-qr-390.png` are the stand-in, takeover and QR runs. The Helper link for a quest nobody answered has no inbox to land in, so for that run it was minted in a Django shell (`mint_invite`); with email configured the stand-in's forward sends it.
 
+## Shares for a stand-in's step (#50), as the web shows them
+
+When an AI stand-in answered for the Scout or the Helper, that person's share is written `WITHHELD`: not given, not charged, a partial capture. Verified on the Django stack in simulated mode (`STAND_IN_MODE=demo`, 2026-12-05, `be820b5`) with a stand-in Scout and a Helper who confirmed. The receipt (`GET /api/quests/{id}/receipt`, and `/receipt?quest=<id>` on the web) shows the Helper's $16.00 as `ALLOCATED` with a "test money" mark, the Scout's $4.00 as `WITHHELD` labelled "not given, an AI stand-in answered" with an AI mark, and the message "The Scout's $4.00 CAD isn't given or charged: an AI stand-in answered for them." The web needed no change. Stripe-backed capture was not run (no test key available to this task).
+
 ## Still missing
 
 1. ~~Stand-ins not shown end to end~~ Done on the web side (see above). Left over: a person's **decline** after a stand-in's yes (quest back to `SCOUTING`) and a real Scout replacing a stand-in's vouch both continue on the backend, but the run screen cannot step backwards, so it keeps showing the first answer until the quest moves on. Same screen-state gap as item 4.
-2. **The Helper's name for the Requester before they accept.** `route_vouched.data.helper` carries only `title` (and `company` when known), so the screens say "Helper" until the receipt. If the Scout's `mention_allowed` is on, also send `display_name` and the vouch line there, so "Asking Runbo." can name them. Never email or phone.
+2. ~~**The Helper's name for the Requester before they accept.**~~ Done by #50 (Helper named at vouch). Original note: `route_vouched.data.helper` carries only `title` (and `company` when known), so the screens say "Helper" until the receipt. If the Scout's `mention_allowed` is on, also send `display_name` and the vouch line there, so "Asking Runbo." can name them. Never email or phone.
 3. ~~A page for the QR path~~ Done: the web serves `/c/<code>` (no change to the QR needed).
 4. **After a Scout declines, a second `scout_picked` arrives.** The run screen cannot restart a step, so the adapter keeps the first Scout. Showing the second hop needs a new screen state; say if the demo should.
 5. **No CORS middleware.** The web proxies through its own server so it does not need it; anything calling Django from another browser origin will fail.
