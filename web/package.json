@@ -11,7 +11,9 @@
     "smoke": "node scripts/smoke-human.mjs",
     "e2e:django": "node scripts/e2e-django.mjs",
     "e2e:mobile": "node scripts/e2e-mobile.mjs",
-    "e2e:django-mobile": "node scripts/e2e-django-mobile.mjs"
+    "e2e:django-mobile": "node scripts/e2e-django-mobile.mjs",
+    "e2e:django-friends": "node scripts/e2e-django-friends.mjs",
+    "e2e:django-signin": "node scripts/e2e-django-signin.mjs"
   },
   "dependencies": {
     "clsx": "^2.1.1",

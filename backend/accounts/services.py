@@ -99,9 +99,14 @@ def confirm_friendship(user: User, friendship_id: int) -> Friendship:
 
 
 def remove_friendship(user: User, friendship_id: int) -> None:
+    """Either side can end it. Consent goes with it, in both directions: becoming friends again later
+    must never bring back a permission nobody was asked about this time."""
     friendship = get_my_friendship(user, friendship_id)
-    friendship.status = Friendship.Status.REMOVED
-    friendship.save(update_fields=["status", "updated_at"])
+    with transaction.atomic():
+        friendship.status = Friendship.Status.REMOVED
+        friendship.save(update_fields=["status", "updated_at"])
+        a, b = friendship.user_a_id, friendship.user_b_id
+        RoutingConsent.objects.filter(Q(scout_id=a, requester_id=b) | Q(scout_id=b, requester_id=a)).delete()
 
 
 def is_confirmed_friend(one: User, two: User) -> bool:
@@ -109,6 +114,16 @@ def is_confirmed_friend(one: User, two: User) -> bool:
         return False
     a, b = Friendship.ordered(one, two)
     return Friendship.objects.filter(user_a=a, user_b=b, status=Friendship.Status.CONFIRMED).exists()
+
+
+def may_set_consent(scout: User, requester: User) -> bool:
+    """A person can decide what a friend may do as soon as they said yes themselves, so the invite page
+    can ask once. It has no effect until the friendship is CONFIRMED: routing checks that separately."""
+    if scout.pk == requester.pk:
+        return False
+    a, b = Friendship.ordered(scout, requester)
+    friendship = Friendship.objects.filter(user_a=a, user_b=b).exclude(status=Friendship.Status.REMOVED).first()
+    return friendship is not None and getattr(friendship, f"confirmed_by_{side(friendship, scout)}")
 
 
 def consent_for(scout: User, requester: User) -> RoutingConsent:
@@ -120,8 +135,8 @@ def consent_for(scout: User, requester: User) -> RoutingConsent:
 
 def set_consent(scout: User, requester_id: int, **flags: bool) -> RoutingConsent:
     requester = User.objects.filter(pk=requester_id).first()
-    if requester is None or not is_confirmed_friend(scout, requester):
-        raise PermissionDenied("You can only set consent for a confirmed friend.")
+    if requester is None or not may_set_consent(scout, requester):
+        raise PermissionDenied("You can only set consent for a friend you said yes to.")
     consent, _ = RoutingConsent.objects.get_or_create(scout=scout, requester=requester)
     for name, value in flags.items():
         setattr(consent, name, value)
