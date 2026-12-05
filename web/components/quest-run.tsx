@@ -87,17 +87,24 @@ export function QuestRun() {
 
     async function play(source: QuestEventSource) {
       let cursor = 0;
+      let beganStep = performance.now();
       for await (const next of source(request, runController.signal)) {
+        const step = steps[cursor];
+        if (next.kind !== step.kind) throw new Error("Unexpected quest event");
+        const remaining = step.duration - (performance.now() - beganStep);
+        if (remaining > 0) await new Promise<void>((resolve) => setTimeout(resolve, remaining));
         if (runController.signal.aborted) return;
-        if (next.kind !== steps[cursor].kind) throw new Error("Unexpected quest event");
         const candidates = next.kind === "scouts_ranked" || next.kind === "helpers_ranked" ? next.candidates : [];
         if (candidates.length) {
           const images = Object.fromEntries(candidates.map((person) => [person.id, candidateArt(person)]));
-          setArtwork((previous) => ({ ...previous, ...images }));
+          setArtwork((previous) => Object.entries(images).some(([id, image]) => previous[id] !== image)
+            ? { ...previous, ...images }
+            : previous);
         }
         setEvents((previous) => [...previous, next]);
         cursor++;
         if (cursor === steps.length) return;
+        beganStep = performance.now();
       }
       if (!runController.signal.aborted) throw new Error("Quest stream ended before the receipt");
     }

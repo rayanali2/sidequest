@@ -37,12 +37,12 @@ export function money(cents: number) {
 }
 
 export const steps = [
-  { kind: "scouts_ranked", label: "Scout match", running: "Finding a Scout" },
-  { kind: "helpers_ranked", label: "Helper match", running: "Finding a Helper" },
-  { kind: "ask_sent", label: "Ask sent", running: "Sending the ask" },
-  { kind: "helper_accepted", label: "Helper accepts", running: "Waiting for the Helper to accept" },
-  { kind: "check_in_confirmed", label: "In-person check-in", running: "Simulating check-in" },
-  { kind: "reward_split", label: "Reward split", running: "Calculating the split" },
+  { kind: "scouts_ranked", label: "Scout match", running: "Finding a Scout", duration: 2600 },
+  { kind: "helpers_ranked", label: "Helper match", running: "Finding a Helper", duration: 2600 },
+  { kind: "ask_sent", label: "Ask sent", running: "Sending the ask", duration: 600 },
+  { kind: "helper_accepted", label: "Helper accepts", running: "Waiting for the Helper to accept", duration: 650 },
+  { kind: "check_in_confirmed", label: "In-person check-in", running: "Simulating check-in", duration: 850 },
+  { kind: "reward_split", label: "Reward split", running: "Calculating the split", duration: 650 },
 ] as const;
 
 export type QuestEvent =
@@ -55,18 +55,17 @@ export type QuestEvent =
 
 export type QuestEventSource = (ask: string, signal: AbortSignal) => AsyncIterable<QuestEvent>;
 
-const fixture: { wait: number; event: QuestEvent }[] = [
-  { wait: 2600, event: { kind: "scouts_ranked", candidates: scouts } },
-  { wait: 2600, event: { kind: "helpers_ranked", candidates: helpers, via: "Maya" } },
-  { wait: 600, event: { kind: "ask_sent", scout: "Maya", helper: "Ari" } },
-  { wait: 650, event: { kind: "helper_accepted", helper: "Ari" } },
-  { wait: 850, event: { kind: "check_in_confirmed", method: "PIN" } },
-  { wait: 650, event: { kind: "reward_split", ...demoReward } },
+const fixture: QuestEvent[] = [
+  { kind: "scouts_ranked", candidates: scouts },
+  { kind: "helpers_ranked", candidates: helpers, via: "Maya" },
+  { kind: "ask_sent", scout: "Maya", helper: "Ari" },
+  { kind: "helper_accepted", helper: "Ari" },
+  { kind: "check_in_confirmed", method: "PIN" },
+  { kind: "reward_split", ...demoReward },
 ];
 
 export const streamDemo: QuestEventSource = async function* (_ask, signal) {
-  for (const { wait, event } of fixture) {
-    await new Promise<void>((resolve) => setTimeout(resolve, wait));
+  for (const event of fixture) {
     if (signal.aborted) return;
     yield event;
   }

@@ -15,6 +15,7 @@ Enter an ask and select **Run quest** once. The run ranks a Scout, finds a Helpe
 Set `ONEAWAY_AGENT_URL` in `.env.local` or in the web server environment to use the agent service. The browser keeps its connection on the OneAway origin, so the agent can run on the same computer over loopback. The web server proxies the agent’s SSE stream to the browser.
 
 The UI falls back to the bundled full run when the agent is unset, unavailable, or does not produce a progress event within three seconds. If the stream breaks halfway through, the fixture replays a complete sample sequence.
+The interface gives each step time to appear, even when the agent sends several events in one batch.
 
 ## Parts to lift
 
