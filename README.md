@@ -8,12 +8,110 @@ Plan and tickets: Linear project **OneAway v5** (team SideQuest). Coordination t
 
 | Folder | What it is |
 | -- | -- |
-| `backend/` | Django + Django REST Framework, served over ASGI (uvicorn) so Server-Sent Events work: auth, contacts, Scout/Helper link APIs, state machines, check-in, completion and reward ledger. |
-| `web/` | Next.js + Tailwind + shadcn: type-or-voice Requester run, field-of-faces route, Scout and Helper pages, receipt, stage view, agent loop view. |
-| `ios/` | SwiftUI Requester app (placeholder for now). Project generated from `ios/project.yml` with XcodeGen. |
+| `backend/` | Django + Django REST Framework, served over ASGI (uvicorn) so Server-Sent Events work: accounts and the friend graph, contacts, quests and their state machine, Scout/Helper link APIs, check-in, completion, the reward ledger and Stripe. `questmaster/` is the AI layer. |
+| `web/` | Next.js: the Requester's run screen and stage view (the demo laptop), and every page a friend, Scout or Helper opens on their phone: friend invite, Scout setup, the Scout and Helper links, QR check-in, receipt. See `web/README.md`. |
+| `ios/` | SwiftUI Requester app: sign in, friends, new quest, live timeline, check-in QR and PIN, receipt. `ios/OneAwayKit/` is its API client. Project generated from `ios/project.yml` with XcodeGen. See `ios/README.md`. |
 | `contract/` | Generated `openapi.yaml` shared by web and iOS. Never edited by hand. |
 | `agent/` | TypeScript stage/demo loop service. This is the stable default demo path; the Django backend is the fuller backend path. |
+| `scripts/` | Local stand-ins (Stripe, Supabase Auth, message delivery), the secrets check, the clean-start check and the iOS sign-in test. |
 | `submission/` | Devpost, pitch, video script, runbook, test evidence, build-in-public drafts, public deployment notes (`deploy.md`). |
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  R["Requester<br/>iOS app"]
+  F["Friend / Scout<br/>phone browser"]
+  H["Helper<br/>phone browser, no account"]
+  WEB["Web<br/>Next.js, web/"]
+  API["Django API<br/>backend/, ASGI"]
+  DB[("Postgres<br/>SQLite locally")]
+  TO["timeouts worker<br/>manage.py run_timeouts"]
+  QM["QuestMaster<br/>Pydantic AI"]
+  SB["Supabase Auth"]
+  EXT["OpenRouter · Exa/Brave<br/>Stripe test mode · Twilio · Resend"]
+  AG["agent/<br/>stage loop service"]
+
+  R -- "REST + live events (SSE), Bearer token" --> API
+  F -- "/invite, /onboarding, /s/token" --> WEB
+  H -- "/h/token, /c/code" --> WEB
+  WEB -- "server-side calls, same origin for the browser" --> API
+  WEB -. "ONEAWAY_BACKEND=agent" .-> AG
+  API --> DB
+  TO --> DB
+  API --> QM
+  QM --> EXT
+  API --> EXT
+  R -. "email + password" .-> SB
+  WEB -. "email + password" .-> SB
+  API -. "verifies tokens (JWKS)" .-> SB
+```
+
+- **Three people, two clients.** The Requester uses the iOS app. Friends and Scouts use the web on their phones (sign in, confirm the friendship, import contacts). Helpers never get an account or an app: they act only through a signed link. The web's run screen at `/` is the Requester's view on the stage laptop.
+- **One API.** Everything goes through the Django API (`/api/...`, described in `contract/openapi.yaml`). The browser only ever talks to the web's own origin; the web server calls Django with the visitor's credentials, so Django needs no CORS. iOS calls Django directly through `ios/OneAwayKit`.
+- **Two backends for the web.** `ONEAWAY_BACKEND=django` (Docker's default) uses the Django API. `agent` (the `npm run dev` default) uses the TypeScript stage service in `agent/`, which runs a scripted quest in one call; it is the fallback for the stage.
+- **Sign-in.** Supabase Auth owns accounts: email and password, no email to confirm. iOS uses the Supabase SDK; the web signs in from its server and keeps the tokens in httpOnly cookies. Django verifies the access token on every call (the project's JWKS, or `SUPABASE_JWT_SECRET`) and creates the user on first sign-in. With no Supabase configured, Debug builds offer seeded test personas (`X-Dev-User`), which Django accepts only in debug mode.
+- **Live updates.** Every step of a quest is an append-only event. Clients follow `GET /api/quests/{id}/events/stream` (Server-Sent Events) and resume with `Last-Event-ID` after a drop.
+- **Work in the background.** The one button returns at once; ranking runs in the background (up to about 45 seconds). The `timeouts` worker fires every deadline (Scout, Helper, check-in), runs the AI stand-ins in demo mode, and retries Stripe calls.
+- **The AI layer (`backend/questmaster/`).** Every model call goes through Pydantic AI on OpenRouter with a typed output, a timeout and a recorded event: screening the ask, the ranking agent (which reads only a candidate pool built in code, and searches the web only where a Scout allowed it), checking the vouch, the stand-ins' words and the receipt summary. Without a key, each call falls back to rules, keyword ranking or a template, so everything still runs.
+- **Messages.** A Scout or Helper link goes by text (Twilio), else email (Resend), else the sender's screen shows a copy link.
+- **Money.** Cash rewards are held on a card in Stripe test mode before anyone is asked, charged when both people confirm, and paid out 80/20 as Transfers. Without a Stripe key the split is a simulated ledger. See [Stripe test mode](#stripe-test-mode).
+
+**What a quest goes through** (`backend/quests/models.py`): `CREATED` → `SCOUTING` (a Scout has the link) → `VOUCHED` (the Scout picked and vouched for a Helper) → `ACCEPTED` (the Helper said yes) → `CHECKED_IN` (they met; remote quests skip this) → `COMPLETED` (both confirmed). `CANCELLED` and `EXPIRED` end it early.
+
+**Who may be asked.** A Requester's Scouts are friends who confirmed the friendship on both sides and switched on "let them find people in my contacts" for that Requester (`RoutingConsent`). Helpers come only from those Scouts' imported contacts, minus anyone on the do-not-contact list. These rules live in code (`backend/quests/routing.py`), not in a prompt.
+
+## User flows
+
+### Requester (iOS app)
+
+1. **Sign in.** Email and password; "New here? Create an account" makes one.
+2. **Add friends.** Friends → share your personal link. A friend opens it, signs in and says yes; you confirm them in the app. A friend can act as your Scout once they've also imported contacts and allowed you to search them.
+3. **Ask.** New quest → type one ask. Optional details: in person or on a call, a time window, a place, and a reward (cash, a thank-you, or free). For cash, the 80/20 split is shown before the button, labeled as test money.
+4. **Press the one button.** With Stripe on, a cash reward is held on a card first (Stripe's own card sheet). Then QuestMaster ranks your friends' contacts and sends the quest to the best Scout. You don't approve each step.
+5. **Watch.** The quest screen is a live timeline: Scout picked, sent, vouched, the Helper's name, the Helper's yes. Steps an AI stand-in answered are marked. You can cancel any time before completion, or change the time and place before check-in.
+6. **Meet.** At the meetup, Check in shows a QR code (with a PIN under it) that the Helper scans. Remote quests skip this.
+7. **Confirm and read the receipt.** Tap "It happened". When the Helper confirms too, the quest completes, the split is written (and charged and paid out, with Stripe on), and the receipt shows the real path, the vouch, the evidence and the split.
+
+### Friend and Scout (web, on their phone)
+
+1. **Accept the invite.** Open the friend link (`/invite/<token>`), sign in or create an account, and say "Yes, we're friends". Choose what this friend may do: search your contacts for them, and name you in invites.
+2. **Set up** (`/onboarding`). Import contacts (Google, LinkedIn's `Connections.csv`, another CSV, or by hand), allow public work lookups if you want, add a mobile number, and connect payouts (Stripe's hosted onboarding, test mode). Friends never see your contacts.
+3. **When you're the Scout.** A text or email brings a link (`/s/<token>`; no sign-in needed). It shows the ask, when and where, your share, and suggested people from your own contacts. Pick one (or search your contacts, or name someone new), write a one-line vouch, and send it: "Send for me", share, or copy. Or decline, and OneAway asks someone else.
+
+### Helper (no account, no app)
+
+1. **Get the ask.** A text or email brings a link (`/h/<token>`) showing the ask, who vouched for you, when and where, and your share.
+2. **Answer.** "Yes, I'll help", "Not this time", or "Don't ask me again". A no goes back to the Scout for someone else.
+3. **Meet.** Scan the Requester's QR code (`/c/<code>`) or type the PIN they read out.
+4. **Confirm and get paid.** Tap "It happened". With Stripe on, "Claim your reward" opens Stripe's hosted onboarding (test mode) and the share is sent.
+
+### When nobody answers
+
+Every human step has a deadline. Without stand-ins, a silent Scout means the next Scout is asked, and a silent Helper sends it back to the Scout. With `STAND_IN_MODE=demo`, an AI stand-in answers instead, labeled on every screen, and the real person can still take over. After 2 Helpers per Scout and 3 Scouts, the quest expires with a plain "no one fits". See [Quest rules the backend enforces](#quest-rules-the-backend-enforces).
+
+### One quest, end to end
+
+```mermaid
+sequenceDiagram
+  actor R as Requester (iOS)
+  participant API as Django + QuestMaster
+  actor S as Scout (web link)
+  actor H as Helper (web link)
+  R->>API: create the quest (the ask is screened)
+  R->>API: hold the cash reward (Stripe test mode, cash quests only)
+  R->>API: run (the one button)
+  API->>API: rank friends' contacts, pick a Scout
+  API-->>S: text or email with the Scout link (/s/...)
+  S->>API: pick a Helper, one-line vouch
+  API-->>H: text or email with the Helper link (/h/...)
+  H->>API: Yes
+  H->>API: check in with the Requester's QR or PIN
+  R->>API: It happened
+  H->>API: It happened
+  API->>API: split 80/20, charge and pay out
+  API-->>R: receipt
+```
 
 ## Getting started
 
