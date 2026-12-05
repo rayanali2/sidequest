@@ -80,6 +80,21 @@ final class RotatingCredentials: CredentialProvider, @unchecked Sendable {
     }
 }
 
+extension Data {
+    /// URLProtocol hands a request's body over as a stream.
+    init(reading stream: InputStream) {
+        self.init()
+        stream.open()
+        defer { stream.close() }
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while stream.hasBytesAvailable {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            if count <= 0 { break }
+            append(buffer, count: count)
+        }
+    }
+}
+
 let base = URL(string: "https://api.oneaway.test")!
 let questID = UUID(uuidString: "2939A96E-AC44-4688-B35A-CAD16C5279B9")!
 

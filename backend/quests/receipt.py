@@ -86,11 +86,11 @@ def _reward(quest: Quest) -> dict:
         return base | {"message": "No reward was allocated for this quest."}
     if quest.is_final:
         ending = "was cancelled" if quest.status == QS.CANCELLED else "expired"
-        return base | {"message": f"No reward was paid: the quest {ending}."}
+        return base | {"message": f"No reward went out: the quest {ending}."}
     split = split_reward(quest.reward_cents, quest.currency, quest.helper_share_pct)
     return base | {
         "message": (
-            f"Paid only when both people confirm: {money_text(split.helper_cents, split.currency)} to the Helper, "
+            f"Released only when both people confirm: {money_text(split.helper_cents, split.currency)} to the Helper, "
             f"{money_text(split.scout_cents, split.currency)} to the Scout ({rail()})."
         )
     }

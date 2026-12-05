@@ -168,7 +168,7 @@ class TransferTests(PayoutsBase):
             card = self.client.get(f"/api/helper/{self.token}").json()
         self.assertEqual({row.status for row in self.rows().values()}, {"ALLOCATED"})
         self.assertEqual(self.stripe.made("transfer"), [])
-        self.assertEqual(card["claim"]["share"]["label"], "Helper share: $16.00 CAD · simulated · Stripe test mode")
+        self.assertEqual(card["claim"]["share"]["label"], "Helper share: $16.00 CAD · simulated")
         self.assertFalse(card["claim"]["can_claim"])
 
 

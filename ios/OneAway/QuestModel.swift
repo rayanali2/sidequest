@@ -108,6 +108,25 @@ final class QuestModel {
         }
     }
 
+    /// "It happened." Confirming twice is one confirmation; the quest completes when the Helper confirms too.
+    func confirm() async {
+        await act {
+            _ = try await self.session.api.confirm(self.quest.id)
+            await self.refresh()
+        }
+    }
+
+    /// Any time before completion. Links stop working, the card hold is released, no reward goes out.
+    func cancel() async {
+        await act { self.quest = try await self.session.api.cancel(self.quest.id) }
+    }
+
+    /// Returns true when the new time was saved.
+    func reschedule(_ changes: Reschedule) async -> Bool {
+        await act { self.quest = try await self.session.api.reschedule(self.quest.id, changes) }
+        return problem == nil
+    }
+
     /// The Scout's link, to send them yourself when email or text didn't go out.
     func loadScoutLink() async {
         scoutLink = try? await session.api.scoutLink(quest.id)

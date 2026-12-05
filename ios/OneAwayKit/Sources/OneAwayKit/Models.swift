@@ -191,6 +191,21 @@ public struct QuestDraft: Encodable, Sendable, Equatable {
     }
 }
 
+/// Only the fields being changed are sent.
+public struct Reschedule: Encodable, Sendable, Equatable {
+    public var windowStart: Date?
+    public var windowEnd: Date?
+    public var location: String?
+    public var callLink: String?
+
+    public init(windowStart: Date? = nil, windowEnd: Date? = nil, location: String? = nil, callLink: String? = nil) {
+        self.windowStart = windowStart
+        self.windowEnd = windowEnd
+        self.location = location
+        self.callLink = callLink
+    }
+}
+
 public struct ScoutLink: Decodable, Sendable, Equatable {
     public struct Scout: Decodable, Sendable, Equatable {
         public let id: Int

@@ -1,6 +1,6 @@
 # OneAway iOS (Requester app)
 
-The SwiftUI app the Requester uses: sign in, see their quests, and (from SID-105 onward) invite friends, press the one button, watch the live timeline, show the QR/PIN and read the receipt. Scouts and Helpers use the web.
+The SwiftUI app the Requester uses: sign in, invite and confirm friends, press the one button, watch the live timeline, show the check-in QR and PIN, confirm it happened, and read the receipt. Scouts and Helpers use the web.
 
 ## Layout
 
@@ -36,10 +36,10 @@ Edit `project.yml`, not the `.xcodeproj`, then run `make ios`. The generated pro
 
 ```sh
 make ios-test        # swift test in ios/OneAwayKit (no simulator, no backend)
-make ios-ui          # real taps in a simulator: create, run, live timeline (needs `make migrate seed backend`)
+make ios-ui          # real taps in a simulator through the whole loop (needs `make migrate seed backend`)
 ```
 
-`make ios-ui` skips itself when no local backend with seeded personas is running.
+`make ios-ui` taps everything the Requester does (new quest, the one button, check-in code, "It happened", receipt, friends) while the test plays the Scout and the Helper over the API. It skips itself when no local backend with seeded personas is running. `make ios-ui SHOTS=/some/folder` also saves a screenshot of each screen there.
 
 Debug builds also take two launch arguments, used by the UI test and handy for screenshots: `--test-persona` signs straight in as the test persona, and `--open <link>` behaves as if that link had opened the app. The links the app understands are `oneaway://quest/<id>` (that quest's screen) and `oneaway://new` (a new quest). A link that arrives before sign-in is held until after it.
 
