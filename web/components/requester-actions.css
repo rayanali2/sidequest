@@ -12,3 +12,11 @@
 .handoff-copy:active, .checkin-confirm:enabled:active { transform: scale(0.98); }
 .checkin-confirm:disabled { opacity: 0.6; cursor: default; }
 .checkin-note { margin: var(--space-3) 0 0; font: 400 var(--text-sm)/1.4 var(--font-ui); color: var(--muted-foreground); text-align: center; }
+
+/* The PIN and its code are one instrument: read it out, or hold it up to be scanned. */
+.pin-dock:has(.invite-qr) { grid-template-columns: auto auto; justify-content: center; align-items: center; }
+.pin-dock:has(.invite-qr) .pin-code { grid-area: 1 / 1; align-self: end; }
+.pin-dock:has(.invite-qr) .checkin-note { grid-area: 2 / 1; align-self: start; }
+.pin-dock .invite-qr { grid-area: 1 / 2 / 3 / 3; flex-direction: column; gap: var(--space-2); margin-left: clamp(1.25rem, 3.5vw, 2.75rem); padding-left: clamp(1.25rem, 3.5vw, 2.75rem); border-left: 1px solid var(--rule); }
+.pin-dock .invite-qr-code { width: clamp(4.25rem, 7vw, 5.5rem); }
+.pin-dock .invite-qr figcaption { font-size: var(--text-xs); }

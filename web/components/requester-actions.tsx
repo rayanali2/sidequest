@@ -119,7 +119,7 @@ export function RequesterCheckIn({ questId, helper, accepted, checkedIn, done }:
       <div className="pin-dock" aria-live="polite">
         <p className="pin-code" aria-label={`PIN ${pin.split("").join(" ")}`}>{pin}</p>
         <p className="checkin-note">Read it to {helper}. {left > 0 ? `Good for ${left}s.` : "Renewing."}</p>
-        {scanUrl && <InviteQr href={scanUrl} label="QR code to check in" caption="Or scan to check in" />}
+        {scanUrl && <InviteQr href={scanUrl} label="QR code to check in" caption="Or scan" />}
       </div>
     );
   }
