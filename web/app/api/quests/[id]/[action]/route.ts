@@ -13,8 +13,10 @@ export const dynamic = "force-dynamic";
 //   cancel        any time before completion: links stop working, no reward goes out, any card hold is released
 //   reschedule    a new time or place, before check-in: {"window_start", "window_end", "location"}
 //   hold          hold the reward on a Stripe test card (test mode only; the server confirms it, no card form)
+//   card          start a hold to be confirmed in Stripe's own card form (Payment Element, test mode):
+//                 returns the PaymentIntent's client secret and the publishable key, nothing else
 //   run           press the one button on a quest that already exists (after the hold)
-const actions = new Set(["scout-link", "checkin-code", "confirm", "cancel", "reschedule", "hold", "run"]);
+const actions = new Set(["scout-link", "checkin-code", "confirm", "cancel", "reschedule", "hold", "card", "run"]);
 // Stripe's own test PaymentMethods: one that works and one that is declined. Never a real card.
 const testCards = new Set(["pm_card_visa", "pm_card_chargeDeclined"]);
 
@@ -31,7 +33,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const wanted = ((await request.json().catch(() => null)) as { test_card?: unknown } | null)?.test_card;
       body = JSON.stringify({ test_card: typeof wanted === "string" && testCards.has(wanted) ? wanted : "pm_card_visa" });
     }
-    const result = await fetch(`${djangoBase()}/api/quests/${uuid}/${action === "hold" ? "payment" : action}`, {
+    const path = action === "hold" || action === "card" ? "payment" : action;
+    const result = await fetch(`${djangoBase()}/api/quests/${uuid}/${path}`, {
       method: "POST",
       headers: { Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}), ...who },
       body: body || undefined,
@@ -39,10 +42,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(8000)]),
     });
     let text = await result.text();
-    if (result.ok && (action === "hold" || action === "run" || action === "reschedule")) {
-      // Only what the screen shows. The quest record and Stripe's client secret stay on the server.
+    if (result.ok && (action === "hold" || action === "card" || action === "run" || action === "reschedule")) {
+      // Only what the screen shows. The quest record stays on the server; the client secret goes to this
+      // requester's browser only for the card form, which is what Stripe designed it for.
       const data = JSON.parse(text || "{}") as Record<string, unknown>;
-      text = JSON.stringify(action === "hold" ? { status: data.status, error: data.error ?? null, message: data.message ?? "" } : { status: data.status });
+      const held = { status: data.status, error: data.error ?? null, message: data.message ?? "" };
+      text = JSON.stringify(
+        action === "hold" ? held
+          : action === "card" ? { ...held, client_secret: data.client_secret ?? null, publishable_key: data.publishable_key ?? null }
+          : { status: data.status },
+      );
     }
     return new Response(text || null, {
       status: result.status,
