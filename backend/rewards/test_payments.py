@@ -324,6 +324,17 @@ class GatewayHttpTests(TestCase):
         FakeStripeApi.routes, FakeStripeApi.seen = {}, []
         self.enterContext(override_settings(STRIPE_API_BASE=f"http://127.0.0.1:{self.server.server_port}"))
 
+    def test_stage_payout_account_sends_what_stripe_needs_to_enable_transfers(self) -> None:
+        account = {"id": "acct_1", "object": "account", "livemode": False, "capabilities": {"transfers": "active"}}
+        FakeStripeApi.routes[("POST", "/v1/accounts")] = (200, account)
+        gateway.create_demo_account(first_name="Test", last_name="Helper", idempotency_key="k", metadata={})
+        form = {key: values[0] for key, values in FakeStripeApi.seen[0]["form"].items()}
+        # Missing either of these, the sandbox leaves the account `transfers: inactive` and refuses every
+        # Transfer with insufficient_capabilities_for_transfer.
+        self.assertTrue(form["business_profile[product_description]"])
+        self.assertEqual(form["individual[relationship][title]"], "Owner")
+        self.assertEqual((form["type"], form["capabilities[transfers][requested]"]), ("custom", "true"))
+
     def test_hold_request_is_manual_capture_keyed_and_version_pinned(self) -> None:
         FakeStripeApi.routes[("POST", "/v1/payment_intents")] = (200, self.INTENT)
         intent = gateway.create_intent(
@@ -336,8 +347,13 @@ class GatewayHttpTests(TestCase):
         self.assertEqual(sent["headers"]["authorization"], "Bearer sk_test_fake")
         form = {key: values[0] for key, values in sent["form"].items()}
         self.assertEqual(
-            {k: form[k] for k in ("amount", "currency", "capture_method", "payment_method_types[0]")},
-            {"amount": "2000", "currency": "cad", "capture_method": "manual", "payment_method_types[0]": "card"},
+            {k: form[k] for k in ("amount", "currency", "capture_method", "allowed_payment_method_types[0]")},
+            {
+                "amount": "2000",
+                "currency": "cad",
+                "capture_method": "manual",
+                "allowed_payment_method_types[0]": "card",
+            },
         )
         self.assertEqual((form["metadata[quest_id]"], form["transfer_group"]), ("q1", "quest_q1"))
 
