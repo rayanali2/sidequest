@@ -32,7 +32,7 @@ The Helper opens a zero-install link, sees who referred them, what is being aske
 
 The quest then moves through explicit states: created, scouting, vouched, accepted, checked in, completed. Completion is not a match or a click — it is the completed favor. The receipt shows the human path, outcome, and split.
 
-For the demo reward, a $20 CAD amount is represented as $16 to the Helper and $4 to the Scout. With an `sk_test_` key, the agent confirms a Stripe test-mode PaymentIntent for 2000 CAD with a Stripe test payment method. On the current sandbox Stripe Connect is disabled, so the $16/$4 split is recorded in the ledger and no Transfers are made. The Transfer path runs only when Connect is enabled or connected-account ids are configured. Test card, no real money.
+For the demo reward, a $20 CAD amount is represented as $16 to the Helper and $4 to the Scout. With an `sk_test_` key, the agent confirms a Stripe test-mode PaymentIntent for 2000 CAD with a Stripe test payment method. Stripe Connect is enabled on the sandbox, so completion makes two test-mode Transfers: 1600 CAD cents to the Helper test account and 400 to the Scout test account. If Stripe errors, the split stays in the ledger. Test card, no real money.
 
 Demo cast disclosure to verify and paste with the final evidence:
 
@@ -54,7 +54,7 @@ Verified rehearsal evidence we can already state:
 
 - `npm run smoke` boots the agent and production web build, drives three browser contexts with real clicks/taps, and passed 8/8 checks in 34.7 seconds from a fresh clone including the initial build.
 - Four agent human-mode browser-driven runs completed in 28.6–34.7 seconds. They used real clicks/taps in three contexts and no shell/API completion of the Helper flow.
-- A Stripe test-mode run confirmed a 2000 CAD PaymentIntent; one live sandbox check completed in 877 ms. Connect was disabled, so the split stayed in the ledger.
+- A Stripe test-mode run confirmed a 2000 CAD PaymentIntent; one live sandbox check completed in 877 ms. A later run on the agent stack made two test Transfers (1600 and 400 CAD cents) to test connected accounts; evidence in `submission/test-evidence.md`.
 - The Django browser-driven run passed end to end in 30.5 seconds in scripted click speed terms: Scout link → vouch → copied Helper link → yes → PIN → both confirmations → receipt.
 - Mobile reliability tests covered double taps, lost answers, offline PIN entry, reconnects, backgrounded tabs, slow 3G, tap targets, input zoom, sideways scroll, and browsers without the Web Speech API. They pass in Chrome emulation; a real iPhone Safari check remains a pre-show requirement.
 
@@ -70,7 +70,7 @@ OneAway separates probabilistic assistance from deterministic trust and state.
 - Scout and Helper links are signed, expiring, role-specific, and zero-install. Acceptance is atomic so two Helpers cannot claim the same active route.
 - When stand-in mode is enabled, an AI stand-in can answer a Scout vouch or Helper acceptance only inside the disclosed time window. The event log records the actor and the UI labels the answer AI stand-in.
 - PIN check-in validates the active route in agent human mode; Django also supports a QR check-in page. Both sides use the mode's intended confirmation path; the PIN is not presented as proof of quality or fraud prevention.
-- Rewards use explicit currency, integer cents, and a visible split. The hackathon money path is Stripe test mode only: test payment method, no real money, ledger split when Connect is unavailable, Transfers only when Connect is enabled/configured.
+- Rewards use explicit currency, integer cents, and a visible split. The hackathon money path is Stripe test mode only: test payment method, no real money, test-mode Transfers to the Helper and Scout test accounts, and a ledger-only split if Stripe errors.
 - The browser never receives the contact book. The stream is redacted to names, roles, reasons, links needed for the demo, and outcome state.
 
 ## Challenges we ran into
@@ -84,8 +84,8 @@ Real build evidence:
 - A live smoke run completed while silently using recordings for two stages: OpenRouter returned an empty draft result, and Grok timed out. The draft model was separated from the ranking model, provider errors were logged, Grok's reasoning effort was reduced, and Grok was moved beside the visible run with its own 30-second budget.
 - Mobile testing exposed real tap and reliability failures: double taps could show “Already taken,” taps before hydration did nothing on slow links, and backgrounded phones could hold half-dead streams. The fixes included idempotent accept/check-in handling, hydration guards, double-tap guards, safe-area/touch hardening, and stream reconnection on visibility/pageshow/online events.
 - A fast scripted Django run exposed a 24-second gap between the Helper's yes and the PIN appearing because the requester screen was still playing earlier reveal pacing. The stream reader now reads ahead in human mode, drops remaining holds after a real yes, and cuts a running reveal quickly.
-- Stripe's sandbox refused to create connected accounts because Connect is not enabled on the account. The product now treats that as an explicit ledger-only path instead of pretending the $16/$4 Transfers happened.
-- The backend still has visible gaps, documented in `submission/backend-gaps.md`: the Helper's name is limited before acceptance in some states, and some decline/replacement branches cannot rewind the run screen. Jimmy's Django Stripe payment/transfer work is still under review in [PR #34](https://github.com/rayanali2/sidequest/pull/34) and is not treated as merged stage infrastructure.
+- Stripe's sandbox first refused to create connected accounts because Connect was not enabled. The product treated that as an explicit ledger-only path instead of pretending the $16/$4 Transfers happened. Connect is now enabled and the Transfers are verified in test mode; the ledger-only path remains the fallback if Stripe errors.
+- The backend still has visible gaps, documented in `submission/backend-gaps.md`: the Helper's name is limited before acceptance in some states, and some decline/replacement branches cannot rewind the run screen. Jimmy's Django Stripe hold/capture/Connect work has landed (#37, #38; PR #34 was closed as superseded), but the demo runs on the agent stack and Django is the backup.
 
 ## Accomplishments that we're proud of
 
@@ -96,7 +96,7 @@ Verified rehearsal accomplishments:
 - The Django stack passed a complete browser-driven quest with Scout, Helper, PIN, both confirmations, and receipt.
 - The mobile reliability suite passed after fixes for double taps, offline/reconnect behavior, hydration timing, slow 3G, touch targets, safe areas, and missing Web Speech support.
 - The design system holds together across the requester, stage, loop, receipt, Scout, Helper, QR, and mobile pages. In headless Chrome on a laptop it sustained 60fps at 1280×800 and 60fps at 390×844 with 3x pixel density and 4x CPU throttling; this was not measured on a physical phone.
-- Stripe test mode was integrated honestly: a live sandbox PaymentIntent confirmed in 877 ms in the recorded check, while Connect's disabled state was handled as ledger-only rather than hidden.
+- Stripe test mode was integrated honestly: a live sandbox PaymentIntent confirmed in 877 ms in the recorded check, and before Connect was enabled the ledger-only state was shown rather than hidden. Connect-enabled test Transfers are now verified.
 
 Real-run accomplishments to insert only after they happen:
 
@@ -115,7 +115,7 @@ Verified build lessons:
 - Real-world mobile flow is the product. Double taps, hydration timing, browser storage, backgrounded tabs, screen lock, venue Wi-Fi, and slow networks matter as much as ranking quality.
 - Face routing made the agent legible. People understand the product faster when they can watch a crowd narrow into a trusted route than when they read a list of tool calls.
 - The under-the-hood loop view is useful as a second screen because the main screen can stay simple while judges can still inspect what the agent did.
-- Stripe test mode is easy to overstate. The honest language is precise: PaymentIntent confirmed, split recorded, Transfers only when Connect is enabled/configured.
+- Stripe test mode is easy to overstate. The honest language is precise: state exactly what the receipt shows: PaymentIntent confirmed, test Transfers made (or split recorded only, if Stripe errored).
 
 Insert only lessons supported by the judged run:
 
@@ -134,7 +134,7 @@ OneAway is designed to continue after the hackathon:
 - Broader permissioned contact import and richer user-controlled relationship context.
 - Safer expansion and rerouting when a Scout declines or cannot find a fit, including the backend branches already documented as gaps.
 - Payment-provider compliance review before any real disbursement, including connected accounts, fees, refunds, disputes, and regulation.
-- Completion of the Django Stripe work after review, then live Connect-enabled test evidence before any Transfer claim.
+- Connect-enabled test evidence on the Django stack as well, before any Transfer claim there.
 - Better abuse controls: rate limits, report/block flows, provenance audits, and anti-spam constraints.
 - Clearer participant controls for when an AI stand-in is allowed, when it is forbidden, and how it is disclosed.
 - Outcome history that improves future Scout ranking without turning people into a universal credit score.

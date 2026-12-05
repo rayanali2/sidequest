@@ -11,7 +11,7 @@ Roles: Rayan narrates and drives the requester flow; Jimmy handles service/evide
 - **Stable rehearsal default:** `agent/` in simulated mode. It always reaches the receipt because AI stand-ins answer the responsive steps; name those stand-ins aloud.
 - **Real-run mode:** `agent/` in `DEMO_MODE=human`. The Helper must use a real phone to accept and enter the PIN. In this mode the agent stack has no Scout page, so `[SCOUT]`'s vouch is a labeled AI stand-in in product state. The Django stack has real Scout (`/s/<token>`) and Helper (`/h/<token>`) pages when a both-human run is available.
 - **What the room sees:** the requester types or speaks one ask; the screen becomes a field of faces; the route comes into focus through the Scout to the Helper. Open `/loop/<questId>` on a second screen for the under-the-hood plan → act → observe loop, or `/stage/<questId>` for the room-sized route view.
-- **Stripe truth:** with an `sk_test_` key the agent confirms a $20 CAD Stripe test PaymentIntent with a Stripe test payment method. On the current sandbox, Stripe Connect is disabled, so the $16 Helper / $4 Scout split is recorded in the ledger and no Transfers are made. Transfers are created only when Connect is enabled or connected-account ids are configured. Never call the split a real payout.
+- **Stripe truth:** with an `sk_test_` key the agent confirms a $20 CAD Stripe test PaymentIntent with a Stripe test payment method. Stripe Connect is enabled on the sandbox, so completion makes two test-mode Transfers: $16 to the Helper and $4 to the Scout test account (verified on the agent stack; see `test-evidence.md`). If Stripe errors, the split stays in the ledger and no Transfers are made. Never call the split a real payout.
 - **Rehearsal evidence you may use:** `npm run smoke` passed from a fresh clone in 34.7 seconds with 8/8 checks; four agent human-mode runs completed in 28.6–34.7 seconds; the Stripe test PaymentIntent confirmed in 1.1 seconds in the recorded test run. Fill real-room numbers only after the judged run.
 
 ## Timing plan
@@ -92,7 +92,7 @@ Stage cue: in agent human mode the requester shows the PIN and the Helper enters
 
 **Jimmy, 2:17–2:35:**
 
-“The deterministic state machine validated token, expiry, acceptance, check-in, and completion: created, scouting, vouched, accepted, checked in, completed. The receipt shows the path and the Stripe test-mode payment. The $20 CAD PaymentIntent is confirmed in test mode. Because Connect is disabled on this sandbox, the $16 Helper / $4 Scout split is recorded in the ledger; Transfers happen only when Connect is enabled. Test card, no real money.”
+“The deterministic state machine validated token, expiry, acceptance, check-in, and completion: created, scouting, vouched, accepted, checked in, completed. The receipt shows the path and the Stripe test-mode payment. The $20 CAD PaymentIntent is confirmed in test mode. Connect is enabled on this sandbox, so the $16 Helper / $4 Scout split goes out as two test-mode Transfers. Test card, no real money.”
 
 ### 2:35–3:25 — AI and evidence
 
@@ -104,11 +104,11 @@ Claude structures the quest, ranks Scouts, and ranks Helpers. Grok can add publi
 
 The stable rehearsal proof is `npm run smoke`: one command boots the agent and production web build, drives three browser contexts with real clicks and taps, and passed 8/8 checks from a fresh clone in 34.7 seconds. The agent human-mode rehearsal completed in 28.6–34.7 seconds across four runs; the Stripe test PaymentIntent confirmed in 1.1 seconds in the test-mode run. The Django browser-driven run also passed end to end.
 
-The remaining gaps are explicit: real iPhone Safari still needs a pre-show check, venue Wi-Fi client isolation can block phone-to-laptop traffic, Auto-Lock can put the Helper phone to sleep, live model latency was not measured without keys, and Stripe Connect is disabled in this sandbox.”
+The remaining gaps are explicit: real iPhone Safari still needs a pre-show check, venue Wi-Fi client isolation can block phone-to-laptop traffic, Auto-Lock can put the Helper phone to sleep, live model latency was not measured without keys.”
 
 Then fill the real-room evidence only if it happened:
 
-“In our judged real run, `[[FILL: number]]` devices completed in `[[FILL: measured time]]`; Helper acceptance took `[[FILL: measured time]]`; the favor was `[[FILL: real outcome]]`; the next step was `[[FILL: real feedback, with permission]]`. Human steps: `[[FILL: exact human steps]]`. AI stand-in steps: `[[FILL: exact stand-in steps or none]]`. Money: Stripe test mode, test card, no real money; PaymentIntent confirmed, split recorded, Transfers only if Connect is enabled.”
+“In our judged real run, `[[FILL: number]]` devices completed in `[[FILL: measured time]]`; Helper acceptance took `[[FILL: measured time]]`; the favor was `[[FILL: real outcome]]`; the next step was `[[FILL: real feedback, with permission]]`. Human steps: `[[FILL: exact human steps]]`. AI stand-in steps: `[[FILL: exact stand-in steps or none]]`. Money: Stripe test mode, test card, no real money; PaymentIntent confirmed, split recorded, test Transfers as shown on the receipt.”
 
 If time is tight, replace that evidence paragraph with:
 
@@ -152,7 +152,7 @@ Use only when the matching failure happens. Never pretend a recording or sample 
 
 ### F. Receipt or reward split does not render
 
-“The reward is intentionally explicit and boring: integer cents, one currency, and a split shown before dispatch. In this demo the Stripe PaymentIntent is test mode with a Stripe test payment method — no real money moves. The current sandbox cannot make Connect Transfers because Connect is disabled, so the split is a ledger record unless Connect is enabled. If the receipt UI stalls, the underlying event log still records the route: requester, Scout vouch, Helper acceptance, check-in, and completion.”
+“The reward is intentionally explicit and boring: integer cents, one currency, and a split shown before dispatch. In this demo the Stripe PaymentIntent is test mode with a Stripe test payment method — no real money moves. Connect is enabled on the sandbox, so the split goes out as two test-mode Transfers; if Stripe errors it stays a ledger record. If the receipt UI stalls, the underlying event log still records the route: requester, Scout vouch, Helper acceptance, check-in, and completion.”
 
 ### G. Wi-Fi drops completely
 
@@ -164,7 +164,7 @@ Use only when the matching failure happens. Never pretend a recording or sample 
 - Do not make market-novelty claims.
 - Do not call a pre-arranged participant random or unsolicited.
 - Do not call Stripe test-mode money real money; say test card, no real money.
-- Do not say the $16/$4 Transfer happened unless Connect was enabled and the receipt shows `tr_...` ids. Otherwise say PaymentIntent confirmed and split recorded.
+- Do not say the $16/$4 Transfers happened unless the receipt shows `tr_...` ids. If Stripe errored, say PaymentIntent confirmed and split recorded.
 - Say “AI stand-in” whenever `[SCOUT]`'s vouch or `[HELPER]`'s acceptance was answered by AI.
 - In agent human mode, do not claim a human Scout vouch: that stack has no Scout page.
 - Do not read implementation details while the screen is progressing.
