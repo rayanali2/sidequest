@@ -19,8 +19,11 @@ class ContactSerializer(serializers.ModelSerializer):
             "tags",
             "source",
             "provenance",
+            "public_profile",
+            "enriched_at",
         ]
-        read_only_fields = ["id", "source", "provenance"]
+        # The cached public work profile and its sources: shown to the Scout who owns the contact only.
+        read_only_fields = ["id", "source", "provenance", "public_profile", "enriched_at"]
 
 
 class ContactCreateSerializer(serializers.Serializer):

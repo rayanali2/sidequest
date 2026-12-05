@@ -33,6 +33,10 @@ class SearchError(Exception):
     pass
 
 
+class RateLimited(SearchError):
+    """The search provider said slow down (HTTP 429): stop this batch and resume later."""
+
+
 def domain_blocked(url: str) -> bool:
     host = (urlparse(url).hostname or "").lower()
     return any(host == d or host.endswith("." + d) for d in BLOCKED_DOMAINS)
@@ -74,6 +78,10 @@ def web_search(query: str, client: httpx.Client | None = None) -> list[dict]:
             response.raise_for_status()
             items = [{"url": r.get("url", ""), "title": r.get("title") or "", "snippet": r.get("description") or ""}
                      for r in response.json().get("web", {}).get("results", [])]  # fmt: skip
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code == 429:
+            raise RateLimited("Web search is rate limited; try again later.") from exc
+        raise SearchError(f"Web search failed (HTTP {exc.response.status_code}).") from exc
     except httpx.HTTPError as exc:
         raise SearchError(f"Web search failed ({type(exc).__name__}).") from exc
     finally:

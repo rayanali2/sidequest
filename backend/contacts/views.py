@@ -19,6 +19,7 @@ from contacts.serializers import (
     ImportResultSerializer,
 )
 from contacts.services import delete_contacts
+from questmaster import enrichment
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 LIST_LIMIT = 200
@@ -97,6 +98,7 @@ def _import(request: Request, parse, source: str) -> Response:
     except importers.ContactImportError as exc:
         raise ValidationError({"file": [str(exc)]}) from exc
     result = importers.upsert_records(request.user, records, source, errors)
+    enrichment.start(request.user)  # background: public work profiles, if the Scout allowed it
     return Response(result.as_dict())
 
 
@@ -137,4 +139,5 @@ def import_google(request: Request) -> Response:
     except importers.ContactImportError as exc:
         raise ValidationError({"provider_token": [str(exc)]}) from exc
     result = importers.upsert_records(request.user, records, Contact.Source.GOOGLE)
+    enrichment.start(request.user)
     return Response(result.as_dict())

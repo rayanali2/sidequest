@@ -1545,10 +1545,20 @@ components:
           readOnly: true
         provenance:
           readOnly: true
+        public_profile:
+          readOnly: true
+          nullable: true
+        enriched_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
       required:
       - display_name
+      - enriched_at
       - id
       - provenance
+      - public_profile
       - source
     ContactCreateRequest:
       type: object

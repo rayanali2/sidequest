@@ -58,8 +58,14 @@ class RankDeps:
         return None
 
 
-def _contact_card(contact: Contact, full: bool = False) -> dict:
+def _profile(contact: Contact) -> dict:
+    """The cached public work profile, unless enrichment marked it low confidence (maybe a namesake)."""
     profile = contact.public_profile or {}
+    return {} if profile.get("confidence") == "low" else profile
+
+
+def _contact_card(contact: Contact, full: bool = False) -> dict:
+    profile = _profile(contact)
     card = {
         "contact_id": contact.pk,
         "name": contact.display_name,
@@ -150,7 +156,7 @@ def _field_value(contact: Contact, name: str) -> str:
     if name == "tags":
         return " ".join(contact.tags or [])
     if name == "public_profile":
-        profile = contact.public_profile or {}
+        profile = _profile(contact)
         return " ".join([profile.get("summary", "")] + list(profile.get("topics") or []))
     return str(getattr(contact, name, "") or "")
 
@@ -163,7 +169,7 @@ def _evidence_ok(evidence: dict, contact: Contact, deps: RankDeps) -> bool:
         return bool(actual) and bool(claimed) and claimed in actual.lower()
     if evidence.get("type") == "web":
         url = evidence.get("url") or ""
-        cached = {s.get("url") for s in (contact.public_profile or {}).get("sources") or []}
+        cached = {s.get("url") for s in _profile(contact).get("sources") or []}
         if url in deps.fetched:
             quote = (evidence.get("quote") or "").strip().lower()
             return bool(quote) and quote in deps.fetched[url].lower()
