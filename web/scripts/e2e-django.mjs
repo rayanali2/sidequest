@@ -12,7 +12,9 @@ if (!origin) {
   console.error("Set DJANGO_WEB_URL to the web origin running with ONEAWAY_BACKEND=django, for example http://192.168.1.20:3000");
   process.exit(2);
 }
-const ask = "Need a camera operator for Saturday";
+// With recorded model answers any ask plays the same run. Against a live model, set E2E_ASK to one the
+// seeded contacts can really help with, e.g. "A 5-minute intro chat with a founder or CEO, at Stan HQ today".
+const ask = process.env.E2E_ASK?.trim() || "Need a camera operator for Saturday";
 const clock = stopwatch();
 const checks = [];
 const check = (name, ok, detail = "") => {
@@ -96,13 +98,23 @@ try {
   await scout.goto(scoutHref, { waitUntil: "domcontentloaded" });
   await scout.locator("#vouch").waitFor({ timeout: 30000 });
   clock.lap("Scout page loaded");
+  // Whoever is suggested first (recorded answers: Runbo Li; a live model decides for itself).
+  const pickedHelper = ((await scout.locator('.pick[aria-pressed="true"] .pick-name').textContent()) ?? "").trim();
+  check("the Scout is offered someone from their own contacts", pickedHelper.length > 0, pickedHelper);
   const vouch = scout.getByRole("button", { name: /^Vouch/ });
   await scout.locator("#vouch").fill("Great at this, and he owes me one.");
   const vouchBox = await vouch.boundingBox();
   check("Vouch button is a >=44px tap target", vouchBox.height >= 44, `${Math.round(vouchBox.height)}px`);
   await vouch.tap();
   const copy = scout.getByRole("button", { name: /Copy the link/ });
-  await copy.waitFor({ timeout: 30000 });
+  // A live model may ask the Scout one question about the vouch. A second tap always goes through.
+  const asked = scout.locator('p.helper-text[role="status"]');
+  await copy.or(asked).first().waitFor({ timeout: 60000 });
+  if (!(await copy.isVisible())) {
+    console.log(`NOTE  QuestMaster asked the Scout: ${(await asked.first().innerText()).slice(0, 120)}`);
+    await vouch.tap();
+    await copy.waitFor({ timeout: 60000 });
+  }
   clock.lap("Scout vouched");
   await copy.tap();
   await scout.getByRole("button", { name: /Link copied|Sent/ }).waitFor({ timeout: 15000 });
@@ -160,7 +172,7 @@ try {
   check("receipt shows a split", /\$\d+\.\d\d/.test(text), text.replace(/\s+/g, " ").slice(0, 160));
   // The receipt is the backend's own record of this quest, not values carried in the link.
   check("receipt is read from the backend by quest id", /\/receipt\?quest=q_[0-9a-f]{16}$/.test(requester.url()), requester.url());
-  check("receipt names the real Scout and Helper", text.includes("Rythm Panchal") && text.includes("Runbo Li"));
+  check("receipt names the real Scout and the Helper they picked", text.includes("Rythm Panchal") && text.includes(pickedHelper), pickedHelper);
   check("receipt shows the Scout's own vouch", text.includes("Great at this, and he owes me one."));
   check("receipt shows the check-in and both confirmations", /Checked in \(PIN\)/.test(text) && (text.match(/confirmed/g) ?? []).length >= 2);
   check("receipt marks every amount as test money", (text.match(/test money/gi) ?? []).length >= 3);
@@ -170,7 +182,9 @@ try {
   // With Stripe on (test keys, or scripts/fake-stripe.py), the Helper claims the share from the same link.
   const claim = helper.getByRole("button", { name: /Claim your reward/ });
   if (await claim.waitFor({ timeout: 8000 }).then(() => true, () => false)) {
-    check("before claiming, the share is shown as unclaimed", /unclaimed/i.test(await helper.locator("body").innerText()));
+    // Right after both confirm the share reads "on its way" while the card is charged; with no account to send it to, it then waits.
+    await helper.getByText(/Helper share: .* · unclaimed/).waitFor({ timeout: 30000 });
+    check("before claiming, the share is shown as unclaimed", true);
     await claim.tap();
     // The local fake finishes onboarding in one redirect. Real Stripe shows its own hosted form, which a person fills in.
     const where = await Promise.race([

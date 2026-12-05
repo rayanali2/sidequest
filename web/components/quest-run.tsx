@@ -15,7 +15,7 @@ import { Masthead } from "@/components/masthead";
 import { NetworkField, type NetworkFieldApi } from "@/components/network-field";
 import { CancelQuest, HoldReward, RequesterCheckIn, ScoutHandoff } from "@/components/requester-actions";
 import { StandIn } from "@/components/stand-in";
-import { HumanRunStopped, PaymentNeeded, RunRefused, onQuestId, onReroute, streamAgent, streamQuest } from "@/lib/agent-stream";
+import { HumanRunStopped, PaymentNeeded, RunRefused, onQuestId, onReroute, setConnectPatience, streamAgent, streamQuest } from "@/lib/agent-stream";
 import type { Beat, FieldInput } from "@/lib/field";
 import type { FacePerson } from "@/lib/people";
 import { createVoice, lines, readMuted, type Voice } from "@/lib/voice";
@@ -98,6 +98,7 @@ export function QuestRun() {
       .then((body: { mode?: unknown; backend?: unknown }) => {
         setAgentMode(body.mode === "human" ? "human" : "simulated");
         setDjango(body.backend === "django");
+        setConnectPatience(body.backend === "django" ? 45000 : 3000);
       })
       .catch(() => undefined);
     onQuestId((id) => {

@@ -4,7 +4,16 @@ import { type Act, type Candidate, type DemoMode, type QuestEvent, type QuestEve
 import { onWake } from "@/lib/wake-lock";
 
 // The agent answers the request headers almost at once.
-const connectLimit = 3000;
+let connectLimit = 3000;
+
+/**
+ * How long to wait for a run to start before giving up on the backend. The agent answers at once, so 3 s
+ * is plenty there. Django creates the quest first, and with a live model that includes screening the ask:
+ * several seconds. Giving up early there played the bundled demo over a quest that was never created.
+ */
+export function setConnectPatience(ms: number) {
+  connectLimit = ms;
+}
 // Longest quiet gap before the invite is out (a stage waiting on a model).
 const searchLimit = 14000;
 // Longest quiet gap once the Helper has the invite (the accept window plus slack).
