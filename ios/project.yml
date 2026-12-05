@@ -13,6 +13,10 @@ packages:
   Supabase:
     url: https://github.com/supabase/supabase-swift
     from: "2.5.0"
+  Stripe:
+    # Stripe's own card form (PaymentSheet). Pinned: card entry is not where to take surprise updates.
+    url: https://github.com/stripe/stripe-ios-spm
+    exactVersion: "26.16.1"
 targets:
   OneAway:
     type: application
@@ -22,6 +26,8 @@ targets:
       - package: OneAwayKit
       - package: Supabase
         product: Supabase
+      - package: Stripe
+        product: StripePaymentSheet
     info:
       path: OneAway/Info.plist
       properties:

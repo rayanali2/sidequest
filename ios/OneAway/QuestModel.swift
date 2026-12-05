@@ -108,6 +108,26 @@ final class QuestModel {
         }
     }
 
+    /// Stripe test mode, with a card typed into Stripe's own form (PaymentSheet). The backend reads the hold
+    /// back from Stripe before anyone is asked, so the run starts only once Stripe says it is held.
+    func holdOnCardAndStart() async {
+        await act {
+            let payment = try await self.session.api.preparePayment(self.quest.id)
+            guard let secret = payment.clientSecret, let key = payment.publishableKey else {
+                throw APIError(status: 0, code: .paymentUnavailable, message: "The card form isn't set up here (no Stripe publishable key). Use the test card.")
+            }
+            switch await CardSheet.present(clientSecret: secret, publishableKey: key) {
+            case .cancelled:
+                return
+            case .failed(let reason):
+                throw APIError(status: 402, code: .paymentDeclined, message: "\(reason) Nothing was held.")
+            case .held:
+                self.quest = try await self.session.api.run(self.quest.id)
+                self.needsCard = false
+            }
+        }
+    }
+
     /// "It happened." Confirming twice is one confirmation; the quest completes when the Helper confirms too.
     func confirm() async {
         await act {
