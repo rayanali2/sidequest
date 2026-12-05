@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AgentTrace } from "@/components/ai/agent-trace";
 import "@/components/ai/ai-native.css";
 import { DraftCard } from "@/components/ai/draft-card";
@@ -9,7 +9,7 @@ import { LoopOverlay, LoopToggle, useLoopKey } from "@/components/ai/loop-diagra
 import { Shortlist } from "@/components/ai/shortlist";
 import { VoiceToggle } from "@/components/ai/voice-toggle";
 import { Composer } from "@/components/composer";
-import { ArrowUpRight, Redo } from "@/components/icons";
+import { ArrowRight, Phone, Redo, Screen } from "@/components/icons";
 import { InviteQr } from "@/components/invite-qr";
 import { Masthead } from "@/components/masthead";
 import { NetworkField, type NetworkFieldApi } from "@/components/network-field";
@@ -25,7 +25,6 @@ import {
   isNote,
   type DemoMode,
   demoLink,
-  money,
   type QuestEvent,
   type QuestEventSource,
   type Resume,
@@ -77,6 +76,10 @@ export function QuestRun() {
   const controller = useRef<AbortController | null>(null);
   const field = useRef<NetworkFieldApi>(null);
   const latest = useRef<{ scout?: Candidate; helper?: Candidate }>({});
+  const echo = useRef<HTMLParagraphElement>(null);
+  // Where the ask sat in the composer when it was sent, so the same words can travel to the top.
+  const travel = useRef<{ left: number; top: number; size: string } | null>(null);
+  const [travelling, setTravelling] = useState(false);
 
   useEffect(() => {
     // A phone cannot open a loopback address, so only offer the code on a LAN or hosted origin.
@@ -122,6 +125,7 @@ export function QuestRun() {
   const active = status === "running" ? steps.find((step) => !events.some((event) => event.kind === step.kind)) : undefined;
   const helperHref = invite ? demoLink("/helper", submittedAsk, { token: invite, scout: scout?.name ?? "Scout", from: requester }) : "";
   const receiptHref = demoLink("/receipt", submittedAsk, {
+    from: requester,
     ...(helper && scout ? { helper: reward?.helperName ?? helper.name, scout: reward?.scoutName ?? scout.name } : {}),
     ...(reward ? { helperPay: String(reward.helper), scoutPay: String(reward.scout) } : {}),
     ...(status === "complete" ? { took: String(seconds) } : {}),
@@ -138,6 +142,23 @@ export function QuestRun() {
     checkedIn: Boolean(checkedIn),
     split: Boolean(reward),
   }), [status, requester, scoutEvent, helperEvent, sent, accepted, checkedIn, reward]);
+
+  // The ask does not fade and reappear: the line the requester wrote shrinks and rises into place.
+  useLayoutEffect(() => {
+    const from = travel.current;
+    const line = echo.current;
+    travel.current = null;
+    if (!from || !line || status !== "running") return;
+    const rest = getComputedStyle(line);
+    if (rest.display === "none") return;
+    line.animate(
+      [
+        { top: `${from.top}px`, left: `${from.left}px`, transform: "translateX(0)", fontSize: from.size, lineHeight: "1.06", color: "#f4f5ed", maxWidth: "100vw" },
+        { top: rest.top, left: "50%", transform: "translateX(-50%)", fontSize: rest.fontSize, lineHeight: "1.4", color: rest.color, maxWidth: rest.maxWidth },
+      ],
+      { duration: 1100, easing: "cubic-bezier(0.76, 0, 0.24, 1)" },
+    );
+  }, [status, submittedAsk]);
 
   function beat(next: Beat) {
     if (next.kind === "locked") {
@@ -180,6 +201,16 @@ export function QuestRun() {
     questRef.current = "";
     setAsk(request);
     setSubmittedAsk(request);
+    // One line of text can travel; a wrapped ask, a phone, or reduced motion simply cross-fades.
+    const area = document.getElementById("ask");
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    travel.current = null;
+    if (area && !still && window.innerWidth >= 768) {
+      const box = area.getBoundingClientRect();
+      const style = getComputedStyle(area);
+      if (box.height <= parseFloat(style.lineHeight) * 1.5) travel.current = { left: box.left, top: box.top, size: style.fontSize };
+    }
+    setTravelling(Boolean(travel.current));
     setStatus("running");
     window.scrollTo(0, 0);
 
@@ -274,15 +305,18 @@ export function QuestRun() {
 
   const running = status !== "ready";
   const finale = Boolean(sent) && !focus;
-  const caption = !running || focus || revealing ? "" : active?.kind === "helpers_ranked" || (scout && !helper && active)
+  // The headline speaks once the Helper is reached, so the caption only narrates the two searches.
+  const caption = !running || focus || revealing || finale ? "" : active?.kind === "helpers_ranked" || (scout && !helper && active)
     ? `Looking through ${firstName(scout?.name ?? "their")}’s network`
     : active?.kind === "scouts_ranked" ? "Looking through your network" : active?.running ?? "";
 
   let headline = "";
   let line = "";
   let lineByAi = false;
+  // The agent's own closing sentence. It is not anyone's words, so it is never set as a quote.
+  let closing = "";
   if (status === "error") headline = stopped === "expired" ? "No one answered in time." : "That run was interrupted.";
-  else if (reward && helper) { headline = `${firstName(helper.name)} said yes.`; line = outcome?.kind === "outcome" ? outcome.text : ""; lineByAi = Boolean(line); }
+  else if (reward && helper) { headline = `${firstName(helper.name)} said yes.`; closing = outcome?.kind === "outcome" ? outcome.text : ""; }
   else if (checkedIn) headline = "Checking in.";
   else if (accepted && helper) { headline = `${firstName(helper.name)} said yes.`; line = accepted.line ?? ""; lineByAi = accepted.by === "demo"; }
   else if (sent && helper) headline = `Asking ${firstName(helper.name)}.`;
@@ -301,23 +335,23 @@ export function QuestRun() {
       <Masthead>
         <div className="masthead-end">
           {running && questId && (
-            <Link className="quiet-link" href={`/stage/${questId}`} target="_blank" rel="noreferrer" prefetch={false}>
-              Stage <ArrowUpRight />
+            <Link className="icon-link" href={`/stage/${questId}`} target="_blank" rel="noreferrer" prefetch={false} aria-label="Stage view" title="Stage view">
+              <Screen />
             </Link>
           )}
           <LoopToggle open={loopOpen} onClick={() => setLoopOpen((open) => !open)} />
           <VoiceToggle muted={muted} onChange={(next) => { voice.current?.setMuted(next); setMuted(next); }} />
           {running && invite && (
-            <Link className="quiet-link" href={helperHref} target="_blank" rel="noreferrer" prefetch={false}>
-              Helper link <ArrowUpRight />
+            <Link className="icon-link" href={helperHref} target="_blank" rel="noreferrer" prefetch={false} aria-label="Helper link" title="Helper link">
+              <Phone />
             </Link>
           )}
-          <span className="meta">{modeLabel}</span>
+          <span className="mode" data-live={human}>{modeLabel}</span>
         </div>
       </Masthead>
 
       <main className="stagefront">
-        <section className="entry" data-hidden={running} inert={running}>
+        <section className="entry" data-hidden={running} data-travel={travelling} inert={running}>
           <h1 className="tagline">You’re closer <span>than you think.</span></h1>
           <Composer value={ask} onChange={setAsk} onSubmit={run} hidden={running} />
         </section>
@@ -326,21 +360,21 @@ export function QuestRun() {
           {status === "running" ? (focus ? `${focus.candidate.name} found` : active?.running ?? "") : status === "complete" ? "Quest complete. Receipt available." : status === "error" ? "The run was interrupted." : ""}
         </p>
 
-        {running && <p className="ask-echo" data-show={!finale}>{submittedAsk}</p>}
+        {running && <p className="ask-echo" ref={echo} data-show={!finale}>{submittedAsk}</p>}
 
         {listing && running && <Shortlist key={listing.who} who={listing.who} candidates={listing.candidates} />}
 
         {focus && (
           <div className="focus" key={focus.candidate.id} data-role={focus.who}>
             <h2 className="focus-name">{focus.candidate.name}</h2>
-            <p className="focus-detail">{[focus.who === "scout" ? "Scout" : "Helper", focus.candidate.detail].filter(Boolean).join(" · ")}</p>
-            {focus.candidate.evidence && <p className="focus-reason">{focus.candidate.evidence}</p>}
+            {(focus.candidate.evidence || focus.candidate.detail) && <p className="focus-reason">{focus.candidate.evidence || focus.candidate.detail}</p>}
           </div>
         )}
 
         <section className="verdict" data-show={(finale || status === "error") && Boolean(headline)} aria-live="polite">
           {headline && <h2 className="verdict-title" key={headline}>{headline}</h2>}
           {line && <p className="verdict-line" key={line}>“{line.replace(/^["“]|["”]$/g, "")}” {lineByAi && <StandIn />}</p>}
+          {closing && <p className="verdict-note" key={closing}>{closing} <StandIn /></p>}
         </section>
 
         {finale && sent && !accepted && status === "running" && (sent.message || sent.vouch) && (
@@ -368,7 +402,7 @@ export function QuestRun() {
 
         <nav className="finish" data-show={status === "complete" || status === "error"} aria-label="Next">
           {status === "complete" && (
-            <Link className="quiet-link" href={receiptHref}>Receipt <ArrowUpRight /></Link>
+            <Link className="button" href={receiptHref}>Receipt <ArrowRight /></Link>
           )}
           {(status === "complete" || status === "error") && (
             <button className="quiet-link" type="button" onClick={again}>Again <Redo /></button>

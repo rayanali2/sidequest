@@ -8,7 +8,8 @@
  */
 
 import { gsap } from "gsap";
-import { type FacePerson, glow, portrait, seeded, silhouetteSprite } from "@/lib/people";
+import { motion } from "@/lib/motion";
+import { crowdSprites, type FacePerson, glow, knownPhoto, portrait, seeded, silhouetteSprite } from "@/lib/people";
 
 export type FieldMode = "idle" | "running" | "complete" | "error";
 
@@ -76,6 +77,9 @@ interface Face {
   tag?: Actor;
   cand: boolean;
   name: string;
+  /** A real person sitting in the crowd, out of focus: their photo file, and the stranger they replaced. */
+  file?: string;
+  base?: HTMLCanvasElement;
   // Projection cache, rewritten each frame.
   sx: number;
   sy: number;
@@ -266,7 +270,8 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
   function formation(actor: Actor) {
     const index = actor === "you" ? 0 : actor === "scout" ? 1 : 2;
     if (portraitMode) {
-      return { x: w * 0.36, y: h * (0.27 + index * 0.25), r: Math.min(w * 0.17, h * 0.085) };
+      // The route keeps to the upper two thirds, so the line under it never lands on a face.
+      return { x: w * 0.36, y: h * (0.25 + index * 0.19), r: Math.min(w * 0.15, h * 0.07) };
     }
     return { x: w * (0.2 + index * 0.3), y: h * 0.46, r: Math.min(w * 0.095, h * 0.17) };
   }
@@ -334,6 +339,8 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
     ambient.forEach((face, i) => {
       const t = (i + again()) / count;
       face.sprite = pool[Math.floor(again() * pool.length)];
+      face.file = undefined;
+      face.base = undefined;
       face.ang = i * 2.399963 + again() * 0.7;
       face.rad = 440 + Math.pow(again(), 0.75) * 900;
       face.z = FIRST_Z + t * SPAN;
@@ -344,13 +351,14 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
     for (const key of Object.keys(actors) as Actor[]) delete actors[key];
     applied = { run: false, scouts: false, helpers: false, invited: false, accepted: false, checkedIn: false, split: false };
     layout();
+    seat();
   }
 
   /** The faces that are on screen now and large enough to read, most prominent first. */
   function prominent(zMin: number, zMax: number, count: number) {
     const picked: Face[] = [];
     const pool2 = faces
-      .filter((face) => !face.tag && !face.cand && face.z >= zMin && face.z <= zMax)
+      .filter((face) => !face.tag && !face.cand && !face.file && face.z >= zMin && face.z <= zMax)
       .map((face) => {
         project(face.x, face.y, face.z);
         const nx = (out.sx - w / 2) / w;
@@ -373,9 +381,53 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
     // Not enough clear faces on a small screen: take the nearest ones left.
     for (const face of faces) {
       if (picked.length >= count) break;
-      if (!face.tag && !face.cand && !picked.includes(face) && face.z >= zMin && face.z <= zMax) picked.push(face);
+      if (!face.tag && !face.cand && !face.file && !picked.includes(face) && face.z >= zMin && face.z <= zMax) picked.push(face);
     }
     return picked;
+  }
+
+  // ---- the people the requester knows, in the crowd ----------------------
+  let crowd: { file: string; sprite: HTMLCanvasElement }[] = [];
+  let crowdAsked = false;
+
+  function unseat(face: Face) {
+    if (face.base) face.sprite = face.base;
+    face.file = undefined;
+    face.base = undefined;
+  }
+
+  /** Give the photographed people the clearest places in the idle field, spaced apart. Only ever between runs. */
+  function seat() {
+    ambient.forEach(unseat);
+    if (!crowd.length || applied.run) return;
+    const rows = ambient
+      .map((face) => {
+        project(face.x, face.y, face.z);
+        return { face, nx: (out.sx - w / 2) / w, ny: (out.sy - h / 2) / h, r: face.size * out.k * 0.5, depth: out.depth };
+      })
+      // Clear of the masthead above and of the strip below, where the steps and the ranking sit.
+      .filter((row) => row.depth > 700 && Math.abs(row.nx) < 0.42 && row.ny > -0.36 && row.ny < 0.2)
+      .sort((a, b) => b.r - a.r);
+    const apart = (a: (typeof rows)[number], b: (typeof rows)[number]) => Math.hypot((a.nx - b.nx) * w, (a.ny - b.ny) * h);
+    const picked: typeof rows = [];
+    for (const row of rows) {
+      if (picked.length >= crowd.length) break;
+      // Well apart from each other, and not behind a nearer stranger.
+      if (picked.some((other) => apart(other, row) < (other.r + row.r) * 2.4)) continue;
+      if (rows.some((other) => other !== row && other.depth < row.depth && apart(other, row) < other.r + row.r * 0.6)) continue;
+      picked.push(row);
+    }
+    picked.forEach((row, i) => {
+      row.face.base = row.face.sprite;
+      row.face.sprite = crowd[i].sprite;
+      row.face.file = crowd[i].file;
+    });
+  }
+
+  /** True when a face is on screen and near enough to read. */
+  function readable(face: Face) {
+    project(face.x, face.y, face.z);
+    return out.depth > 500 && Math.abs((out.sx - w / 2) / w) < 0.46 && Math.abs((out.sy - h / 2) / h) < 0.42;
   }
 
   /** Fly to a vantage a little off the route and above it, looking at the person, so the route reads as a curve. */
@@ -387,13 +439,13 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
     const dz = target.z - to.z;
     const yaw = Math.atan2(dx, dz);
     const pitch = Math.atan2(dy, Math.hypot(dx, dz));
-    timeline.to(cam, { ...to, yaw, pitch, duration: D(seconds), ease: "power3.inOut" }, at);
+    timeline.to(cam, { ...to, yaw, pitch, duration: D(seconds), ease: motion.inOut.gsap }, at);
   }
 
   function hero(timeline: gsap.core.Timeline, at: number, seconds: number, on: boolean) {
     const x = on && !portraitMode ? w * 0.19 : 0;
     const y = on && portraitMode ? -h * 0.13 : 0;
-    timeline.to(shift, { x, y, duration: D(seconds), ease: "power3.inOut" }, at);
+    timeline.to(shift, { x, y, duration: D(seconds), ease: motion.inOut.gsap }, at);
   }
 
   function reveal(who: "scout" | "helper", list: FacePerson[]) {
@@ -401,6 +453,18 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
       const zone = who === "scout" ? [FIRST_Z, anchors.scout.z + 200] : [Math.max(anchors.scout.z + 420, cam.z + 650), anchors.helper.z + 500];
       const slots = prominent(zone[0], zone[1], Math.min(list.length, 5));
       if (!slots.length) return null;
+      // Someone the agent names may already be sitting in the crowd. If we can see them, that same face
+      // comes into focus; if not, they leave the crowd so nobody appears twice.
+      list.forEach((person, i) => {
+        const file = knownPhoto(person);
+        const seated = file ? ambient.find((face) => face.file === file) : undefined;
+        if (!seated) return;
+        if (i < slots.length && seated.z >= zone[0] && seated.z <= zone[1] && readable(seated)) {
+          seated.file = undefined;
+          seated.base = undefined;
+          slots[i] = seated;
+        } else unseat(seated);
+      });
       const target = anchors[who];
       const chosen = slots[0];
       slots.forEach((face, i) => {
@@ -411,7 +475,7 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
       timeline.to(state, { scan: 0, duration: D(0.5), ease: "power2.out" }, 0);
       // 1. The candidates light up, best first.
       slots.forEach((face, i) => {
-        timeline.to(face, { lit: 1, size: face.size * 1.25, duration: D(0.55), ease: "power3.out" }, D(0.15 + i * 0.17));
+        timeline.to(face, { lit: 1, size: face.size * 1.25, duration: D(0.55), ease: motion.out.gsap }, D(0.15 + i * 0.17));
       });
       // 2. Everyone else falls away, then the near misses.
       const fall = faces.filter((face) => !face.cand && !face.tag && face.z >= zone[0] - 60 && face.z <= zone[1] + 120);
@@ -423,7 +487,7 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
       });
       // 3. The chosen one locks in, the camera flies into their network, the route draws.
       const lock = D(1.75);
-      timeline.to(chosen, { x: target.x, y: target.y, z: target.z, size: 290, duration: D(2.3), ease: "power3.inOut" }, lock);
+      timeline.to(chosen, { x: target.x, y: target.y, z: target.z, size: 290, duration: D(2.3), ease: motion.inOut.gsap }, lock);
       timeline.add(() => { chosen.tag = who; actors[who] = chosen; }, lock);
       timeline.to(state, { ...(who === "scout" ? { routeA: 1 } : { routeB: 1 }), duration: D(2.1), ease: "power2.inOut" }, lock + D(0.1));
       fly(timeline, target, lock, 2.3, who === "scout" ? 1 : -1);
@@ -435,7 +499,8 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
       }, lock + D(2.2));
       if (who === "helper") timeline.to(state, { flash: 0, duration: D(1.4), ease: "power2.out" }, lock + D(2.3));
       // 4. Hold on them, then release.
-      const release = lock + D(2.3) + D(2.7);
+      // The hold is reading time, not motion, so reduced motion keeps most of it.
+      const release = lock + D(2.3) + (reduce ? 2.2 : 2.7);
       timeline.add(() => {
         options.onBeat({ kind: "released", who });
         if (who === "scout") { state.hop = 2; }
@@ -456,7 +521,7 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
       const timeline = gsap.timeline();
       timeline.add(() => { pulses.push({ x: "helper", t0: clock, dur: 1.1, max: 1.8, strong: false }); }, 0);
       hero(timeline, 0, 1.2, false);
-      timeline.to(state, { form: 1, youIn: 1, duration: D(1.9), ease: "power3.inOut" }, 0);
+      timeline.to(state, { form: 1, youIn: 1, duration: D(1.9), ease: motion.inOut.gsap }, 0);
       timeline.to(state, { bright: 0.42, duration: D(1.6), ease: "power2.out" }, 0.2);
       timeline.to(state, { waiting: 1, duration: D(0.6) }, D(1.4));
       return timeline;
@@ -467,7 +532,7 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
     enqueue(() => {
       const timeline = gsap.timeline();
       timeline.to(state, { waiting: 0, duration: D(0.4) }, 0);
-      timeline.to(state, { accept: 1, duration: D(1.1), ease: "power3.out" }, 0);
+      timeline.to(state, { accept: 1, duration: D(1.1), ease: motion.out.gsap }, 0);
       timeline.add(() => pulses.push({ x: "helper", t0: clock, dur: 1.4, max: 2.2, strong: true }), D(0.2));
       return timeline;
     });
@@ -476,7 +541,7 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
   function checkIn() {
     enqueue(() => {
       const timeline = gsap.timeline();
-      timeline.to(state, { meet: 1, duration: D(1.5), ease: "power3.inOut" }, 0);
+      timeline.to(state, { meet: 1, duration: D(1.5), ease: motion.inOut.gsap }, 0);
       return timeline;
     });
   }
@@ -492,6 +557,10 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
 
   function update(input: FieldInput) {
     last = input;
+    if (!crowdAsked) {
+      crowdAsked = true;
+      void crowdSprites(input.requester, spriteSize).then((sprites) => { crowd = sprites; seat(); });
+    }
     if (input.mode === "idle" && (applied.run || applied.scouts)) {
       reset();
       gsap.to(state, { bright: reduce ? 0.7 : 0.5, duration: D(0.8) });

@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ArrowRight, ArrowUpRight, Check, Copy } from "@/components/icons";
+import { Closed, Opening } from "@/components/invite-card";
+import { Portrait } from "@/components/portrait";
+import { Route } from "@/components/route";
 import { useKeepAwake } from "@/lib/wake-lock";
 
 type Helper = { contact_id: number; display_name: string; title: string | null; company: string | null };
@@ -15,7 +19,7 @@ type Card = {
 };
 type Phase = "loading" | "gone" | "error" | "open" | "vouched" | "forwarded" | "declined";
 
-const initials = (name: string) => name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase();
+const first = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 const cad = (cents: number, currency = "CAD") => new Intl.NumberFormat("en-CA", { style: "currency", currency }).format(cents / 100);
 
 function when(card: Card) {
@@ -106,77 +110,80 @@ export function ScoutLink({ token }: { token: string }) {
     setPhase("declined");
   }
 
-  if (phase === "loading") return <p className="helper-text" role="status">Opening</p>;
-  if (phase === "gone") return <Closed text={card?.message ?? "This link has moved on."} />;
-  if (phase === "error" || !card) return <Closed text="Couldn’t open this link." />;
+  if (phase === "loading") return <Opening />;
+  if (phase === "gone") return <Closed title={card?.message ?? "This link has moved on."} />;
+  if (phase === "error" || !card) return <Closed title="Couldn’t open this link." hint="Check your connection, then open it again." />;
 
   const share = card.reward.type === "CASH" && card.reward.share_cents !== undefined ? cad(card.reward.share_cents, card.reward.currency) : card.reward.label ?? "";
   const picked = card.suggested_helpers.find((helper) => helper.contact_id === pick);
+  const requester = card.requester.display_name;
+  const vouched = phase === "vouched" || phase === "forwarded";
 
   return (
-    <>
-      <p className="kicker"><span className="signal" aria-hidden="true" /> {card.requester.display_name ?? "A friend"} needs a hand</p>
-      <article className="stub" aria-labelledby="ask-title">
-        <h1 className="display stub-title ask" id="ask-title">{card.quest.ask}</h1>
-        <dl className="stub-detail">
-          <div><dt>When</dt><dd>{when(card)}</dd></div>
-          {card.quest.location && <div><dt>Where</dt><dd>{card.quest.location}</dd></div>}
-          {share && <div><dt>Your share</dt><dd className="amount">{share}</dd></div>}
-        </dl>
+    <article className="stub" aria-labelledby="ask-title">
+      <Route
+        label="Where this goes"
+        stops={[
+          { name: requester ?? "", label: requester ? first(requester) : "A friend", reached: true },
+          { name: "", label: "You", self: true, reached: vouched },
+          { name: picked?.display_name ?? "", label: picked ? first(picked.display_name) : "Someone you know", reached: phase === "forwarded" },
+        ]}
+      />
+      <h1 className="display stub-title ask" id="ask-title">{card.quest.ask}</h1>
+      <p className="lede">{requester ?? "A friend"} needs a hand. Who do you know?</p>
+      <dl className="stub-detail">
+        <div><dt>When</dt><dd>{when(card)}</dd></div>
+        {card.quest.location && <div><dt>Where</dt><dd>{card.quest.location}</dd></div>}
+        {share && <div><dt>Your share</dt><dd className="amount">{share}</dd></div>}
+      </dl>
 
-        {phase === "open" && (
-          <>
-            {card.suggested_helpers.length > 0 && (
-              <ul className="pick-list" aria-label="Who could help">
-                {card.suggested_helpers.map((helper) => (
-                  <li key={helper.contact_id}>
-                    <button type="button" className="pick" aria-pressed={pick === helper.contact_id} onClick={() => setPick(helper.contact_id)}>
-                      <span className="pick-face" aria-hidden="true">{initials(helper.display_name)}</span>
-                      <span className="pick-name">{helper.display_name}</span>
-                      <span className="pick-title">{[helper.title, helper.company].filter(Boolean).join(" · ")}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <form className="pin-form" onSubmit={(event) => { event.preventDefault(); void sendVouch(); }}>
-              <label className="sr-only" htmlFor="vouch">Your word for {picked?.display_name ?? "them"}</label>
-              <input id="vouch" className="pin-input vouch-input" maxLength={280} placeholder={picked ? `One line for ${picked.display_name.split(" ")[0]}` : "One line"} value={vouch} onChange={(event) => setVouch(event.target.value)} />
-              <button className="button" type="submit" disabled={busy || pick === null || !vouch.trim()}>
-                Vouch<span aria-hidden="true">↗</span>
-              </button>
-            </form>
-            <div className="quiet-row">
-              <button type="button" className="quiet" disabled={busy} onClick={() => void decline("cant_help")}>Can’t help</button>
-              <button type="button" className="quiet" disabled={busy} onClick={() => void decline("no_fit")}>Not my crowd</button>
-            </div>
-          </>
-        )}
-
-        {phase === "vouched" && (
-          <div className="pin-form">
-            <p className="kicker"><span className="signal" aria-hidden="true" /> Vouched for {picked?.display_name}</p>
-            <button className="button" type="button" disabled={busy} onClick={() => void send("SEND_FOR_ME")}>Send it for me<span aria-hidden="true">↗</span></button>
-            <button className="button quiet-button" type="button" disabled={busy} onClick={() => void send("SHARE")}>Share the link<span aria-hidden="true">↗</span></button>
-            <button className="button quiet-button" type="button" disabled={busy} onClick={() => void send("COPY")}>Copy the link<span aria-hidden="true">⧉</span></button>
+      {phase === "open" && (
+        <div className="actions">
+          {card.suggested_helpers.length > 0 && (
+            <ul className="pick-list" aria-label="Who could help">
+              {card.suggested_helpers.map((helper) => (
+                <li key={helper.contact_id}>
+                  <button type="button" className="pick" aria-pressed={pick === helper.contact_id} onClick={() => setPick(helper.contact_id)}>
+                    <Portrait name={helper.display_name} lit={pick === helper.contact_id} />
+                    <span className="pick-name">{helper.display_name}</span>
+                    {(helper.title || helper.company) && <span className="pick-title">{[helper.title, helper.company].filter(Boolean).join(" · ")}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <form className="pin-form" onSubmit={(event) => { event.preventDefault(); void sendVouch(); }}>
+            <label className="sr-only" htmlFor="vouch">Your word for {picked?.display_name ?? "them"}</label>
+            <input id="vouch" className="pin-input vouch-input" maxLength={280} placeholder={picked ? `One line for ${first(picked.display_name)}` : "One line"} value={vouch} onChange={(event) => setVouch(event.target.value)} />
+            <button className="button" type="submit" disabled={busy || pick === null || !vouch.trim()}>
+              Vouch <ArrowRight />
+            </button>
+          </form>
+          <div className="quiet-row">
+            <button type="button" className="quiet" disabled={busy} onClick={() => void decline("cant_help")}>Can’t help</button>
+            <button type="button" className="quiet" disabled={busy} onClick={() => void decline("no_fit")}>Not my crowd</button>
           </div>
-        )}
+        </div>
+      )}
 
-        {phase === "forwarded" && (
-          <button className="button" data-accepted="true" type="button" disabled>
-            {copied ? "Link copied" : "Sent"}<span aria-hidden="true">✓</span>
-          </button>
-        )}
-        {phase === "forwarded" && link && channelUsed !== "SEND_FOR_ME" && (
-          <p className="helper-text">Didn’t copy? <a className="quiet-link" href={new URL(link, "http://x").pathname} target="_blank" rel="noreferrer">Helper link</a></p>
-        )}
-        {phase === "declined" && <p className="helper-text" role="status">Thanks. We’ll try someone else.</p>}
-        {note && <p className="helper-text" role="status">{note}</p>}
-      </article>
-    </>
+      {phase === "vouched" && (
+        <div className="actions">
+          <button className="button" type="button" disabled={busy} onClick={() => void send("SEND_FOR_ME")}>Send it for me <ArrowRight /></button>
+          <button className="button quiet-button" type="button" disabled={busy} onClick={() => void send("SHARE")}>Share the link <ArrowRight /></button>
+          <button className="button quiet-button" type="button" disabled={busy} onClick={() => void send("COPY")}>Copy the link <Copy /></button>
+        </div>
+      )}
+
+      {phase === "forwarded" && (
+        <button className="button" data-accepted="true" type="button" disabled>
+          {copied ? "Link copied" : "Sent"} <Check />
+        </button>
+      )}
+      {phase === "forwarded" && link && channelUsed !== "SEND_FOR_ME" && (
+        <p className="helper-text">Didn’t copy? <a className="quiet-link" href={new URL(link, "http://x").pathname} target="_blank" rel="noreferrer">Helper link <ArrowUpRight /></a></p>
+      )}
+      {phase === "declined" && <p className="helper-text" role="status">Thanks. We’ll try someone else.</p>}
+      {note && <p className="helper-text" role="status">{note}</p>}
+    </article>
   );
-}
-
-function Closed({ text }: { text: string }) {
-  return <article className="stub"><h1 className="display stub-title">{text}</h1></article>;
 }

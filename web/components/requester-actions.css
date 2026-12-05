@@ -1,9 +1,22 @@
-/* The requester's Scout link and check-in moments (Django runs). Uses the page's own tokens. */
-.handoff { position: fixed; z-index: 4; left: var(--space-page, 1.25rem); right: var(--space-page, 1.25rem); bottom: 6.25rem; display: grid; gap: 0.5rem; justify-items: center; text-align: center; animation: reveal-rise 600ms var(--ease) both; }
-.handoff-title { margin: 0; font: 500 0.6875rem/1.4 var(--font-label); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted-foreground); }
-.handoff-row { display: flex; align-items: center; gap: 0.6rem; max-width: 100%; }
-.handoff-link { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 0.875rem/1.4 var(--font-label); color: var(--foreground); text-decoration: underline; text-underline-offset: 0.2em; }
-.handoff-copy, .checkin-confirm { appearance: none; cursor: pointer; font: 600 0.8125rem/1 var(--font-ui); padding: 0.55rem 0.9rem; border-radius: 999px; border: 1px solid var(--accent); background: transparent; color: var(--accent); }
-.checkin-confirm { font-size: 1rem; padding: 0.8rem 1.6rem; background: var(--accent); color: var(--background); }
+/* The requester's Scout link and check-in moments (Django runs). Set from the page's own tokens (app/globals.css). */
+.handoff { position: fixed; z-index: 4; left: var(--space-page); right: var(--space-page); bottom: 6.25rem; display: grid; gap: var(--space-3); justify-items: center; text-align: center; animation: reveal-rise var(--dur-3) var(--ease) both; }
+.handoff-title { margin: 0; font: 400 var(--text-lg)/1.3 var(--font-display); color: var(--foreground); }
+.handoff-row { display: flex; align-items: center; gap: var(--space-3); max-width: 100%; }
+.handoff-link { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 var(--text-sm)/1.4 var(--font-ui); color: var(--muted-foreground); text-decoration: underline; text-decoration-color: var(--control-edge); text-underline-offset: 0.25em; }
+.handoff-link:hover { color: var(--foreground); }
+.handoff-copy, .checkin-confirm { appearance: none; cursor: pointer; border: 0; border-radius: var(--radius-pill); font: 600 var(--text-sm)/1 var(--font-ui); letter-spacing: var(--tracking-ui); transition: background-color var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease), transform var(--dur-1) var(--ease); }
+.handoff-copy { min-height: 2.25rem; padding: 0 var(--space-4); background: transparent; color: var(--foreground); box-shadow: inset 0 0 0 1px var(--control-edge); }
+.handoff-copy:hover { background: var(--surface-raised); box-shadow: inset 0 0 0 1px var(--muted-foreground); }
+.checkin-confirm { min-height: var(--control-height); padding: 0 var(--space-6); font-size: var(--text-base); background: var(--accent); color: var(--on-accent); }
+.checkin-confirm:enabled:hover { background: var(--accent-hover); }
+.handoff-copy:active, .checkin-confirm:enabled:active { transform: scale(0.98); }
 .checkin-confirm:disabled { opacity: 0.6; cursor: default; }
-.checkin-note { margin: 0.6rem 0 0; font: 500 0.875rem/1.4 var(--font-ui); color: var(--muted-foreground); text-align: center; }
+.checkin-note { margin: var(--space-3) 0 0; font: 400 var(--text-sm)/1.4 var(--font-ui); color: var(--muted-foreground); text-align: center; }
+
+/* The PIN and its code are one instrument: read it out, or hold it up to be scanned. */
+.pin-dock:has(.invite-qr) { grid-template-columns: auto auto; justify-content: center; align-items: center; }
+.pin-dock:has(.invite-qr) .pin-code { grid-area: 1 / 1; align-self: end; }
+.pin-dock:has(.invite-qr) .checkin-note { grid-area: 2 / 1; align-self: start; }
+.pin-dock .invite-qr { grid-area: 1 / 2 / 3 / 3; flex-direction: column; gap: var(--space-2); margin-left: clamp(1.25rem, 3.5vw, 2.75rem); padding-left: clamp(1.25rem, 3.5vw, 2.75rem); border-left: 1px solid var(--rule); }
+.pin-dock .invite-qr-code { width: clamp(4.25rem, 7vw, 5.5rem); }
+.pin-dock .invite-qr figcaption { font-size: var(--text-xs); }

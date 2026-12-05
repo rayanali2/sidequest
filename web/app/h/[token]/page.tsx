@@ -7,7 +7,7 @@ export default async function HelperTokenPage({ params }: { params: Promise<{ to
   const { token } = await params;
   return (
     <>
-      <Masthead><span className="meta">Helper</span></Masthead>
+      <Masthead />
       <main className="stub-shell" data-screen="helper">
         <HelperLink token={token} />
       </main>

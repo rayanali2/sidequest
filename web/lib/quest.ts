@@ -43,14 +43,18 @@ export interface Candidate {
   score?: number;
 }
 
+// The bundled run names only real people (their photos are in public/people/). Nothing is made up about the
+// runners-up: they are people the requester knows, and the screen shows their name and face, no claims.
 const scouts: Candidate[] = [
-  { id: "rythm", name: "Rythm Panchal", role: "Scout", rank: 1, evidence: "Rayan's friend, and works with Runbo Li.", detail: "Magic Hour" },
-  { id: "samir", name: "Samir Adeyemi", role: "Scout", rank: 2, evidence: "Builds hardware and knows no CEOs.", detail: "Engineer · Campus Robotics" },
+  { id: "rythm", name: "Rythm Panchal", role: "Scout", rank: 1, evidence: "Rayan's friend, and works with Runbo Li.", detail: "Magic Hour", photo: "rythm.png" },
+  { id: "nitya", name: "Nitya", role: "Scout", rank: 2, evidence: "", detail: "", photo: "nitya.png" },
+  { id: "jack", name: "Jack", role: "Scout", rank: 3, evidence: "", detail: "", photo: "jack.jpg" },
+  { id: "jay", name: "Jay", role: "Scout", rank: 4, evidence: "", detail: "", photo: "jay.png" },
+  { id: "sammy", name: "Sammy", role: "Scout", rank: 5, evidence: "", detail: "", photo: "sammy.png" },
 ];
 
 const helpers: Candidate[] = [
-  { id: "runbo", name: "Runbo Li", role: "Helper", rank: 1, evidence: "CEO of Magic Hour, in Rythm's own contacts.", detail: "CEO · Magic Hour" },
-  { id: "helen", name: "Helen Ward", role: "Helper", rank: 2, evidence: "Designs product and has no line to a CEO.", detail: "Designer · Freelance" },
+  { id: "runbo", name: "Runbo Li", role: "Helper", rank: 1, evidence: "CEO of Magic Hour, in Rythm's own contacts.", detail: "CEO · Magic Hour", photo: "runbo.jpg" },
 ];
 
 export const demoCandidates = [...scouts, ...helpers];

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { LoopOverlay, LoopToggle, useLoopKey } from "@/components/ai/loop-diagram";
 import "@/components/ai/ai-native.css";
+import { Mark } from "@/components/icons";
+import { Route } from "@/components/route";
 import { StandIn } from "@/components/stand-in";
 import { createFrameMapper } from "@/lib/agent-stream";
 import { readEventStream } from "@/lib/event-stream";
@@ -72,14 +74,15 @@ export function StageView({ questId }: { questId: string }) {
   let headline = "Finding a Scout";
   let detail = "";
   let standIn = false;
+  let quote = false;
   if (link === "missing") { headline = "No quest here"; detail = ""; }
   else if (stop && !reward) { headline = stop === "expired" ? "No one answered" : "Stopped"; detail = ""; }
-  else if (reward) { headline = `${helper?.name ?? "The Helper"} said yes.`; detail = `${money(reward.helper)} · ${money(reward.scout)}`; }
+  else if (reward) { headline = `${helper?.name ?? "The Helper"} said yes.`; detail = ""; }
   else if (checkedIn) { headline = "Checking in"; detail = ""; }
-  else if (accepted) { headline = `${accepted.helper} said yes.`; detail = accepted.line ?? ""; standIn = accepted.by === "demo"; }
-  else if (sent) { headline = `Waiting for ${sent.helper}`; detail = sent.vouch ? `“${sent.vouch}”` : ""; standIn = Boolean(sent.vouch); }
-  else if (helper) { headline = helper.name; detail = helper.detail || helper.evidence; }
-  else if (scout) { headline = scout.name; detail = scout.detail || scout.evidence; }
+  else if (accepted) { headline = `${accepted.helper} said yes.`; detail = accepted.line ? `“${accepted.line.replace(/^["“]|["”]$/g, "")}”` : ""; standIn = accepted.by === "demo"; quote = Boolean(detail); }
+  else if (sent) { headline = `Waiting for ${sent.helper}`; detail = sent.vouch ? `“${sent.vouch.replace(/^["“]|["”]$/g, "")}”` : ""; standIn = Boolean(sent.vouch); quote = Boolean(detail); }
+  else if (helper) { headline = helper.name; detail = helper.evidence || helper.detail; }
+  else if (scout) { headline = scout.name; detail = scout.evidence || scout.detail; }
 
   const reached = [true, Boolean(scout), Boolean(helper)];
   const lit = steps.map((step) => events.some((event) => event.kind === step.kind));
@@ -87,31 +90,27 @@ export function StageView({ questId }: { questId: string }) {
   return (
     <main className="stage" data-link={link} data-done={done}>
       <header className="stage-top">
-        <Link className="brand" href="/"><span className="brand-mark" aria-hidden="true">↗</span>oneaway.</Link>
-        <div className="stage-end" style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+        <Link className="brand" href="/" aria-label="OneAway, home"><Mark /><span>oneaway.</span></Link>
+        <div className="masthead-end">
           <LoopToggle open={loopOpen} onClick={() => setLoopOpen((open) => !open)} />
-          <p className="meta stage-state"><span className="signal" aria-hidden="true" />{link === "missing" ? "Not found" : sent?.mode === "human" ? "Live run" : "Simulated demo"}</p>
+          <p className="mode" data-live={link === "live" && !done}>{link === "missing" ? "Not found" : sent?.mode === "human" ? "Live run" : "Simulated demo"}</p>
         </div>
       </header>
 
       <section className="stage-hero" aria-live="polite">
         <h1 className="stage-headline" key={headline}>{headline}</h1>
-        {detail && <p className="stage-detail" key={detail}>{detail}{standIn && <> <StandIn /></>}</p>}
+        {/* Always there, so the headline does not jump when a line arrives under it. */}
+        <p className="stage-detail" data-voice={quote ? "quote" : "plain"} key={detail}>{detail}{detail && standIn && <> <StandIn /></>}</p>
       </section>
 
-      <ol className="stage-route" aria-label="Quest route">
-        {[
-          { name: "You", sub: "Requester" },
-          { name: scout?.name ?? "Scout", sub: "1st degree" },
-          { name: helper?.name ?? "Helper", sub: "2nd degree" },
-        ].map((stop, index) => (
-          <li key={index} data-reached={reached[index]}>
-            <span className="stage-node" aria-hidden="true" />
-            <span className="stage-name">{stop.name}</span>
-            <small>{stop.sub}</small>
-          </li>
-        ))}
-      </ol>
+      <Route
+        label="Quest route"
+        stops={[
+          { name: sent?.requester || "Rayan", label: "You", reached: reached[0] },
+          { name: scout?.name ?? "", label: scout?.name ?? "Scout", note: reward ? money(reward.scout) : undefined, reached: reached[1] },
+          { name: helper?.name ?? "", label: helper?.name ?? "Helper", note: reward ? money(reward.helper) : undefined, reached: reached[2] },
+        ]}
+      />
 
       <ol className="stage-steps" aria-label="Quest steps">
         {steps.map((step, index) => (
