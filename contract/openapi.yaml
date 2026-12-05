@@ -1,0 +1,97 @@
+openapi: 3.0.3
+info:
+  title: OneAway API
+  version: 0.1.0
+  description: Requester → Scout → Helper. Every non-2xx response uses ErrorEnvelope.
+paths:
+  /api/health:
+    get:
+      operationId: health
+      description: Liveness + database check for docker compose and the demo runbook.
+      tags:
+      - system
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+          description: ''
+components:
+  schemas:
+    DatabaseEnum:
+      enum:
+      - ok
+      - unreachable
+      type: string
+      description: |-
+        * `ok` - ok
+        * `unreachable` - unreachable
+    Health:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/StatusEnum'
+        database:
+          $ref: '#/components/schemas/DatabaseEnum'
+      required:
+      - database
+      - status
+    StatusEnum:
+      enum:
+      - ok
+      - error
+      type: string
+      description: |-
+        * `ok` - ok
+        * `error` - error
+    ErrorCode:
+      type: string
+      enum:
+      - VALIDATION_ERROR
+      - UNAUTHENTICATED
+      - PERMISSION_DENIED
+      - NOT_FOUND
+      - METHOD_NOT_ALLOWED
+      - RATE_LIMITED
+      - SERVER_ERROR
+      - INVALID_TRANSITION
+      - LINK_EXPIRED
+      - ALREADY_FILLED
+      - PIN_LOCKED
+      - CONSENT_MISSING
+      - SCREENING_REJECTED
+      description: Machine-readable error code. See backend/core/errors.py.
+    ErrorEnvelope:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          required:
+          - code
+          - message
+          - fields
+          properties:
+            code:
+              $ref: '#/components/schemas/ErrorCode'
+            message:
+              type: string
+              description: Human-readable, safe to show.
+            fields:
+              type: object
+              additionalProperties:
+                type: array
+                items:
+                  type: string
+              description: Per-field validation messages (VALIDATION_ERROR only).
+      description: Shape of every non-2xx API response.
