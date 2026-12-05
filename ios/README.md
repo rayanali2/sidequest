@@ -31,7 +31,7 @@ To use real sign-in or a real phone, copy `Config/Local.xcconfig.example` to `Co
 - `SUPABASE_URL` and `SUPABASE_ANON_KEY`: both are public by design. No server key ever goes in the app.
 - `DEVELOPMENT_TEAM`: your Apple team, to install on a device.
 
-In Supabase, add `oneaway://auth-callback` to the allowed redirect URLs (Google sign-in returns through it) and enable the Apple, Google and Email providers (SID-49).
+With Supabase set, the app signs people in with an email and a password; "New here? Create an account" makes one. In Supabase, keep the Email provider on and turn "Confirm email" off (Authentication → Sign In / Providers), so a new account works at once with no email sent. There's no Apple or Google sign-in in the app.
 
 Edit `project.yml`, not the `.xcodeproj`, then run `make ios`. The generated project is committed so it opens without XcodeGen.
 
@@ -40,7 +40,10 @@ Edit `project.yml`, not the `.xcodeproj`, then run `make ios`. The generated pro
 ```sh
 make ios-test        # swift test in ios/OneAwayKit (no simulator, no backend)
 make ios-ui          # real taps in a simulator through the whole loop (needs `make migrate seed`, then `make backend-offline` running)
+make ios-ui-signin   # real taps through email + password sign-in; starts its own fake Supabase and key-free backend
 ```
+
+`make ios-ui-signin` makes an account, signs out, tries the same address again and a wrong password, then signs back in, all against `scripts/fake-supabase.py`, never your real Supabase project. Any other test run skips it.
 
 `make ios-ui` taps everything the Requester does (new quest, the one button, check-in code, "It happened", receipt, friends) while the test plays the Scout and the Helper over the API. It skips itself when no local backend with seeded personas is running. `make ios-ui SHOTS=/some/folder` also saves a screenshot of each screen there.
 

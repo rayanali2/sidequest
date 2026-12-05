@@ -78,24 +78,17 @@ final class SessionStore {
 
     // MARK: Signing in
 
-    func sendCode(to email: String) async throws {
-        try await requireSupabase().auth.signInWithOTP(email: email)
-    }
-
-    func verify(code: String, for email: String) async throws {
-        try await requireSupabase().auth.verifyOTP(email: email, token: code, type: .email)
+    func signIn(email: String, password: String) async throws {
+        try await requireSupabase().auth.signIn(email: email, password: password)
         await loadMe()
     }
 
-    func signInWithApple(idToken: String, nonce: String) async throws {
-        try await requireSupabase().auth.signInWithIdToken(
-            credentials: OpenIDConnectCredentials(provider: .apple, idToken: idToken, nonce: nonce)
-        )
-        await loadMe()
-    }
-
-    func signInWithGoogle() async throws {
-        try await requireSupabase().auth.signInWithOAuth(provider: .google, redirectTo: SessionStore.callbackURL)
+    /// The Supabase project has "Confirm email" off, so a new account comes back already signed in.
+    func signUp(email: String, password: String) async throws {
+        let response = try await requireSupabase().auth.signUp(email: email, password: password)
+        guard response.session != nil else {
+            throw APIError(status: 0, code: .unknown, message: "Account made, but the server wants the email confirmed first. Turn off “Confirm email” in Supabase, then sign in.")
+        }
         await loadMe()
     }
 
@@ -118,16 +111,10 @@ final class SessionStore {
         Task { await signOut() }
     }
 
-    /// Sign-in callbacks come back through the app's URL scheme; anything else waits for sign-in.
+    /// Invite and check-in links wait here until the person is signed in.
     func open(_ url: URL) {
-        if url.host == SessionStore.callbackURL.host {
-            supabase?.auth.handle(url)
-        } else {
-            pendingLink = url
-        }
+        pendingLink = url
     }
-
-    static let callbackURL = URL(string: "oneaway://auth-callback")!
 
     private func requireSupabase() throws -> SupabaseClient {
         guard let supabase else {
