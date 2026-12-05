@@ -81,6 +81,15 @@ export function extractOutputText(raw: unknown): string {
   const first = choices[0] as Record<string, unknown> | undefined;
   const message = first?.message as Record<string, unknown> | undefined;
   if (typeof message?.content === "string") return message.content;
+  if (Array.isArray(message?.content)) {
+    // Some providers return the reply as typed parts instead of one string.
+    const parts = message.content.flatMap((part: unknown) => {
+      if (typeof part === "string") return [part];
+      const text = part && typeof part === "object" ? (part as Record<string, unknown>).text : undefined;
+      return typeof text === "string" ? [text] : [];
+    });
+    return parts.join("");
+  }
   return "";
 }
 

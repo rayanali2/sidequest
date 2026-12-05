@@ -26,17 +26,18 @@ export interface Candidate {
   evidence: string;
   /** Role and company, for example "Founder · Example Studio". */
   detail: string;
-  colour: string;
+  /** A file name in web/public/people/. Without one the screen draws a monogram. */
+  photo?: string;
 }
 
 const scouts: Candidate[] = [
-  { id: "rythm", name: "Rythm Panchal", role: "Scout", rank: 1, evidence: "Rayan's friend, and works with Runbo Li.", detail: "Magic Hour", colour: "#cced95" },
-  { id: "samir", name: "Samir Adeyemi", role: "Scout", rank: 2, evidence: "Builds hardware and knows no CEOs.", detail: "Engineer · Campus Robotics", colour: "#adb6f1" },
+  { id: "rythm", name: "Rythm Panchal", role: "Scout", rank: 1, evidence: "Rayan's friend, and works with Runbo Li.", detail: "Magic Hour" },
+  { id: "samir", name: "Samir Adeyemi", role: "Scout", rank: 2, evidence: "Builds hardware and knows no CEOs.", detail: "Engineer · Campus Robotics" },
 ];
 
 const helpers: Candidate[] = [
-  { id: "runbo", name: "Runbo Li", role: "Helper", rank: 1, evidence: "CEO of Magic Hour, in Rythm's own contacts.", detail: "CEO · Magic Hour", colour: "#efac92" },
-  { id: "helen", name: "Helen Ward", role: "Helper", rank: 2, evidence: "Designs product and has no line to a CEO.", detail: "Designer · Freelance", colour: "#e9d8ad" },
+  { id: "runbo", name: "Runbo Li", role: "Helper", rank: 1, evidence: "CEO of Magic Hour, in Rythm's own contacts.", detail: "CEO · Magic Hour" },
+  { id: "helen", name: "Helen Ward", role: "Helper", rank: 2, evidence: "Designs product and has no line to a CEO.", detail: "Designer · Freelance" },
 ];
 
 export const demoCandidates = [...scouts, ...helpers];

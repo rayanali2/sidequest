@@ -1,5 +1,5 @@
 {
-  "note": "Edit requester, contacts, scout_x_handle, and helper. Rythm Panchal's role is left blank to edit. The Samir Adeyemi and Helen Ward rows are placeholders.",
+  "note": "Edit requester, contacts, scout_x_handle, and helper. Set photo to a file name in web/public/people/ (empty draws a monogram). Rythm Panchal's role is left blank to edit. The Samir Adeyemi and Helen Ward rows are placeholders.",
   "requester": {
     "name": "Rayan"
   },
@@ -19,7 +19,8 @@
       "notes": "Rayan knows Rythm personally. Rythm works at Magic Hour with Runbo Li.",
       "profile_url": "",
       "channel": "sms",
-      "x_handle": "rythmpanchal"
+      "x_handle": "rythmpanchal",
+      "photo": ""
     },
     {
       "name": "Samir Adeyemi",
@@ -28,7 +29,8 @@
       "notes": "Builds hardware. Placeholder contact.",
       "profile_url": "https://example.test/samir",
       "channel": "email",
-      "x_handle": ""
+      "x_handle": "",
+      "photo": ""
     },
     {
       "name": "Helen Ward",
@@ -37,7 +39,8 @@
       "notes": "Ships product design. Placeholder contact.",
       "profile_url": "https://example.test/helen",
       "channel": "email",
-      "x_handle": ""
+      "x_handle": "",
+      "photo": ""
     }
   ],
   "helper": {
@@ -47,7 +50,8 @@
     "notes": "Rayan knows Runbo personally. Runbo Li is the CEO of Magic Hour, where Rythm works.",
     "profile_url": "",
     "channel": "email",
-    "x_handle": "runboli"
+    "x_handle": "runboli",
+    "photo": ""
   },
   "script": {
     "vouch": "Rythm Panchal: I know Runbo Li. I can make this intro.",

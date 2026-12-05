@@ -25,7 +25,19 @@ import { personView, rankPeople, type ModelScore } from "./rank.js";
 import type { Scenario, ScenarioScript } from "./scenario.js";
 import { postReward } from "./stages/checkin.js";
 import { createPayment, settleTransfers } from "./stripe.js";
-import type { AdapterReport, FixtureFile, Person, QuestRow, StructuredAsk } from "./types.js";
+import type { AdapterReport, FixtureFile, Person, QuestRow, RankedPerson, StructuredAsk } from "./types.js";
+
+/**
+ * The person as the screen sees them. A photo named in the scenario follows the person by name,
+ * so it shows even when the run reads its contacts from the graph instead of the scenario file.
+ */
+function shown(scenario: Scenario | null | undefined, ranked: RankedPerson): Record<string, unknown> {
+  const view = personView(ranked);
+  if (view.photo || !scenario) return view;
+  const key = ranked.person.name.trim().toLowerCase();
+  const known = [...scenario.contacts, scenario.helper].find((person) => person.name.trim().toLowerCase() === key);
+  return known?.photo ? { ...view, photo: known.photo } : view;
+}
 
 export interface RunOptions {
   scenario?: Scenario | null;
@@ -70,11 +82,14 @@ function readRecorded(env: Env): FixtureFile | null {
 }
 
 async function liveOrRecorded<T>(env: Env, questId: string, stage: string, live: () => Promise<T>, recorded: () => T): Promise<T> {
+  const started = Date.now();
   try {
-    return await live();
+    const value = await live();
+    logServer(env, questId, `live stage=${stage} ms=${Date.now() - started}`);
+    return value;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    logServer(env, questId, `fallback stage=${stage} reason=${message}`);
+    logServer(env, questId, `fallback stage=${stage} reason=${message} ms=${Date.now() - started}`);
     return recorded();
   }
 }
@@ -225,81 +240,101 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     {
       hop: 1,
       contacts_file: useGraph ? "users.contacts" : options.scenario ? env.scenarioPath : env.contactsPath,
-      chosen: personView(rankedScouts.find((row) => row.person.name === scout.name) ?? rankedScouts[0]),
-      ranked: rankedScouts.map(personView),
+      chosen: shown(options.scenario, rankedScouts.find((row) => row.person.name === scout.name) ?? rankedScouts[0]),
+      ranked: rankedScouts.map((row) => shown(options.scenario, row)),
       llm: true,
     },
     now(),
   );
 
-  // Hold so the requester can read who was picked before the next hop starts.
-  if (!fixture && options.scenario) await (options.sleep ?? delay)(env.revealMs);
-
-  const reports: AdapterReport[] = [];
-  let candidates: Person[] = [];
-  if (useGraph && scout.user_id) {
-    candidates = listOwnedContacts(db, scout.user_id);
-  } else if (fixture) {
-    reports.push(grokFromFixture(fixture), octoparseFromFixture(fixture));
-  } else {
-    const foundPeople = await liveOrRecorded(
-      env,
-      questId,
-      "discover",
-      () =>
-        discoverWithGrokCli(
-          grok,
-          {
-            ask: blob,
-            place: quest.place,
-            time: quest.time_window,
-            scoutName: scout.name,
-            scoutHandle: scout.x_handle || options.scenario?.scout_x_handle || "",
-          },
-          env.stageTimeoutMs,
-        ),
-      () => grokFromFixture(readRecorded(env) ?? { grok: { candidates: [] } }).candidates,
-    );
-    reports.push({
-      adapter: "grok",
-      available: true,
-      summary:
-        foundPeople.length === 0
-          ? "Grok search returned no named candidates."
-          : `Grok search returned ${foundPeople.length} candidate${foundPeople.length === 1 ? "" : "s"}.`,
-      evidence: {
-        candidates: foundPeople.map((person) => ({
-          name: person.name,
-          role: person.role,
-          company: person.company,
-          profile_url: person.profile_url,
-          source_url: person.source_url,
-          notes: person.notes,
-          x_handle: person.x_handle,
-        })),
-      },
-      candidates: foundPeople,
-    });
-    if (env.octoparseEnabled) reports.push(await discoverWithOctoparse(env));
-  }
-  if (!useGraph) {
-    const found: Person[] = [];
-    for (const report of reports) {
-      found.push(...report.candidates);
+  const exampleHelper = useGraph ? null : (options.scenario?.helper ?? null);
+  const grokReport = (foundPeople: Person[]): AdapterReport => ({
+    adapter: "grok",
+    available: true,
+    summary:
+      foundPeople.length === 0
+        ? "Grok search returned no named candidates."
+        : `Grok search returned ${foundPeople.length} candidate${foundPeople.length === 1 ? "" : "s"}.`,
+    evidence: {
+      candidates: foundPeople.map((person) => ({
+        name: person.name,
+        role: person.role,
+        company: person.company,
+        profile_url: person.profile_url,
+        source_url: person.source_url,
+        notes: person.notes,
+        x_handle: person.x_handle,
+      })),
+    },
+    candidates: foundPeople,
+  });
+  const publishDiscovery = (target: QuestRow, found: AdapterReport[]): Person[] => {
+    const people: Person[] = [];
+    for (const report of found) {
+      people.push(...report.candidates);
       appendEvent(
         db,
-        quest,
+        target,
         "discover",
         report.summary,
         { adapter: report.adapter, available: report.available, evidence: report.evidence },
         now(),
       );
     }
-    candidates = dedupe(found);
+    return dedupe(people);
+  };
+
+  // The Grok CLI starts a session and searches the web, which takes far longer than the other stages.
+  // It starts the moment the Scout is known and has its own budget, so the reveal below does not wait for it.
+  const discovering: Promise<Person[]> | null =
+    !fixture && !(useGraph && scout.user_id)
+      ? liveOrRecorded(
+          env,
+          questId,
+          "discover",
+          () =>
+            discoverWithGrokCli(
+              grok,
+              {
+                ask: blob,
+                place: quest.place,
+                time: quest.time_window,
+                scoutName: scout.name,
+                scoutHandle: scout.x_handle || options.scenario?.scout_x_handle || "",
+              },
+              env.grokTimeoutMs,
+            ),
+          () => grokFromFixture(readRecorded(env) ?? { grok: { candidates: [] } }).candidates,
+        )
+      : null;
+  discovering?.catch(() => undefined);
+
+  // Hold so the requester can read who was picked before the next hop starts.
+  if (!fixture && options.scenario) await (options.sleep ?? delay)(env.revealMs);
+
+  const reports: AdapterReport[] = [];
+  let candidates: Person[] = [];
+  let discoveryDeferred = false;
+  if (useGraph && scout.user_id) {
+    candidates = listOwnedContacts(db, scout.user_id);
+  } else if (fixture) {
+    reports.push(grokFromFixture(fixture), octoparseFromFixture(fixture));
+  } else if (discovering && exampleHelper) {
+    // The scenario names the Helper, so nothing downstream needs Grok's list. It lands on the discover event when it is done.
+    discoveryDeferred = true;
+    void (async () => {
+      const found = [grokReport(await discovering)];
+      if (env.octoparseEnabled) found.push(await discoverWithOctoparse(env));
+      const people = publishDiscovery(mustGetQuest(db, questId), found);
+      patchQuest(db, questId, { candidates_json: JSON.stringify(people) }, now());
+    })().catch((err: unknown) => logServer(env, questId, `discover result dropped: ${err instanceof Error ? err.message : String(err)}`));
+  } else if (discovering) {
+    reports.push(grokReport(await discovering));
+    if (env.octoparseEnabled) reports.push(await discoverWithOctoparse(env));
   }
+  if (!useGraph && !discoveryDeferred) candidates = publishDiscovery(quest, reports);
   patchQuest(db, questId, { candidates_json: JSON.stringify(candidates), step: "discovered" }, now());
   quest = mustGetQuest(db, questId);
-  const exampleHelper = useGraph ? null : (options.scenario?.helper ?? null);
   if (candidates.length === 0 && !exampleHelper) {
     appendEvent(
       db,
@@ -337,6 +372,22 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     rankedHelpers = rankPeople(blob, candidates, helperModel);
     helper = rankedHelpers[0].person;
   }
+  // The profile lookup is slow and nothing waits for it. It starts as soon as the Helper is known and runs beside the rest.
+  const lookingUp = useGraph
+    ? liveOrRecorded(
+        env,
+        questId,
+        "discover",
+        () =>
+          enrichWithGrok(
+            grok,
+            { name: helper.name, role: helper.role, company: helper.company, linkedin_url: helper.linkedin_url },
+            env.grokTimeoutMs,
+          ),
+        () => ({ summary: "", source_url: "" }),
+      )
+    : null;
+  lookingUp?.catch(() => undefined);
   const split = splitCents(quest.reward_cents);
   const exp = now() + env.inviteTtlSeconds * 1000;
   const token = signInvite(secret, quest.id, exp);
@@ -393,7 +444,7 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     quest,
     "helpers",
     helperSummary,
-    { hop: 2, chosen: personView(rankedHelpers[0]), ranked: rankedHelpers.map(personView) },
+    { hop: 2, chosen: shown(options.scenario, rankedHelpers[0]), ranked: rankedHelpers.map((row) => shown(options.scenario, row)) },
     now(),
   );
   const [lines] = await Promise.all([drafting, !fixture && options.scenario ? (options.sleep ?? delay)(env.revealMs) : Promise.resolve()]);
@@ -416,20 +467,9 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     },
     now(),
   );
-  // The profile lookup is slow and nothing waits for it, so it runs beside the rest.
-  if (useGraph) {
-    const lookup = liveOrRecorded(
-      env,
-      questId,
-      "discover",
-      () =>
-        enrichWithGrok(
-          grok,
-          { name: helper.name, role: helper.role, company: helper.company, linkedin_url: helper.linkedin_url },
-          env.stageTimeoutMs,
-        ),
-      () => ({ summary: "", source_url: "" }),
-    ).then((enrichment) => {
+  // The event lands when the lookup finishes, after the invite it did not hold up.
+  if (lookingUp) {
+    const lookup = lookingUp.then((enrichment) => {
       appendEvent(
         db,
         mustGetQuest(db, questId),
