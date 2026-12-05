@@ -35,12 +35,23 @@ export function Composer({ value, onChange, onSubmit, hidden }: {
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  // Grow with the text, up to the space the screen can give it.
+  // Grow with the text, up to the space the screen can give it. Typing also brings in the send button, which narrows
+  // the field and can wrap the text after it was measured, so the height is fitted again whenever the width changes.
   useEffect(() => {
     const element = input.current;
     if (!element) return;
-    element.style.height = "auto";
-    element.style.height = `${element.scrollHeight}px`;
+    const fit = () => {
+      element.style.height = "auto";
+      element.style.height = `${element.scrollHeight}px`;
+    };
+    fit();
+    if (typeof ResizeObserver === "undefined") return;
+    let width = element.clientWidth;
+    const watch = new ResizeObserver(() => {
+      if (element.clientWidth !== width) { width = element.clientWidth; fit(); }
+    });
+    watch.observe(element);
+    return () => watch.disconnect();
   }, [value]);
 
   useEffect(() => {

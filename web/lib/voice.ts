@@ -109,6 +109,8 @@ export function createVoice(initiallyMuted: boolean): Voice {
   }
 
   function start(line: string, quest?: string) {
+    // Automated browsers (tests, screenshots) stay silent: macOS speech synthesis ignores --mute-audio.
+    if (typeof navigator !== "undefined" && navigator.webdriver) return;
     const mine = turn;
     speaking = true;
     // Whatever happens to the voice, the next line is not held more than this long.

@@ -105,7 +105,7 @@ make smoke
 
 This boots its own agent and production web stack on the LAN address, drives three browser contexts with real clicks/taps (requester laptop, Helper phone emulation, Scout phone emulation on the stage view), uses `DEMO_MODE=human`, tries a wrong PIN before the right one, and verifies the receipt split. Google Chrome must be installed. Evidence: it passed from a fresh `git clone` + `npm ci` with 8/8 checks in 34.7 seconds, including the initial build. Record a fresh result before the show:
 
-`[[FILL: date/time, machine, npm run smoke result and seconds]]`
+2026-12-05 19:12 UTC, the dev laptop (macOS, Node 26, headless Chrome, production web build, LAN address): `npm run smoke` passed 8/8 checks in 26.7 s (invite visible at 24.5 s, Helper yes to PIN 0.2 s, check-in to receipt 0.8 s). `npm run e2e:mobile` passed 11/11. Not the filming machine: repeat it there before the show.
 
 Useful deeper checks from `web/` when time allows:
 

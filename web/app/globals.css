@@ -133,6 +133,8 @@ button:enabled { cursor: pointer; }
   pointer-events: none;
 }
 .masthead > * { pointer-events: auto; }
+/* The header sits on the same page edges as everything else, so on a wide screen it is not a narrower box than the stage. */
+.masthead.wrap { width: calc(100% - 2 * var(--space-page)); }
 body > .masthead { position: relative; inset: auto; }
 .masthead-end { display: flex; align-items: center; gap: var(--space-2); }
 
