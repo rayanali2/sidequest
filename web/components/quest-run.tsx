@@ -450,7 +450,7 @@ export function QuestRun() {
         {hold && status === "running" && (
           <HoldReward questId={hold.questId} split={hold.split} onHeld={() => holdDone.current?.(true)} onDropped={again} />
         )}
-        {human && status === "running" && !reward && !hold && <CancelQuest questId={questId} />}
+        {human && status === "running" && !reward && !hold && <CancelQuest questId={questId} canReschedule={django && !accepted} />}
         {human && status === "running" && !sent?.pin && (
           <RequesterCheckIn questId={questId} helper={firstName(reward?.helperName ?? helper?.name ?? "your Helper")} accepted={Boolean(accepted)} checkedIn={Boolean(checkedIn)} done={Boolean(reward)} />
         )}
