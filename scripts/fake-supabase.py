@@ -10,7 +10,7 @@ It answers the calls the web makes (web/lib/session.ts):
   POST /auth/v1/otp                              "sends" a code; the code is always 123456
   POST /auth/v1/verify                           that code -> a session
   POST /auth/v1/token?grant_type=refresh_token   a new session; the old refresh token stops working
-  GET  /auth/v1/authorize?provider=google        straight back to redirect_to with a one-time code
+  GET  /auth/v1/authorize?provider=google|apple  straight back to redirect_to with a one-time code
   POST /auth/v1/token?grant_type=pkce            that code plus the PKCE verifier -> a session
 Access tokens are HS256 JWTs signed with the secret above, which is how the backend verifies them.
 FAKE_SUPABASE_TTL (seconds, default 3600) shortens them to exercise refresh.
@@ -110,7 +110,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         url = urlsplit(self.path)
         query = parse_qs(url.query)
-        if url.path != "/auth/v1/authorize" or query.get("provider") != ["google"]:
+        if url.path != "/auth/v1/authorize" or query.get("provider") not in (["google"], ["apple"]):
             self.send_error(404)
             return
         code = secrets.token_urlsafe(12)

@@ -22,6 +22,8 @@ export function FriendInvite({ token, inviter }: { token: string; inviter: { id:
   const [consent, setConsent] = useState<Consent | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  // "I don't know them": nothing is sent anywhere; the page just stops asking.
+  const [stranger, setStranger] = useState(false);
   const sending = useRef(false);
   const name = first(inviter.display_name);
   const me = session?.me ?? null;
@@ -61,6 +63,15 @@ export function FriendInvite({ token, inviter }: { token: string; inviter: { id:
 
   if (session === undefined) return <Opening />;
   const own = me?.id === inviter.id;
+  if (stranger) {
+    return (
+      <article className="stub" aria-labelledby="invite-title">
+        <h1 className="display stub-title" id="invite-title">No problem.</h1>
+        <p className="lede">Nothing was shared with {name}, and nothing was saved about you.</p>
+        <button className="button quiet-button" type="button" onClick={() => setStranger(false)}>Back to the invite</button>
+      </article>
+    );
+  }
 
   return (
     <article className="stub" aria-labelledby="invite-title">
@@ -75,12 +86,14 @@ export function FriendInvite({ token, inviter }: { token: string; inviter: { id:
       </p>
 
       {!me && session && <SignIn ways={session.ways} next={`/invite/${encodeURIComponent(token)}`} onSignedIn={refresh} />}
+      {!me && session && <button className="quiet" type="button" onClick={() => setStranger(true)}>I don’t know {name}</button>}
       {!session && <p className="helper-text" role="alert">Couldn’t reach OneAway. Check your connection, then open the link again.</p>}
 
       {me && own && <p className="helper-text" role="status">This is your own invite link. Send it to a friend.</p>}
       {me && !own && !friendship && (
         <div className="actions">
           <button className="button" type="button" disabled={busy} onClick={() => void accept()}>Yes, we’re friends <ArrowRight /></button>
+          <button className="quiet" type="button" disabled={busy} onClick={() => setStranger(true)}>I don’t know {name}</button>
           {note && <p className="helper-text" role="alert">{note}</p>}
         </div>
       )}

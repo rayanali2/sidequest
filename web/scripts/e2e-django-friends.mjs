@@ -104,6 +104,36 @@ try {
   await inviter.locator('section[aria-label="Friends"] li.friend', { hasText: "Jimmy" }).getByText(/hasn.t opened their network/).waitFor({ timeout: 30000 });
   check("consent switched off is seen by the other side", true);
 
+  // A signed-in person's quest is their own: started from this browser, followed from it, and closed to everyone else.
+  const statusOf = (page, path, init) => page.evaluate(async ([url, options]) => {
+    const stop = new AbortController();
+    const response = await fetch(url, { ...options, signal: stop.signal });
+    const json = response.headers.get("content-type")?.includes("application/json") ? await response.json().catch(() => null) : null;
+    const seen = { status: response.status, quest: response.headers.get("X-Quest-Id") ?? json?.quest ?? "" };
+    stop.abort(); // a live stream stays open; the headers are all this needs
+    return seen;
+  }, [path, init ?? {}]);
+  await stranger.goto(origin + "/friends", { waitUntil: "domcontentloaded" });
+  let mine = await statusOf(friend, "/api/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ask: "Need a camera operator for Saturday" }) });
+  if (mine.status === 402 && mine.quest) {
+    // This stack holds the reward on a card first (Stripe test mode): hold it, then press the button.
+    await statusOf(friend, `/api/quests/${mine.quest}/hold`, { method: "POST" });
+    mine = { status: (await statusOf(friend, `/api/quests/${mine.quest}/run`, { method: "POST" })).status, quest: mine.quest };
+  }
+  check("a signed-in person can start a quest on the web", mine.status === 200 && /^q_[0-9a-f]{16}$/.test(mine.quest), `status ${mine.status}`);
+  check("they can follow their own quest", (await statusOf(friend, `/api/quests/${mine.quest}/events`)).status === 200);
+  check("someone not signed in cannot follow it", (await statusOf(stranger, `/api/quests/${mine.quest}/events`)).status !== 200);
+  check("nor can another signed-in person", (await statusOf(inviter, `/api/quests/${mine.quest}/events`)).status !== 200);
+  check("nor cancel it: to them it does not exist", (await statusOf(inviter, `/api/quests/${mine.quest}/cancel`, { method: "POST" })).status === 404);
+  // To its owner it does exist: cancelled now, or already over (409) when nobody could be asked.
+  const cancelled = (await statusOf(friend, `/api/quests/${mine.quest}/cancel`, { method: "POST" })).status;
+  check("its owner can act on it", cancelled === 200 || cancelled === 409, `status ${cancelled}`);
+
+  // The invite page has a way out that shares nothing.
+  await stranger.goto(link, { waitUntil: "domcontentloaded" });
+  await stranger.getByRole("button", { name: /I don.t know Rythm/ }).tap();
+  await stranger.getByRole("heading", { name: "No problem." }).waitFor({ timeout: 30000 });
+
   // Sign out really signs out.
   await friend.getByRole("button", { name: "Sign out" }).tap();
   await friend.getByRole("button", { name: /Continue as Jimmy/ }).waitFor({ timeout: 30000 });

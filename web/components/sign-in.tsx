@@ -3,7 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight } from "@/components/icons";
 
-export type Ways = { email: boolean; google: boolean; personas: string[] };
+export type Ways = { email: boolean; google: boolean; apple?: boolean; personas: string[] };
+
+/** Apps that open links in their own browser, where Google refuses to sign anyone in. */
+const inAppBrowser = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|TikTok|musical_ly|LinkedInApp|Snapchat|Twitter|; wv\)/i;
 
 const label = (persona: string) => persona.replace(/^demo_/, "").replace(/^./, (letter) => letter.toUpperCase());
 
@@ -20,6 +23,8 @@ export function SignIn({ ways, next, onSignedIn, googleContacts = false }: { way
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const sending = useRef(false);
+  const [embedded, setEmbedded] = useState(false);
+  useEffect(() => setEmbedded(inAppBrowser.test(navigator.userAgent)), []);
 
   // Back from Google or the emailed link without a session: say so instead of showing the form as if nothing happened.
   useEffect(() => {
@@ -48,11 +53,16 @@ export function SignIn({ ways, next, onSignedIn, googleContacts = false }: { way
   }
 
   const google = `/auth/google?next=${encodeURIComponent(next)}${googleContacts ? "&contacts=1" : ""}`;
-  const nothing = !ways.email && !ways.google && ways.personas.length === 0;
+  const apple = `/auth/apple?next=${encodeURIComponent(next)}`;
+  const nothing = !ways.email && !ways.google && !ways.apple && ways.personas.length === 0;
 
   return (
     <div className="actions" aria-label="Sign in">
       {ways.google && <a className="button" href={google}>Continue with Google <ArrowRight /></a>}
+      {ways.google && embedded && (
+        <p className="helper-text" role="note">Google won’t sign in inside this app’s browser. Open this page in Safari or Chrome{ways.email ? ", or use the email code below" : ""}.</p>
+      )}
+      {ways.apple && <a className="button quiet-button" href={apple}>Continue with Apple <ArrowRight /></a>}
       {ways.email && !sent && (
         <form className="pin-form" onSubmit={async (event) => { event.preventDefault(); if ((await post({ email }))?.sent) setSent(true); }}>
           <label className="sr-only" htmlFor="signin-email">Your email</label>
