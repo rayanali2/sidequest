@@ -1,6 +1,6 @@
 # What the web still needs from `backend/` (for Jimmy's agents)
 
-Re-checked against `main` at `1ffdf48` (PRs #23 to #26 merged) with `make migrate seed` and `QUESTMASTER_FIXTURES=true`.
+Re-checked against `main` at `8644edf` (PRs #23 to #28 merged) with `make migrate seed` and `QUESTMASTER_FIXTURES=true`.
 `web/` runs from Django behind `ONEAWAY_BACKEND=django` (SID-110, SID-111) and now plays a whole quest with no shell step: nothing in `backend/`, `contract/` or `ios/` was changed from the web side.
 
 ## Done on `main`, now used by the web
@@ -12,14 +12,16 @@ The first draft of this file listed these as blocking. They are in, and `web/` c
 - **Check-in and completion**: `POST /api/quests/{id}/checkin-code` (the screen shows the PIN and renews it every 60 seconds), `POST /api/quests/{id}/confirm`, and `quest_completed` once both confirmed.
 - **Stand-in labels** (SID-99): `data.stand_in` on the four events, `actor_kind: STAND_IN`.
 - **Structured names**: `scout_picked.data.scout.display_name` and `ranked`, `route_accepted.data.helper.display_name`, and `quest_checked_in.data.method`. The adapter reads them instead of parsing summaries; the receipt now names the real Helper.
+- **Stand-ins and takeover, end to end in the browser** (SID-95..99). With `STAND_IN_MODE=demo`, short step timeouts and `manage.py run_timeouts`, a quest nobody answers is vouched and accepted by the AI stand-ins; the run screen shows the stand-in's own words with the "AI" mark. When the real Helper opens their link after the stand-in's yes, `/h/<token>` says so (`accepted_by_stand_in`) and offers "Yes, I'll help" or "Not this time"; a yes writes one `takeover` event and no second `quest_accepted`, and the quest carries on. The adapter holds a stand-in's accept frame for its `stand_in_reply` words and ignores `takeover` (the run screen never steps back).
+- **QR check-in page**: `/c/<code>` opens from the Requester's QR (shown beside the PIN) and posts `POST /api/checkin/<code>` through the web server; one tap, then "You're checked in". 403, 410 and 409 read as invalid, expired and not now.
 - Helper link and Scout link point at the web origin (`PUBLIC_BASE_URL`), and the OpenAPI entries for `events/stream` (signed `?token=`) and `NOT_SENT` are in.
 
-Proof: `web/screenshots/django-*.png` come from one browser run (requester at 1280, Scout and Helper at 390), clicks only.
+Proof: `web/screenshots/django-*.png` come from browser runs (requester at 1280, Scout and Helper at 390), clicks only; `django-standin-*.png` and `django-qr-390.png` are the stand-in, takeover and QR runs. The Helper link for a quest nobody answered has no inbox to land in, so for that run it was minted in a Django shell (`mint_invite`); with email configured the stand-in's forward sends it.
 
 ## Still missing
 
-1. **Stand-ins are in (PR #26) but not yet shown end to end.** `STAND_IN_MODE=demo`, the step timeouts and the `stand_in` flag on `route_vouched`, `invite_sent`, `route_accepted` and `quest_accepted` are on `main`. The adapter treats a `route_accepted` with `stand_in: true` (or `actor_kind: STAND_IN`) as the AI stand-in's yes, but the web has not driven a quest through `manage.py run_timeouts` yet, so the "AI stand-in" mark and a `takeover` event (a person replacing a stand-in) are untested in the browser. Next step on our side, nothing needed from `backend/`.
+1. ~~Stand-ins not shown end to end~~ Done on the web side (see above). Left over: a person's **decline** after a stand-in's yes (quest back to `SCOUTING`) and a real Scout replacing a stand-in's vouch both continue on the backend, but the run screen cannot step backwards, so it keeps showing the first answer until the quest moves on. Same screen-state gap as item 4.
 2. **The Helper's name for the Requester before they accept.** `route_vouched.data.helper` carries only `title` (and `company` when known), so the screens say "Helper" until the receipt. If the Scout's `mention_allowed` is on, also send `display_name` and the vouch line there, so "Asking Runbo." can name them. Never email or phone.
-3. **A page for the QR path.** `POST /api/checkin/<code>` and the Requester's QR open `PUBLIC_BASE_URL/c/<code>`, and `web/` has no `/c/<code>` page yet (the PIN path is complete). Decide whether the web serves it or the QR should open `/h/<token>` with the code attached; the Helper's phone already holds the token.
+3. ~~A page for the QR path~~ Done: the web serves `/c/<code>` (no change to the QR needed).
 4. **After a Scout declines, a second `scout_picked` arrives.** The run screen cannot restart a step, so the adapter keeps the first Scout. Showing the second hop needs a new screen state; say if the demo should.
 5. **No CORS middleware.** The web proxies through its own server so it does not need it; anything calling Django from another browser origin will fail.
