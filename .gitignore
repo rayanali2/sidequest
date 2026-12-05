@@ -2,6 +2,10 @@
 .env
 .env.*
 !.env.example
+.vercel/
+*.pem
+*.key
+*.log
 
 # OS / editors
 .DS_Store

@@ -3,6 +3,7 @@ import path from "node:path";
 import { createServer } from "node:http";
 import { createQuest, getQuest, inviteSecret, listEvents, mustGetQuest, openDatabase } from "./db.js";
 import { loadEnv, type Env } from "./env.js";
+import { startHumanSweeper } from "./human.js";
 import { lanIPv4 } from "./lan.js";
 import { majorToCents } from "./money.js";
 import { agentRoot } from "./paths.js";
@@ -98,7 +99,8 @@ async function main(): Promise<void> {
       env.publicBaseUrl = `http://${host}:${env.port}`;
       const server = createApp(db, env, scenario);
       await listen(server, env.port, "0.0.0.0");
-      process.stdout.write(`OneAway\nYou're closer than you think.\n${env.publicBaseUrl}\n`);
+      startHumanSweeper(db, env);
+      process.stdout.write(`OneAway\nYou're closer than you think.\n${env.publicBaseUrl}\nMode: ${env.demoMode}\n`);
       const quest = createQuest(
         db,
         {
@@ -130,8 +132,9 @@ async function main(): Promise<void> {
     }
     resumeIncomplete(db, env, secret, { scenario });
     const server = createApp(db, env, scenario);
+    startHumanSweeper(db, env);
     server.listen(env.port, "0.0.0.0", () => {
-      process.stdout.write(`OneAway listening on port ${env.port}\nYou're closer than you think.\n`);
+      process.stdout.write(`OneAway listening on port ${env.port}\nMode: ${env.demoMode}\nYou're closer than you think.\n`);
     });
     return;
   }

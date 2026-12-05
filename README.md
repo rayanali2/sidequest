@@ -13,7 +13,7 @@ Plan and tickets: Linear project **OneAway v5** (team SideQuest). Coordination t
 | `ios/` | SwiftUI Requester app (placeholder for now). Project generated from `ios/project.yml` with XcodeGen. |
 | `contract/` | Generated `openapi.yaml` shared by web and iOS. Never edited by hand. |
 | `agent/` | Earlier TypeScript loop service. Kept until the port inventory (SID-27) maps it onto `backend/`. |
-| `submission/` | Devpost, pitch, video script, runbook. |
+| `submission/` | Devpost, pitch, video script, runbook, public deployment notes (`deploy.md`). |
 
 ## Getting started
 

@@ -30,6 +30,18 @@ After the invite is up, the models wait `SIM_DELAY_MS` (default 3 seconds), then
 A `POST /quests/run` on that server still uses the scenario cast and plays through.
 The default port is 8787.
 
+### Demo mode: simulated or human
+
+`DEMO_MODE=simulated` (the default) is everything above: AI stand-ins accept and check in so a run always ends at the receipt.
+`DEMO_MODE=human` is the genuine flow. No stand-in ever accepts or checks in. The quest waits in `NOMINATED` until a real phone accepts the Helper link, then in `ACCEPTED` until the Helper enters the PIN the requester reads out (`POST /invite/:token/accept`, then `POST /invite/:token/checkin`, the same calls the web Helper page makes).
+Each wait may last `HUMAN_TIMEOUT_MS` (default 30 minutes). After that the quest ends as `EXPIRED` with an `expire` event, and nothing is completed on anyone's behalf.
+The reward split is still simulated money in both modes.
+`GET /health` reports the mode, and the `invite` event carries it.
+
+```bash
+DEMO_MODE=human PUBLIC_BASE_URL=http://LAN_IP:8787 npm run demo
+```
+
 OpenRouter (`OPENROUTER_API_KEY`, `https://openrouter.ai/api/v1`) structures the ask on the fast model and ranks plus drafts lines on the strong model.
 Discovery calls the logged-in `grok` CLI (`grok -p`, `--json-schema`, `--permission-mode dontAsk`).
 Each live stage has a 6 second timeout. Before a run the agent makes one 1.5 second probe of OpenRouter; if that fails, every model stage goes straight to the recording.
@@ -51,7 +63,8 @@ npx tsx src/index.ts run --dry-run --reward 20 --text "Need a camera operator" -
 
 `npm run demo:reset` clears every quest, event and ledger row and the fallback log, on a running agent or on the file. The cast stays.
 
-`npm test` runs the state machine, the 80/20 split, invite expiry, the atomic accept, and a dry-run through HTTP.
+`npm test` runs the state machine, the 80/20 split, invite expiry, the atomic accept, a dry-run through HTTP, and an end-to-end test (`npm run test:e2e` alone).
+The end-to-end test boots the real agent on a free port with a temporary database and no keys, runs one quest in each mode, drives the human-mode accept and PIN check-in over HTTP like a phone, checks that nothing completes by itself, that a dropped event stream resumes from `Last-Event-ID`, that an unanswered quest expires, and that the quest reaches `COMPLETED` with a 1600 / 400 cent split.
 
 ## Environment
 

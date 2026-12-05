@@ -1,7 +1,13 @@
 import path from "node:path";
 import { agentRoot } from "./paths.js";
 
+export type DemoMode = "simulated" | "human";
+
 export interface Env {
+  /** simulated: AI stand-ins accept and check in. human: only a real phone does, and the run expires if nobody answers. */
+  demoMode: DemoMode;
+  /** Human mode: how long one wait (the accept, then the check-in) may last before the quest expires. */
+  humanTimeoutMs: number;
   xaiApiKey: string;
   xaiModel: string;
   xaiBaseUrl: string;
@@ -53,8 +59,17 @@ function abs(value: string, fallback: string): string {
   return path.isAbsolute(picked) ? picked : path.join(agentRoot, picked);
 }
 
+function readMode(): DemoMode {
+  const raw = read("DEMO_MODE").toLowerCase();
+  if (!raw || raw === "simulated") return "simulated";
+  if (raw === "human") return "human";
+  throw new Error(`DEMO_MODE must be "simulated" or "human", got "${raw}"`);
+}
+
 export function loadEnv(overrides: Partial<Env> = {}): Env {
   const env: Env = {
+    demoMode: readMode(),
+    humanTimeoutMs: Number(read("HUMAN_TIMEOUT_MS") || String(30 * 60_000)),
     xaiApiKey: read("XAI_API_KEY"),
     xaiModel: read("XAI_MODEL") || "grok-4.7",
     xaiBaseUrl: (read("XAI_BASE_URL") || "https://api.x.ai/v1").replace(/\/$/, ""),

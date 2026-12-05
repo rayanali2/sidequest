@@ -8,11 +8,13 @@ import { readEventStream } from "@/lib/event-stream";
 import { money, type QuestEvent, steps } from "@/lib/quest";
 
 type LinkState = "connecting" | "live" | "ended" | "missing";
+type Stop = "" | "expired" | "stopped";
 
 /** One quest, read from the back of a room. Each hop lights the moment its real event arrives. */
 export function StageView({ questId }: { questId: string }) {
   const [events, setEvents] = useState<QuestEvent[]>([]);
   const [link, setLink] = useState<LinkState>("connecting");
+  const [stop, setStop] = useState<Stop>("");
 
   useEffect(() => {
     const stop = new AbortController();
@@ -29,6 +31,7 @@ export function StageView({ questId }: { questId: string }) {
           const map = createFrameMapper();
           for await (const frame of readEventStream(response.body)) {
             const result = map(frame);
+            if (result.stopped) { setStop(result.stopped); finished = true; break; }
             if (result.end) { finished = true; break; }
             if (result.event) setEvents((previous) => [...previous, result.event!]);
           }
@@ -59,6 +62,7 @@ export function StageView({ questId }: { questId: string }) {
   let detail = "";
   let standIn = false;
   if (link === "missing") { headline = "No quest here"; detail = ""; }
+  else if (stop && !reward) { headline = stop === "expired" ? "No one answered" : "Stopped"; detail = ""; }
   else if (reward) { headline = `${helper?.name ?? "The Helper"} said yes.`; detail = `${money(reward.helper)} · ${money(reward.scout)}`; }
   else if (checkedIn) { headline = "Checking in"; detail = ""; }
   else if (accepted) { headline = `${accepted.helper} said yes.`; detail = accepted.line ?? ""; standIn = accepted.by === "demo"; }
@@ -73,7 +77,7 @@ export function StageView({ questId }: { questId: string }) {
     <main className="stage" data-link={link} data-done={done}>
       <header className="stage-top">
         <Link className="brand" href="/"><span className="brand-mark" aria-hidden="true">↗</span>oneaway.</Link>
-        <p className="meta stage-state"><span className="signal" aria-hidden="true" />{link === "missing" ? "Not found" : "Simulated demo"}</p>
+        <p className="meta stage-state"><span className="signal" aria-hidden="true" />{link === "missing" ? "Not found" : sent?.mode === "human" ? "Live run" : "Simulated demo"}</p>
       </header>
 
       <section className="stage-hero" aria-live="polite">

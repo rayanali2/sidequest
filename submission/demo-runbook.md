@@ -46,6 +46,15 @@ PUBLIC_BASE_URL=http://LAN_IP:8787 SIM_DELAY_MS=30000 npm run demo
 
 `SIM_DELAY_MS=30000` is the window a real phone has to scan the QR and tap yes before the AI stand-in answers for the Helper. The window opens when the invite appears and closes the moment anyone accepts; a phone accept is followed by the automated PIN check-in about 2.5 seconds later, a stand-in accept by one after 4 seconds. A full run is about 45–50 seconds with the 30 second window, about 30 seconds with `SIM_DELAY_MS=15000`. `npm run demo` also plays one warm-up run at boot (its terminal QR is for that run, not the one you press); clear it with `npm run demo:reset`.
 
+**Genuine human-driven run (`DEMO_MODE=human`).** Use this for the judged run. No AI stand-in accepts or checks in: the Helper must open the link on a real phone, tap yes, and type the PIN the requester reads out. Start the agent with the mode switched and nothing else changed:
+
+```sh
+cd agent
+DEMO_MODE=human PUBLIC_BASE_URL=http://LAN_IP:8787 HUMAN_TIMEOUT_MS=600000 npm run demo
+```
+
+`SIM_DELAY_MS` and `SIM_CHECKIN_MS` are ignored in this mode. The requester screen reads **Live run** instead of **Simulated demo**, shows the 6-digit PIN large once the phone has accepted, and the Helper's page grows a PIN box after **Yes, I'll help**. `HUMAN_TIMEOUT_MS` is how long each wait (the accept, then the check-in) may last; 10 minutes above, 30 by default. When nobody answers in time the quest ends as **EXPIRED** and the screen says "No one answered in time". It is never completed for you, and the screen never plays the bundled run in its place. The Scout's vouch line is still drafted by a model and keeps its **AI stand-in** badge in both modes; human mode makes only the Helper's accept and check-in real. The $20 split is still simulated money in both modes. Default (`DEMO_MODE=simulated`) keeps the stand-ins and is for rehearsal and for rooms with no second phone; say so if you use it.
+
 Terminal 2, web UI (production build, reachable from phones):
 
 ```sh
@@ -57,12 +66,12 @@ Requester screen: `http://LAN_IP:3000`. The phone scans the QR that appears unde
 
 Seed/reset: there is no separate seed step. The scenario is `agent/demo/scenario.json`; every press of **Run quest** creates a fresh quest. Between rehearsals run `cd agent && npm run demo:reset`: it clears every quest, event and ledger row and the fallback log, on the running agent or directly on the file. The web server does not need a restart.
 
-Health check: `curl http://LAN_IP:8787/health` returns `{"ok":true}`. `curl http://LAN_IP:8787/metrics` lists per-quest timings. `agent/data/demo.log` records every stage that fell back to the recorded fixture (for example `reason=grok timed out after 8000ms`).
+Health check: `curl http://LAN_IP:8787/health` returns `{"ok":true,"mode":"simulated"}` (or `"human"`). `curl http://LAN_IP:8787/metrics` lists per-quest timings. `agent/data/demo.log` records every stage that fell back to the recorded fixture (for example `reason=grok timed out after 8000ms`).
 
 Rehearsal-only checks:
 
 ```sh
-(cd agent && npm test)            # 20 tests
+(cd agent && npm test)            # unit tests plus the end-to-end test: boots the agent, runs one quest in each mode, no keys or network needed
 (cd agent && npm run dry-run)     # replay of the recorded fixture, every event marked replay
 ```
 
@@ -74,7 +83,7 @@ docker compose up --build
 
 Use the compose stack only after the Django backend is wired into this stage flow. Until then, keep the verified `agent/` and `web/` commands above as the demo path.
 
-What falls back, and what the UI shows: if the agent is stopped or does not open the event stream within 3 seconds, the web UI plays its bundled run (same cast, paced like a live run, about 40 seconds). If the agent dies halfway, the screen carries on from the same step instead of restarting. The agent probes OpenRouter once (1.5 seconds) before each run; if it is unreachable, every model stage uses `agent/fixtures/discovery.json` or the scenario script at once. A model or Grok stage that is reachable but slow gives up after 6 seconds. None of this is flagged on screen; say so honestly if asked. `GET /quests/:id` and `data/demo.log` show every fallback. Lines an AI stand-in played — Rythm Panchal's vouch and Runbo Li's accept when no phone answers — carry the **AI stand-in** badge; a real phone accept does not. In the current verified prototype the Scout vouch is model-drafted unless a wired v5 backend records a human Scout action, so never present that line as human unless the human really supplied it.
+What falls back, and what the UI shows: if the agent is stopped or does not open the event stream within 3 seconds, the web UI plays its bundled run (same cast, paced like a live run, about 40 seconds). If the agent dies halfway, the screen carries on from the same step instead of restarting. If only the connection drops (Wi-Fi blip, web server restart), the screen reopens the same quest from the last event it saw and nothing is lost or repeated; the agent sends a heartbeat every 15 seconds, so 40 seconds of silence counts as a dead link. In human mode the bundled run is never used: the screen keeps reconnecting for ten minutes, then says it was interrupted. The agent probes OpenRouter once (1.5 seconds) before each run; if it is unreachable, every model stage uses `agent/fixtures/discovery.json` or the scenario script at once. A model or Grok stage that is reachable but slow gives up after 6 seconds. None of this is flagged on screen; say so honestly if asked. `GET /quests/:id` and `data/demo.log` show every fallback. Lines an AI stand-in played — Rythm Panchal's vouch and Runbo Li's accept when no phone answers — carry the **AI stand-in** badge; a real phone accept does not. In the current verified prototype the Scout vouch is model-drafted unless a wired v5 backend records a human Scout action, so never present that line as human unless the human really supplied it.
 
 The browser only receives names, titles, reasons, the invite link, the contact channel, the vouch line and the split. Emails, phone numbers and PINs stay on the agent. In the v5 product story, the Scout's contacts stay private to the Scout and are never shown to the requester.
 
@@ -86,6 +95,25 @@ open design/index.html
 
 Only if `design/` exists locally. Do not use it as the primary live proof; it has fictional sample content and no real backend state.
 
+## Cross-device check (do once, on the venue network)
+
+The Helper link and the stage route must open from a second device on the same network, using the laptop's LAN address, never `localhost`.
+
+1. `LAN_IP=$(ipconfig getifaddr en0)`; start both services as above.
+2. On the requester laptop, open `http://LAN_IP:3000`. (On `localhost` the QR is hidden on purpose.)
+3. On a phone on the same network, open `http://LAN_IP:3000/stage/<questId>` (the **Stage view** link) and the **Helper link**. Both must load with no horizontal scroll at phone width; the Helper page must show the **Yes, I'll help** button.
+4. A phone-hotspot or guest network that isolates clients ("AP isolation") shows up here as the page not loading. Use the hotspot below.
+
+## Hotspot fallback
+
+Use it when the venue Wi-Fi blocks device-to-device traffic or drops.
+
+1. Turn on Personal Hotspot on a phone that is not one of the demo phones. Join the laptop, the Scout/Helper phone and any requester device to it.
+2. Read the laptop's new address: `ipconfig getifaddr en0` (typically `172.20.10.x`). It is a different `LAN_IP`.
+3. Restart the agent with the new address: `PUBLIC_BASE_URL=http://NEW_LAN_IP:8787` (and `DEMO_MODE=human` if that is the run). Restarting the web server is not needed; it reads the browser's own origin.
+4. Run `cd agent && npm run demo:reset`, then re-open the requester at `http://NEW_LAN_IP:3000`. Old Helper links and QR codes from the old network are dead; scan the new one.
+5. The hotspot has no internet if the phone has no data. The agent then uses its recordings for the model stages (it probes OpenRouter for 1.5 seconds first), and the run still works.
+
 ## Network checklist
 
 - [ ] Confirm venue Wi-Fi name/password before rehearsal.
@@ -94,7 +122,7 @@ Only if `design/` exists locally. Do not use it as the primary live proof; it ha
 - [ ] Open the health-check URL on every device.
 - [ ] Send one test Helper link through the actual share channel; if a human Scout vouch is wired, send one test Scout link too.
 - [ ] Confirm links open in mobile Safari/Chrome without install or unexpected login.
-- [ ] Prepare hotspot as backup: `[[FILL: hotspot name]]` / password stored privately.
+- [ ] Prepare hotspot as backup (steps above): `[[FILL: hotspot name]]` / password stored privately.
 - [ ] If using SMS/provider messaging, confirm trial-recipient restrictions before relying on it.
 
 ## Preset live scenario
@@ -163,7 +191,8 @@ Tell judges when a participant is pre-arranged: “We pre-arranged willing parti
 ### Wi-Fi drops mid-run
 
 - If the Helper link is already open, continue on-device if the page is loaded.
-- If server calls fail, switch devices to hotspot and retry once.
+- A short drop heals itself: the requester and stage screens reconnect and pick up at the same step. A Helper who loses the page reopens the same link; the page remembers a yes that already went through and shows the PIN box.
+- If server calls fail for good, switch devices to hotspot (steps above); the old run cannot follow you, so reset and run again.
 - If the state cannot recover, show the actual pending state and use the backup line from `pitch.md`; do not mark completion manually unless the product has an intended manual recovery path.
 
 ### Scout vouch does not arrive

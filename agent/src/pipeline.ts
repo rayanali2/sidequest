@@ -313,7 +313,7 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
   let helper;
   if (exampleHelper) {
     helper = exampleHelper;
-    rankedHelpers = [{ person: helper, score: 100, reason: "Example VC named in the scenario." }];
+    rankedHelpers = [{ person: helper, score: 100, reason: "Example CEO named in the scenario." }];
   } else {
     const helperModel = fixture
       ? scoresFromFixture(fixture.llm?.helper_scores)
@@ -382,7 +382,7 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
   const helperSummary = useGraph
     ? `Ranked ${rankedHelpers.length} contact${rankedHelpers.length === 1 ? "" : "s"} in ${scout.name}'s network. Helper is ${helper.name}. ${rankedHelpers[0].reason}`
     : exampleHelper
-      ? `Helper is ${helper.name}, the VC in ${scout.name}'s network.`
+      ? `Helper is ${helper.name}, the CEO in ${scout.name}'s network.`
       : `Ranked ${rankedHelpers.length} helper candidate${rankedHelpers.length === 1 ? "" : "s"}. Top is ${helper.name}.`;
   appendEvent(
     db,
@@ -405,6 +405,7 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
       via: helper.email ? "email" : helper.phone ? "sms" : helper.linkedin_url ? "linkedin" : "link",
       requester: requester?.name ?? "",
       expires_at: new Date(exp).toISOString(),
+      mode: env.demoMode,
       helper: personView(rankedHelpers[0]),
       scout: { name: scout.name, role: scout.role, company: scout.company, profile_url: scout.profile_url },
       split: { ...split, currency: quest.currency, simulated: true },
@@ -439,7 +440,8 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     lookup.catch((err: unknown) => logServer(env, questId, err instanceof Error ? err.message : String(err)));
   }
   // The accept window opens with the invite, not after the vouch is written and sent.
-  const shouldPlay = !fixture && options.scenario && options.play !== false;
+  // Human mode never plays the cast: only a real phone accepts and checks in.
+  const shouldPlay = !fixture && options.scenario && options.play !== false && env.demoMode === "simulated";
   const pending = shouldPlay
     ? playCast(db, env, secret, questId, drafting, options.sleep).catch((err: unknown) => {
         logServer(env, questId, err instanceof Error ? err.message : String(err));

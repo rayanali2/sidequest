@@ -1,5 +1,5 @@
 import { readEventStream } from "@/lib/event-stream";
-import { type Candidate, type QuestEvent, type QuestEventSource, type Via, validInviteToken } from "@/lib/quest";
+import { type Candidate, type DemoMode, type QuestEvent, type QuestEventSource, type Via, validInviteToken } from "@/lib/quest";
 
 // The agent answers the request headers almost at once.
 const connectLimit = 3000;
@@ -7,6 +7,21 @@ const connectLimit = 3000;
 const searchLimit = 14000;
 // Longest quiet gap once the Helper has the invite (the accept window plus slack).
 const waitLimit = 45000;
+// Human mode waits on a real phone, so only the agent's own timeout ends the wait.
+const humanWaitLimit = 2 * 60 * 60 * 1000;
+// The agent sends a heartbeat every 15 seconds. This much silence means the connection died.
+const silenceLimit = 40000;
+// Simulated runs give up on a lost connection quickly and carry on with the bundled run.
+const simulatedRetries = 3;
+// Human runs keep trying for about this long, because a real run cannot be replayed from the fixture.
+const humanRetryMs = 10 * 60 * 1000;
+
+/** The live run ended in human mode. The screen must say so, never play the bundled run in its place. */
+export class HumanRunStopped extends Error {
+  constructor(readonly reason: "expired" | "stopped" | "lost") {
+    super(`Human run ${reason}`);
+  }
+}
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" ? value as Record<string, unknown> : {};
@@ -63,15 +78,30 @@ export interface Frame {
   data: unknown;
 }
 
-export type FrameResult = { event?: QuestEvent; end?: boolean; limit?: number };
+export type FrameResult = {
+  event?: QuestEvent;
+  end?: boolean;
+  limit?: number;
+  /** The agent ended the run without a receipt. */
+  stopped?: "expired" | "stopped";
+};
+
+export interface FrameMapper {
+  (frame: Frame): FrameResult;
+  /** Known once the invite arrives. */
+  readonly mode: DemoMode | undefined;
+  readonly rewarded: boolean;
+}
 
 /** Turns the redacted agent frames into screen events. One mapper follows one run. */
-export function createFrameMapper() {
+export function createFrameMapper(): FrameMapper {
   let scout = "";
   let helper = "";
   let requester = "";
+  let mode: DemoMode | undefined;
+  let rewarded = false;
 
-  return function map(frame: Frame): FrameResult {
+  function map(frame: Frame): FrameResult {
     if (frame.event === "end") return { end: true };
     if (frame.event !== "step") return {};
     const payload = record(frame.data);
@@ -93,9 +123,20 @@ export function createFrameMapper() {
         const token = url.pathname.split("/").at(-1);
         if (!validInviteToken(token)) throw new Error("Invalid agent invite");
         requester = text(evidence.requester);
+        mode = evidence.mode === "human" ? "human" : "simulated";
         return {
-          limit: waitLimit,
-          event: { kind: "ask_sent", scout, helper, invite: token, via: via(evidence.via), requester, vouch: text(evidence.vouch) || undefined },
+          limit: mode === "human" ? humanWaitLimit : waitLimit,
+          event: {
+            kind: "ask_sent",
+            scout,
+            helper,
+            invite: token,
+            via: via(evidence.via),
+            requester,
+            vouch: text(evidence.vouch) || undefined,
+            mode,
+            pin: mode === "human" ? text(evidence.pin) || undefined : undefined,
+          },
         };
       }
       case "accept": {
@@ -111,47 +152,137 @@ export function createFrameMapper() {
         if (evidence.currency !== "CAD" || evidence.simulated !== true || helperPay + scoutPay !== total) {
           throw new Error("Invalid agent split");
         }
+        rewarded = true;
         return { event: { kind: "reward_split", total, helper: helperPay, scout: scoutPay, currency: "CAD" } };
       }
+      case "expire":
+        return { stopped: "expired" };
       case "error":
       case "cancel":
-        throw new Error("Agent stopped the run");
+        return { stopped: "stopped" };
     }
     return {};
-  };
+  }
+
+  return Object.defineProperties(map, {
+    mode: { get: () => mode },
+    rewarded: { get: () => rewarded },
+  }) as FrameMapper;
 }
 
+const questIdPattern = /^q_[0-9a-f]{16}$/;
+
+function wait(ms: number, signal: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    if (signal.aborted) return resolve();
+    const timer = setTimeout(done, ms);
+    function done() {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", done);
+      resolve();
+    }
+    signal.addEventListener("abort", done);
+  });
+}
+
+/**
+ * Follows one run. A dropped connection reopens the same quest from the last event id,
+ * so the run is neither lost nor repeated. Only a run that never got an id, or a simulated
+ * run that stays unreachable, throws so the caller can carry on with the bundled run.
+ * A human run never falls back: it keeps reconnecting, and throws HumanRunStopped when it ends.
+ */
 export const streamAgent: QuestEventSource = async function* (ask, signal, resume) {
   if (resume.cursor > 0) throw new Error("A live run cannot resume");
-  const deadline = new AbortController();
-  const combined = AbortSignal.any([signal, deadline.signal]);
-  let timer = setTimeout(() => deadline.abort(new Error(`no answer from the agent in ${connectLimit}ms`)), connectLimit);
-  let limit = searchLimit;
   const map = createFrameMapper();
+  let questId = "";
+  let lastId = 0;
+  let limit = searchLimit;
+  let failures = 0;
+  let firstFailureAt = 0;
 
-  try {
-    const response = await fetch("/api/run", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-      body: JSON.stringify({ ask }),
-      signal: combined,
-    });
-    if (!response.ok || response.status === 204 || !response.body) throw new Error("Agent is unavailable");
-    questIdListener?.(response.headers.get("X-Quest-Id") ?? "");
+  while (!signal.aborted) {
+    const attempt = new AbortController();
+    const combined = AbortSignal.any([signal, attempt.signal]);
+    let quiet = "";
+    let progress: ReturnType<typeof setTimeout> | undefined;
+    let silence: ReturnType<typeof setTimeout> | undefined;
+    const armProgress = (ms: number, why: string) => {
+      clearTimeout(progress);
+      progress = setTimeout(() => { quiet = why; attempt.abort(); }, ms);
+    };
+    const armSilence = () => {
+      clearTimeout(silence);
+      silence = setTimeout(() => { quiet ||= "silent"; attempt.abort(); }, silenceLimit);
+    };
+    let dropped: unknown = new Error("The agent closed the stream");
 
-    clearTimeout(timer);
-    timer = setTimeout(() => deadline.abort(new Error(`agent quiet for ${limit}ms`)), limit);
-    for await (const frame of readEventStream(response.body)) {
-      const result = map(frame);
-      if (result.end) return;
-      if (result.limit) limit = result.limit;
-      clearTimeout(timer);
-      if (result.event) yield result.event;
-      timer = setTimeout(() => deadline.abort(new Error(`agent quiet for ${limit}ms`)), limit);
+    try {
+      if (!questId) armProgress(connectLimit, `no answer from the agent in ${connectLimit}ms`);
+      const response = questId
+        ? await fetch(`/api/quests/${questId}/events`, {
+          headers: { Accept: "text/event-stream", ...(lastId ? { "Last-Event-ID": String(lastId) } : {}) },
+          cache: "no-store",
+          signal: combined,
+        })
+        : await fetch("/api/run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+          body: JSON.stringify({ ask }),
+          signal: combined,
+        });
+      if (!response.ok || response.status === 204 || !response.body) throw new Error("Agent is unavailable");
+      if (!questId) {
+        const id = response.headers.get("X-Quest-Id") ?? "";
+        questIdListener?.(id);
+        if (questIdPattern.test(id)) questId = id;
+      }
+
+      armProgress(limit, `agent quiet for ${limit}ms`);
+      armSilence();
+      for await (const frame of readEventStream(response.body)) {
+        armSilence();
+        if (frame.event === "ping") continue;
+        const numeric = frame.id && /^\d+$/.test(frame.id) ? Number(frame.id) : 0;
+        if (numeric && numeric <= lastId) continue;
+        const result = map(frame);
+        if (numeric) lastId = numeric;
+        failures = 0;
+        firstFailureAt = 0;
+        if (result.end) {
+          if (map.mode === "human" && !map.rewarded) throw new HumanRunStopped("expired");
+          return;
+        }
+        if (result.stopped) {
+          if (map.mode === "human") throw new HumanRunStopped(result.stopped);
+          throw new Error("Agent stopped the run");
+        }
+        if (result.limit) limit = result.limit;
+        clearTimeout(progress);
+        if (result.event) yield result.event;
+        armProgress(limit, `agent quiet for ${limit}ms`);
+      }
+    } catch (error) {
+      if (signal.aborted) return;
+      if (error instanceof HumanRunStopped) throw error;
+      dropped = quiet && quiet !== "silent" ? new Error(quiet) : error;
+      // A run that went quiet while the agent was alive is a stall, not a drop: do not wait on it.
+      if (quiet && quiet !== "silent" && map.mode !== "human") throw dropped;
+    } finally {
+      clearTimeout(progress);
+      clearTimeout(silence);
+      attempt.abort();
     }
-  } finally {
-    clearTimeout(timer);
-    deadline.abort();
+
+    // The connection dropped. Reopen the same quest after a short wait.
+    if (!questId) throw dropped;
+    failures += 1;
+    firstFailureAt ||= Date.now();
+    if (map.mode === "human") {
+      if (Date.now() - firstFailureAt > humanRetryMs) throw new HumanRunStopped("lost");
+    } else if (failures > simulatedRetries) {
+      throw dropped;
+    }
+    await wait(Math.min(1000 * failures, 4000), signal);
   }
 };
 

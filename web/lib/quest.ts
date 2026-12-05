@@ -31,12 +31,12 @@ export interface Candidate {
 
 const scouts: Candidate[] = [
   { id: "rythm", name: "Rythm Panchal", role: "Scout", rank: 1, evidence: "Rayan's friend, and works with Runbo Li.", detail: "Magic Hour", colour: "#cced95" },
-  { id: "samir", name: "Samir Adeyemi", role: "Scout", rank: 2, evidence: "Builds hardware and keeps no investor network.", detail: "Engineer · Campus Robotics", colour: "#adb6f1" },
+  { id: "samir", name: "Samir Adeyemi", role: "Scout", rank: 2, evidence: "Builds hardware and knows no CEOs.", detail: "Engineer · Campus Robotics", colour: "#adb6f1" },
 ];
 
 const helpers: Candidate[] = [
   { id: "runbo", name: "Runbo Li", role: "Helper", rank: 1, evidence: "CEO of Magic Hour, in Rythm's own contacts.", detail: "CEO · Magic Hour", colour: "#efac92" },
-  { id: "helen", name: "Helen Ward", role: "Helper", rank: 2, evidence: "Ships product design and has no investor intros.", detail: "Designer · Freelance", colour: "#e9d8ad" },
+  { id: "helen", name: "Helen Ward", role: "Helper", rank: 2, evidence: "Designs product and has no line to a CEO.", detail: "Designer · Freelance", colour: "#e9d8ad" },
 ];
 
 export const demoCandidates = [...scouts, ...helpers];
@@ -60,10 +60,13 @@ export const steps = [
 
 export type Via = "email" | "sms" | "linkedin" | "link";
 
+/** simulated: AI stand-ins accept and check in. human: only a real phone does. */
+export type DemoMode = "simulated" | "human";
+
 export type QuestEvent =
   | { kind: "scouts_ranked"; candidates: Candidate[] }
   | { kind: "helpers_ranked"; candidates: Candidate[]; via: string }
-  | { kind: "ask_sent"; scout: string; helper: string; via: Via; invite?: string; requester?: string; vouch?: string }
+  | { kind: "ask_sent"; scout: string; helper: string; via: Via; invite?: string; requester?: string; vouch?: string; mode?: DemoMode; pin?: string }
   | { kind: "helper_accepted"; helper: string; by: "phone" | "demo"; line?: string }
   | { kind: "check_in_confirmed"; method: "PIN" | "QR" }
   | { kind: "reward_split"; total: number; helper: number; scout: number; currency: "CAD" };
