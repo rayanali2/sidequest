@@ -116,34 +116,38 @@ export function openDatabase(filePath: string): DatabaseSync {
 }
 
 function seedDemoGraph(db: DatabaseSync): void {
-  const count = db.prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number };
-  if (count.n > 0) return;
+  // The preset cast: Rayan, his friend Rythm Panchal (a onboarded Scout), and Runbo Li in Rythm's contacts.
+  // Older databases carried a different cast. Those seeded rows are replaced; anything else is left alone.
+  db.exec(
+    `DELETE FROM contacts WHERE id IN ('c_rayan_nitya', 'c_nitya_alicia');
+     DELETE FROM users WHERE id = 'user_nitya';`,
+  );
   const now = Date.now();
   const insertUser = db.prepare(
-    `INSERT INTO users (id, name, email, phone, linkedin_url, x_handle, onboarded, created_at)
+    `INSERT OR IGNORE INTO users (id, name, email, phone, linkedin_url, x_handle, onboarded, created_at)
      VALUES (?, ?, ?, ?, ?, ?, 1, ?)`,
   );
   insertUser.run("user_rayan", "Rayan", "rayan@example.test", "", "", "", now);
-  insertUser.run("user_nitya", "Nitya", "nitya@example.test", "", "", "nitya", now);
+  insertUser.run("user_rythm", "Rythm Panchal", "rythm@example.test", "", "", "rythmpanchal", now);
   const insertContact = db.prepare(
-    `INSERT INTO contacts (
+    `INSERT OR IGNORE INTO contacts (
       id, owner_id, name, role, company, notes, email, phone, linkedin_url, tags, profile_url, x_handle, linked_user_id, created_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   insertContact.run(
-    "c_rayan_nitya",
+    "c_rayan_rythm",
     "user_rayan",
-    "Nitya",
-    "founder",
-    "Example Studio",
-    "Rayan's friend. Onboarded. Knows investors and can introduce a VC.",
-    "nitya@example.test",
+    "Rythm Panchal",
+    "",
+    "",
+    "Rayan knows Rythm personally. Onboarded. Rythm knows Runbo Li.",
+    "rythm@example.test",
     "",
     "",
     JSON.stringify(["friend", "scout"]),
-    "https://x.com/nitya",
-    "nitya",
-    "user_nitya",
+    "",
+    "rythmpanchal",
+    "user_rythm",
     now,
   );
   insertContact.run(
@@ -163,18 +167,18 @@ function seedDemoGraph(db: DatabaseSync): void {
     now,
   );
   insertContact.run(
-    "c_nitya_alicia",
-    "user_nitya",
-    "Alicia Romero",
-    "partner",
-    "Northline Capital",
-    "VC in Nitya's network. Invests in early developer tools.",
-    "alicia@northline.example",
+    "c_rythm_runbo",
+    "user_rythm",
+    "Runbo Li",
+    "CEO",
     "",
-    "https://www.linkedin.com/in/alicia-romero-example",
-    JSON.stringify(["vc", "investor"]),
-    "https://example.test/alicia",
-    "aliciaromero",
+    "Rayan knows Runbo personally. In Rythm's network.",
+    "runbo@example.test",
+    "",
+    "",
+    JSON.stringify(["ceo"]),
+    "",
+    "runboli",
     "",
     now,
   );

@@ -1,4 +1,4 @@
-export const sampleAsk = "I want an intro to a VC";
+export const sampleAsk = "I want an intro to a CEO";
 export const maxAskLength = 120;
 
 export function cleanAsk(value: string | string[] | undefined) {
@@ -30,12 +30,12 @@ export interface Candidate {
 }
 
 const scouts: Candidate[] = [
-  { id: "nitya", name: "Nitya", role: "Scout", rank: 1, evidence: "Knows investors and can introduce a VC.", detail: "Founder · Example Studio", colour: "#cced95" },
+  { id: "rythm", name: "Rythm Panchal", role: "Scout", rank: 1, evidence: "Rayan's friend, and knows Runbo Li.", detail: "", colour: "#cced95" },
   { id: "samir", name: "Samir Adeyemi", role: "Scout", rank: 2, evidence: "Builds hardware and keeps no investor network.", detail: "Engineer · Campus Robotics", colour: "#adb6f1" },
 ];
 
 const helpers: Candidate[] = [
-  { id: "alicia", name: "Alicia Romero", role: "Helper", rank: 1, evidence: "A VC in Nitya's own contacts who backs early developer tools.", detail: "Partner · Northline Capital", colour: "#efac92" },
+  { id: "runbo", name: "Runbo Li", role: "Helper", rank: 1, evidence: "A CEO in Rythm's own contacts.", detail: "CEO", colour: "#efac92" },
   { id: "helen", name: "Helen Ward", role: "Helper", rank: 2, evidence: "Ships product design and has no investor intros.", detail: "Designer · Freelance", colour: "#e9d8ad" },
 ];
 
@@ -83,9 +83,9 @@ export const revealDwell = 3800;
 // Seconds a live run takes, so the bundled run feels the same when the agent is down.
 const timeline: { wait: number; build: (resume: Resume) => QuestEvent }[] = [
   { wait: 2400, build: () => ({ kind: "scouts_ranked", candidates: scouts }) },
-  { wait: 3000, build: (r) => ({ kind: "helpers_ranked", candidates: helpers, via: r.scout || "Nitya" }) },
-  { wait: 700, build: (r) => ({ kind: "ask_sent", scout: r.scout || "Nitya", helper: r.helper || "Alicia Romero", via: "email", vouch: "I know Alicia Romero at Northline Capital, and I can make this intro." }) },
-  { wait: 24000, build: (r) => ({ kind: "helper_accepted", helper: r.helper || "Alicia Romero", by: "demo", line: "I’ll take the intro." }) },
+  { wait: 3000, build: (r) => ({ kind: "helpers_ranked", candidates: helpers, via: r.scout || "Rythm Panchal" }) },
+  { wait: 700, build: (r) => ({ kind: "ask_sent", scout: r.scout || "Rythm Panchal", helper: r.helper || "Runbo Li", via: "email", vouch: "I know Runbo Li, and I can make this intro." }) },
+  { wait: 24000, build: (r) => ({ kind: "helper_accepted", helper: r.helper || "Runbo Li", by: "demo", line: "I’ll take the intro." }) },
   { wait: 3500, build: () => ({ kind: "check_in_confirmed", method: "PIN" }) },
   { wait: 800, build: () => ({ kind: "reward_split", ...demoReward }) },
 ];

@@ -1,17 +1,14 @@
 {
-  "recorded_at": "2026-12-05T07:07:14.885Z",
+  "recorded_at": "2026-12-05T07:28:19.103Z",
   "source": "openrouter+grok-cli",
   "description": "Recorded by npm run record-demo. The example helper lives in demo/scenario.json.",
   "llm": {
     "structured": {
-      "summary": "Request for an introduction to a venture capitalist.",
-      "skills_needed": [
-        "networking",
-        "venture capital introductions"
-      ],
+      "summary": "Requesting an introduction to a CEO.",
+      "skills_needed": [],
       "constraints": [
-        "Location: Toronto",
-        "Timeframe: this week"
+        "Place: Toronto",
+        "Time: this week"
       ],
       "place": "Toronto",
       "time": "this week",
@@ -20,31 +17,31 @@
     },
     "scout_scores": [
       {
-        "name": "Nitya",
-        "score": 82,
-        "reason": "Founder who knows investors and can introduce a VC."
+        "name": "Rythm Panchal",
+        "score": 55,
+        "reason": "Rythm knows Runbo Li, offering a possible path to a CEO introduction."
       },
       {
         "name": "Samir Adeyemi",
-        "score": 6,
-        "reason": "Hardware engineer with no investor network to draw on for intros."
+        "score": 8,
+        "reason": "Samir is a hardware engineer with no stated CEO or Toronto connection."
       },
       {
         "name": "Helen Ward",
-        "score": 4,
-        "reason": "Freelance product designer who makes no investor introductions."
+        "score": 7,
+        "reason": "Helen is a freelance product designer with no stated CEO or Toronto connection."
       }
     ],
     "helper_scores": [
       {
-        "name": "Alicia Romero",
-        "score": 55,
-        "reason": "Partner at Northline Capital, a VC firm, and part of Nitya's network."
+        "name": "Runbo Li",
+        "score": 50,
+        "reason": "Runbo Li is a CEO personally known to Rayan, giving a warm intro path."
       }
     ],
     "draft": {
-      "vouch": "I know Alicia Romero at Northline Capital, and I can introduce her to Rayan this week.",
-      "accept": "I'll take the intro, Nitya, and I'm happy to meet Rayan this week."
+      "vouch": "I know Runbo Li, and I can make this intro for Rayan to a CEO in Toronto this week.",
+      "accept": "I'll take the intro for Rayan."
     }
   },
   "grok": {

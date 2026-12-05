@@ -108,7 +108,7 @@ export async function draftWithLlm(
       "Write two short demo lines as JSON {\"vouch\":\"\",\"accept\":\"\"}.",
       "vouch is the scout offering the intro, in first person, one or two sentences.",
       "accept is the helper accepting, in first person, one sentence.",
-      "Use only these names.",
+      "Use only these names. Use no gendered pronouns.",
       JSON.stringify(input),
     ].join("\n"),
   });

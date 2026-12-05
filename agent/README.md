@@ -23,16 +23,16 @@ npm run demo
 ```
 
 `npm run demo` checks `demo/scenario.json`, listens on `0.0.0.0`, runs that scenario, and prints the LAN URL plus a terminal QR code for the helper invite.
-The preset cast is Rayan asking for an intro to a VC, friend Nitya as the Scout, and Alicia Romero as the example VC.
+The preset cast is Rayan asking for an intro to a CEO, friend Rythm Panchal as the Scout, and Runbo Li (CEO) as the Helper.
 Edit those names in the scenario before you show it.
-After the invite is up, the models wait `SIM_DELAY_MS` (default 3 seconds), then accept and check in unless a phone already accepted.
+After the invite is up, the models wait `SIM_DELAY_MS` (default 3 seconds), then accept, wait `SIM_CHECKIN_MS` (default 4 seconds) and check in. A phone that accepts ends the wait at once and the model checks in about 2.5 seconds later.
 `npm start` serves the same API and does not auto-run the scenario.
 A `POST /quests/run` on that server still uses the scenario cast and plays through.
 The default port is 8787.
 
 OpenRouter (`OPENROUTER_API_KEY`, `https://openrouter.ai/api/v1`) structures the ask on the fast model and ranks plus drafts lines on the strong model.
 Discovery calls the logged-in `grok` CLI (`grok -p`, `--json-schema`, `--permission-mode dontAsk`).
-Each live stage has an 8 second timeout.
+Each live stage has a 6 second timeout. Before a run the agent makes one 1.5 second probe of OpenRouter; if that fails, every model stage goes straight to the recording.
 On a timeout or error the stage uses `fixtures/discovery.json` or the scenario script, and the quest event looks like a normal result.
 The fallback line is written to `data/demo.log` and stderr, not to the event stream.
 `npm run record-demo` refreshes that fixture. See `DEMO.md`.
@@ -41,13 +41,15 @@ Octoparse stays in the repo and stays off unless `OCTOPARSE_ENABLED=1`.
 That fixture is recorded rehearsal data.
 Every event from a dry run has `"replay": true` and a summary that starts with `Replay.`
 A model score for a name outside the contact list or the provider payload is ignored.
-The demo Helper is the example VC in `demo/scenario.json`, which you can edit.
+The demo Helper is Runbo Li from `demo/scenario.json`, which you can edit.
 
 ```bash
 npm run dry-run
 npx tsx src/index.ts run --text "Need a camera operator" --place "King West, Toronto" --time "Saturday 2pm" --reward 20 --currency CAD
 npx tsx src/index.ts run --dry-run --reward 20 --text "Need a camera operator" --place "Toronto" --time "Saturday 2pm"
 ```
+
+`npm run demo:reset` clears every quest, event and ledger row and the fallback log, on a running agent or on the file. The cast stays.
 
 `npm test` runs the state machine, the 80/20 split, invite expiry, the atomic accept, and a dry-run through HTTP.
 
@@ -63,7 +65,9 @@ Do not commit `.env`.
 | `OPENROUTER_BASE_URL` | Defaults to `https://openrouter.ai/api/v1`. |
 | `OPENROUTER_STRUCTURE_MODEL` | Fast model. Default `anthropic/claude-haiku-5.5`. |
 | `OPENROUTER_RANK_MODEL` | Strong model for ranking and drafts. Default `anthropic/claude-sonnet-5.5`. |
-| `SIM_DELAY_MS` | Pause before the model accepts, and again before check-in. Default 3000. |
+| `SIM_DELAY_MS` | The accept window: how long a real Helper has before the model accepts for them. Default 3000. |
+| `SIM_CHECKIN_MS` | Pause between the accept and the simulated PIN check-in. Default 4000. |
+| `REVEAL_MS` | Hold after the Scout and after the Helper are named, so the room can read who was found. Default 3400. |
 | `XAI_API_KEY` | Optional API path when `GROK_CLI=0` or the CLI errors before the fixture is used. |
 | `XAI_MODEL` | Defaults to `grok-4.7`. |
 | `XAI_BASE_URL` | Defaults to `https://api.x.ai/v1`. |
@@ -80,7 +84,7 @@ Do not commit `.env`.
 | `SQLITE_PATH` | SQLite file. Default is `data/oneaway.sqlite`. |
 | `GROK_BIN` | Grok CLI binary. Default is `grok`. |
 | `GROK_CLI` | Set to `0` to skip the CLI and use `XAI_API_KEY` only. |
-| `STAGE_TIMEOUT_MS` | Live stage budget. Default is 8000. |
+| `STAGE_TIMEOUT_MS` | Live stage budget. Default is 6000. |
 | `OCTOPARSE_ENABLED` | Set to `1` to call Octoparse. Default is off. |
 | `SCENARIO_PATH` | Preset scenario. Default is `demo/scenario.json`. |
 | `DEMO_LOG_PATH` | Server fallback log. Default is `data/demo.log`. |
@@ -165,9 +169,10 @@ There is no approval call between stages.
 CSV columns are `name, role, company, notes, email, phone, linkedin_url, tags, profile_url, x_handle`.
 Tags in a CSV cell are separated with `|`.
 
-The demo seeds Rayan and Nitya as onboarded users.
-Rayan's contacts include Nitya.
-Nitya's contacts include Alicia Romero, a VC with an email.
+The demo seeds Rayan and Rythm Panchal as onboarded users.
+Rayan's contacts include Rythm.
+Rythm's contacts include Runbo Li, a CEO with a placeholder email.
+An older database with the previous cast is migrated on boot: the seeded rows are replaced and quests are kept.
 Hop one ranks Rayan's onboarded contacts and picks the Scout.
 Hop two ranks that Scout's own contacts and picks the Helper.
 Grok only adds a public profile for the Helper.

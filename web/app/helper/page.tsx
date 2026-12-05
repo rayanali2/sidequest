@@ -10,7 +10,7 @@ export default async function HelperPage({
   const params = await searchParams;
   const ask = cleanAsk(params.ask) || sampleAsk;
   const token = validInviteToken(params.token) ? params.token : undefined;
-  const scout = cleanAsk(params.scout) || "Nitya";
+  const scout = cleanAsk(params.scout) || "Rythm Panchal";
   const from = cleanAsk(params.from) || "Rayan";
   return (
     <>

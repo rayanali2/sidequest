@@ -12,7 +12,7 @@ import { runPipeline } from "../src/pipeline.js";
 import { loadScenario } from "../src/scenario.js";
 import { createApp } from "../src/server.js";
 
-test("two hops pick Nitya then the VC and log the email", async () => {
+test("two hops pick Rythm Panchal then Runbo Li and log the email", async () => {
   const dir = mkdtempSync(path.join(tmpdir(), "sq-graph-"));
   const scenario = loadScenario(path.join(agentRoot, "demo", "scenario.json"));
   const env = loadEnv({
@@ -50,14 +50,14 @@ test("two hops pick Nitya then the VC and log the email", async () => {
     llm: { complete: () => Promise.reject(new Error("timed out after 8000ms")) },
   });
   const done = mustGetQuest(db, quest.id);
-  assert.equal(JSON.parse(done.scout_json ?? "{}").name, "Nitya");
+  assert.equal(JSON.parse(done.scout_json ?? "{}").name, "Rythm Panchal");
   const helper = JSON.parse(done.helper_json ?? "{}") as { name?: string; email?: string };
-  assert.equal(helper.name, "Alicia Romero");
-  assert.equal(helper.email, "alicia@northline.example");
+  assert.equal(helper.name, "Runbo Li");
+  assert.equal(helper.email, "runbo@example.test");
   const events = listEvents(db, quest.id);
   const blob = JSON.stringify(events);
   assert.equal(blob.toLowerCase().includes("fallback"), false);
-  assert.match(blob, /alicia@northline\.example/);
+  assert.match(blob, /runbo@example\.test/);
   assert.equal(events.some((event) => event.stage === "notify"), true);
   assert.equal(events.some((event) => event.stage === "scouts"), true);
   assert.equal(events.some((event) => event.stage === "helpers"), true);

@@ -22,7 +22,7 @@ async function until(
 }
 
 /**
- * Plays Nitya's vouch and the helper's accept when nobody has taken the link.
+ * Plays the Scout's vouch and the helper's accept when nobody has taken the link.
  * A real accept during the wait keeps the quest for that person.
  * The in-person PIN check-in is still simulated after the second wait,
  * unless the phone has already checked in, so the requester's run always ends at the receipt.

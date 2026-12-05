@@ -1,31 +1,31 @@
 {
-  "note": "Edit requester, contacts, scout_x_handle, and helper. These are example names.",
+  "note": "Edit requester, contacts, scout_x_handle, and helper. Rythm Panchal's role, company and notes, and the Samir Adeyemi and Helen Ward rows, are placeholders. Runbo Li's company is left blank on purpose.",
   "requester": {
     "name": "Rayan"
   },
   "ask": {
-    "text": "I want an intro to a VC",
+    "text": "I want an intro to a CEO",
     "place": "Toronto",
     "time": "this week",
     "reward": 20,
     "currency": "CAD"
   },
-  "scout_x_handle": "nitya",
+  "scout_x_handle": "rythmpanchal",
   "contacts": [
     {
-      "name": "Nitya",
-      "role": "founder",
-      "company": "Example Studio",
-      "notes": "Rayan's friend. Knows investors and can introduce a VC.",
-      "profile_url": "https://x.com/nitya",
+      "name": "Rythm Panchal",
+      "role": "",
+      "company": "",
+      "notes": "Rayan knows Rythm personally. Rythm knows Runbo Li.",
+      "profile_url": "",
       "channel": "sms",
-      "x_handle": "nitya"
+      "x_handle": "rythmpanchal"
     },
     {
       "name": "Samir Adeyemi",
       "role": "engineer",
       "company": "Campus Robotics",
-      "notes": "Builds hardware and does not keep an investor network.",
+      "notes": "Builds hardware. Placeholder contact.",
       "profile_url": "https://example.test/samir",
       "channel": "email",
       "x_handle": ""
@@ -34,22 +34,23 @@
       "name": "Helen Ward",
       "role": "designer",
       "company": "Freelance",
-      "notes": "Ships product design. No investor intros.",
+      "notes": "Ships product design. Placeholder contact.",
       "profile_url": "https://example.test/helen",
-      "channel": "email"
+      "channel": "email",
+      "x_handle": ""
     }
   ],
   "helper": {
-    "name": "Alicia Romero",
-    "role": "partner",
-    "company": "Northline Capital",
-    "notes": "Example VC in Nitya's network. Edit this.",
-    "profile_url": "https://example.test/alicia",
+    "name": "Runbo Li",
+    "role": "CEO",
+    "company": "",
+    "notes": "Rayan knows Runbo personally. In Rythm's network.",
+    "profile_url": "",
     "channel": "email",
-    "x_handle": "aliciaromero"
+    "x_handle": "runboli"
   },
   "script": {
-    "vouch": "Nitya: I know Alicia Romero at Northline Capital. I can make this intro.",
-    "accept": "Alicia Romero: I'll take the intro."
+    "vouch": "Rythm Panchal: I know Runbo Li. I can make this intro.",
+    "accept": "Runbo Li: I'll take the intro."
   }
 }
