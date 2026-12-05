@@ -198,7 +198,13 @@ test("hung Stripe is cut off by the timeout budget", async () => {
       init.signal?.addEventListener("abort", () => reject(new Error("aborted")));
     });
   const started = Date.now();
-  assert.equal(await createPayment(db, env, questId, hung), null);
+  // AbortSignal.timeout() is unref'd; on Node 22 nothing else keeps the loop alive while the mock hangs.
+  const keepAlive = setTimeout(() => {}, 5000);
+  try {
+    assert.equal(await createPayment(db, env, questId, hung), null);
+  } finally {
+    clearTimeout(keepAlive);
+  }
   assert.ok(Date.now() - started < 2000);
   assert.match(readLog(env), /stripe fallback/);
 });
