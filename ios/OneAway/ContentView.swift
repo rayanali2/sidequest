@@ -10,20 +10,31 @@ struct ContentView: View {
             switch session.state {
             case .loading:
                 ProgressView()
+                    .tint(OA.muted)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(OABackdrop())
             case .signedOut:
                 SignInView()
             case .signedIn(let me):
                 HomeView(me: me)
             case .unreachable(let message):
-                ContentUnavailableView {
-                    Label("Can't reach OneAway", systemImage: "wifi.exclamationmark")
-                } description: {
-                    Text(message)
-                } actions: {
-                    Button("Try again") { Task { await session.start() } }
-                        .buttonStyle(.borderedProminent)
-                    Button("Sign out") { Task { await session.signOut() } }
+                VStack(alignment: .leading, spacing: 0) {
+                    Wordmark()
+                    Spacer()
+                    OAEmptyState(title: "Can't reach OneAway", message: message) {
+                        VStack(spacing: 12) {
+                            Button("Try again") { Task { await session.start() } }
+                                .buttonStyle(.oaPrimary)
+                            Button("Sign out") { Task { await session.signOut() } }
+                                .buttonStyle(.oa(.secondary, arrow: false))
+                        }
+                    }
+                    Spacer()
+                    Spacer()
                 }
+                .padding(.horizontal, OA.gutter)
+                .padding(.top, 8)
+                .background(OABackdrop())
             }
         }
         .task { await session.start() }

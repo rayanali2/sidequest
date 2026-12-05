@@ -24,32 +24,40 @@ struct RescheduleView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("When") {
+                Section {
                     DatePicker("From", selection: $start, in: Date()...)
                     DatePicker("Until", selection: $end, in: start...)
+                } header: {
+                    OAHeader("When")
                 }
-                Section(model.quest.mode == .remote ? "Call link" : "Where") {
+                .oaRow()
+                Section {
                     if model.quest.mode == .remote {
                         TextField("https://…", text: $callLink).keyboardType(.URL).textInputAutocapitalization(.never)
                     } else {
                         TextField("Place", text: $place)
                     }
+                } header: {
+                    OAHeader(model.quest.mode == .remote ? "Call link" : "Where")
                 }
+                .oaRow()
                 if let problem = model.problem {
-                    Section { Text(problem).foregroundStyle(.red) }
+                    Section { Text(problem).font(.oaSM).foregroundStyle(OA.warn) }.oaRow()
                 }
                 if model.status == .accepted {
                     Section {
                         Text("\(model.quest.meetup?.helper.displayName ?? "The Helper") already said yes, so they'll be asked to accept the new time.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .font(.oaXS)
+                            .foregroundStyle(OA.quiet)
                     }
+                    .oaBareRow()
                 }
             }
+            .oaList()
             .navigationTitle("Reschedule")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() }.foregroundStyle(OA.muted) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         Task {
@@ -65,5 +73,6 @@ struct RescheduleView: View {
                 }
             }
         }
+        .oaChrome()
     }
 }

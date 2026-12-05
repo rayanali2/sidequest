@@ -28,6 +28,15 @@ targets:
         CFBundleDisplayName: OneAway
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # The web's design system is dark only (web/app/globals.css); so is the app, launch screen included.
+        UIUserInterfaceStyle: Dark
+        # The web's two families (Fonts/, SIL Open Font License), as static weights. See Theme.swift.
+        UIAppFonts:
+          - InstrumentSans-Regular.ttf
+          - InstrumentSans-Medium.ttf
+          - InstrumentSans-SemiBold.ttf
+          - Newsreader-Regular.ttf
+          - Newsreader-Italic.ttf
         # Values come from Config/App.xcconfig (and your own Config/Local.xcconfig, kept out of git).
         OneAwayAPIBaseURL: $(API_BASE_URL)
         OneAwaySupabaseURL: $(SUPABASE_URL)
