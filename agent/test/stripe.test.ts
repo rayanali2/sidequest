@@ -89,6 +89,12 @@ test("no account ids set: two test accounts are provisioned once, cached, and th
     ["Rythm", "custom", "CA"],
     ["Runbo", "custom", "CA"],
   ]);
+  // Stripe keeps `transfers` inactive until these are given, which made every Transfer fail on the live sandbox.
+  for (const account of accounts) {
+    assert.equal(account.body.get("capabilities[transfers][requested]"), "true");
+    assert.ok(account.body.get("business_profile[product_description]"));
+    assert.ok(account.body.get("individual[relationship][title]"));
+  }
   assert.equal(calls[0].body.get("payment_method"), "pm_card_bypassPending");
   complete(db, questId, now);
   await settleTransfers(db, env, questId, fetchFn);

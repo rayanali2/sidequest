@@ -76,6 +76,14 @@ Django stack: scratch SQLite, `manage.py migrate` and `seed_demo` (what `make mi
 - Message: "$16.00 CAD Helper (simulated). The Scout's $4.00 CAD isn't given or charged: an AI stand-in answered for them."
 - Vouch line marked "AI stand-in"; Helper line "Answered first; then the Helper answered in person"; check-in method (QR) and both confirmation times.
 
-**Not run: Stripe sandbox.** `agent/.env` (the Stripe test key) does not exist in this worktree or the sibling task slots, and the brief allows the key only from there. `STRIPE_SECRET_KEY` was therefore unset on both stacks: money stayed on the simulated ledger, and the hold, capture, release and transfer path of #37 and #38 was exercised only by `backend/` tests and the agent's mocked Stripe tests, not against Stripe. Re-run with the key in the environment to prove it.
+**Stripe sandbox, agent stack, human mode (key loaded only into the process environment from the main local `agent/.env`, never printed or copied).** Agent and web started by hand with `DEMO_MODE=human` and the key in the environment (the smoke harness blanks every key, so it cannot do this itself), then `SMOKE_WEB_URL=... npm run smoke` drove the three contexts: **PASS, 8 checks, 37.6 s**. `demo.log` for the run, with `livemode=false` read back from the Stripe API:
+- PaymentIntent `pi_3UjN9VI4GNe34CQm1ommfyuB`, 2000 CAD, `succeeded`, `livemode=false`.
+- Connected accounts auto-provisioned: Scout `acct_1UjN9VEvCIqqOmgn`, Helper `acct_1UjN9YI3exz8RHyE` (test data).
+- Transfers: Helper `tr_3UjN9VI4GNe34CQm1yUE0GxO` 1600 CAD to the Helper account, Scout `tr_3UjN9VI4GNe34CQm1cl71JLi` 400 CAD to the Scout account, both `livemode=false`.
+- No Stripe fallback line in `demo.log` (its only fallback is the unrelated discovery stage, no Grok key).
+
+**Bug found and fixed (agent/).** The first run with Connect on made the PaymentIntent and the accounts but both Transfers failed with `insufficient_capabilities_for_transfer`: the accounts were created with `transfers` requested but stayed `inactive`, because `business_profile[product_description]` and `individual[relationship][title]` were still due. `agent/src/stripe.ts` now sends both; the ledger fallback is unchanged (the failed run still finished and kept the split). `agent/test/stripe.test.ts` asserts the account parameters. Agent tests 72/72 after the change.
+
+The Django stack's Stripe path was not run against Stripe.
 
 Not run: real iPhone/Safari, `e2e:mobile` and `e2e:django-mobile` (those paths did not change since the last run).
