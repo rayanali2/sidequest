@@ -337,8 +337,10 @@ paths:
   /api/helper/{token}/accept:
     post:
       operationId: helper_accept
-      description: First eligible accept wins. Filled → 409 ALREADY_FILLED; cancelled/expired/replaced
-        → 410.
+      description: |-
+        First eligible accept wins. Filled → 409 ALREADY_FILLED; cancelled/expired/replaced → 410.
+        Send `qualified` and `available` as true once the page shows the qualifications and time window;
+        false for either is refused (400); omitted is stored as not stated.
       parameters:
       - in: path
         name: token
@@ -358,7 +360,6 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/AcceptRequestRequest'
-        required: true
       security:
       - {}
       responses:
@@ -987,13 +988,12 @@ components:
       properties:
         qualified:
           type: boolean
+          nullable: true
           description: I meet the qualifications listed
         available:
           type: boolean
+          nullable: true
           description: I'm free in the time window
-      required:
-      - available
-      - qualified
     ActorKindEnum:
       enum:
       - HUMAN
@@ -1380,9 +1380,42 @@ components:
         message:
           type: string
           nullable: true
+        ask:
+          type: string
+        success_condition:
+          type: string
+          nullable: true
+        qualifications:
+          type: array
+          items:
+            type: string
+        duration_minutes:
+          type: integer
+        mode:
+          $ref: '#/components/schemas/ModeEnum'
+        location:
+          type: string
+          nullable: true
+        window_start:
+          type: string
+          format: date-time
+          nullable: true
+        window_end:
+          type: string
+          format: date-time
+          nullable: true
+        call_link:
+          type: string
+          format: uri
+          nullable: true
+          description: Remote quests, once this Helper accepted
         requester:
-          type: object
-          additionalProperties: {}
+          $ref: '#/components/schemas/PersonName'
+        scout:
+          allOf:
+          - $ref: '#/components/schemas/PersonName'
+          nullable: true
+          description: Only if the Scout allowed being named (mention_allowed)
         referred_by:
           type: string
         vouch:
@@ -1390,32 +1423,30 @@ components:
           nullable: true
         vouch_by_stand_in:
           type: boolean
-        request:
-          type: object
-          additionalProperties: {}
-          description: '{ask, success_condition, qualifications[]}'
-        duration_minutes:
-          type: integer
         reward:
           type: object
           additionalProperties: {}
-          description: The Helper's share; `simulated` for cash
-        meetup:
-          type: object
-          additionalProperties: {}
-          description: '{mode, location, window_start, window_end, call_link}'
+          description: 'The Helper''s share: {type, share_cents, currency, simulated}
+            or a perk'
       required:
+      - ask
       - brief
+      - call_link
       - duration_minutes
-      - meetup
+      - location
       - message
+      - mode
+      - qualifications
       - referred_by
-      - request
       - requester
       - reward
+      - scout
       - status
+      - success_condition
       - vouch
       - vouch_by_stand_in
+      - window_end
+      - window_start
     HelperCardStatusEnum:
       enum:
       - OPEN
@@ -1596,6 +1627,13 @@ components:
         * `CAPTURED` - Captured
         * `RELEASED` - Released
         * `FAILED` - Failed
+    PersonName:
+      type: object
+      properties:
+        display_name:
+          type: string
+      required:
+      - display_name
     PublicUser:
       type: object
       description: 'What other people may see about a user: never email or phone.'

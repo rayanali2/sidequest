@@ -187,6 +187,7 @@ SPECTACULAR_SETTINGS = {
     # Stable enum names so generated clients don't rename them between runs.
     "ENUM_NAME_OVERRIDES": {
         "QuestStatusEnum": "quests.models.Quest.Status",
+        "ModeEnum": "quests.models.Quest.Mode",
         "EventTypeEnum": "quests.event_types.EventType",
         "ActorKindEnum": "quests.models.Event.ActorKind",
     },

@@ -91,29 +91,35 @@ def helper_card(invite: Invite) -> dict:
     brief = Completion.objects.filter(quest=quest).values_list("brief", flat=True).first() if involved else None
     remote = quest.mode == Quest.Mode.REMOTE
     return {
+        # Flat on purpose: web/components/helper-link.tsx reads status, ask, location, scout, requester
+        # and reward (submission/backend-gaps.md item 1).
         "status": status,
         "message": MESSAGES[status],
+        "ask": (quest.structured or {}).get("structured_ask") or quest.ask,
+        "success_condition": quest.success_condition or None,
+        "qualifications": _qualifications(quest),
+        "duration_minutes": quest.duration_minutes,
+        "mode": quest.mode,
+        "location": None if remote else (quest.location or None),
+        "window_start": quest.window_start,
+        "window_end": quest.window_end,
+        # Remote: the call link is only shown once this Helper has accepted (SID-91).
+        "call_link": (quest.call_link or None) if remote and status == "ACCEPTED" else None,
         "requester": {"display_name": quest.requester.display_name or "Someone"},
+        # The Scout is named to the Helper only if they allowed it (mention_allowed).
+        "scout": {"display_name": route.scout.display_name} if _scout_named(route) else None,
         "referred_by": referrer_label(route),
         "vouch": (route.vouch or None) if involved else None,
         "vouch_by_stand_in": involved and route.actor == Route.Actor.STAND_IN,
-        "request": {
-            "ask": (quest.structured or {}).get("structured_ask") or quest.ask,
-            "success_condition": quest.success_condition or None,
-            "qualifications": _qualifications(quest),
-        },
-        "duration_minutes": quest.duration_minutes,
         "reward": reward_view(quest, "HELPER"),
-        "meetup": {
-            "mode": quest.mode,
-            "location": None if remote else (quest.location or None),
-            "window_start": quest.window_start,
-            "window_end": quest.window_end,
-            # Remote: the call link is only shown once this Helper has accepted (SID-91).
-            "call_link": (quest.call_link or None) if remote and status == "ACCEPTED" else None,
-        },
         "brief": brief,
     }
+
+
+def _scout_named(route: Route) -> bool:
+    from accounts.services import consent_for
+
+    return bool(route.scout.display_name) and consent_for(route.scout, route.quest.requester).mention_allowed
 
 
 def open_card(raw: str) -> dict:
@@ -141,10 +147,19 @@ def _refuse(invite: Invite, route: Route, quest: Quest) -> None:
     raise LinkExpired("This invite is no longer active.")
 
 
-def accept_helper(raw: str, *, qualified: bool, available: bool, actor_kind: str = Event.ActorKind.HUMAN) -> dict:
-    """First eligible accept wins (SID-84). Same link again → success with no new events."""
-    if not (qualified and available):
-        raise ValidationError({"confirm": ["Please confirm you meet the qualifications and are free then."]})
+def accept_helper(
+    raw: str,
+    *,
+    qualified: bool | None = None,
+    available: bool | None = None,
+    actor_kind: str = Event.ActorKind.HUMAN,
+) -> dict:
+    """First eligible accept wins (SID-84). Same link again → success with no new events.
+
+    `qualified` / `available` are the Helper's ticks (SID-82). An explicit "no" is refused; a page
+    that doesn't ask yet sends neither, which is stored as "not stated" rather than as a yes."""
+    if qualified is False or available is False:
+        raise ValidationError({"confirm": ["You can accept once you meet the qualifications and are free then."]})
     found = resolve_invite(raw, Invite.Role.HELPER, mark_redeemed=False)
     with transaction.atomic():
         quest = Quest.objects.select_for_update().get(pk=found.route.quest_id)
@@ -176,7 +191,7 @@ def accept_helper(raw: str, *, qualified: bool, available: bool, actor_kind: str
         )
         transition(quest.pk, QS.ACCEPTED, actor=name, actor_kind=actor_kind, reason=f"{first_name(name)} is in.")
         Route.objects.filter(pk=route.pk).update(
-            helper_confirmation={"qualified": True, "available": True, "at": now.isoformat()}, updated_at=now
+            helper_confirmation={"qualified": qualified, "available": available, "at": now.isoformat()}, updated_at=now
         )
         Invite.objects.filter(pk=invite.pk, redeemed_at__isnull=True).update(redeemed_at=now)
         # Only one Helper wins: every other open Helper link on this quest now shows "filled".

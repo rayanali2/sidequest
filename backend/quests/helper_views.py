@@ -8,6 +8,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from quests import helper
+from quests.models import Quest
 
 HELPER_STATUSES = ["OPEN", "ACCEPTED", "COMPLETED", "FILLED", "CLOSED", "CANCELLED", "EXPIRED"]
 
@@ -16,27 +17,45 @@ Brief = inline_serializer(
     fields={"brief": serializers.CharField(), "landmark": serializers.CharField(), "time": serializers.CharField()},
 )
 
+
+class PersonName(serializers.Serializer):
+    display_name = serializers.CharField()
+
+
 HelperCard = inline_serializer(
     name="HelperCard",
     fields={
         "status": serializers.ChoiceField(choices=HELPER_STATUSES),
         "message": serializers.CharField(allow_null=True),
-        "requester": serializers.DictField(),
+        "ask": serializers.CharField(),
+        "success_condition": serializers.CharField(allow_null=True),
+        "qualifications": serializers.ListField(child=serializers.CharField()),
+        "duration_minutes": serializers.IntegerField(),
+        "mode": serializers.ChoiceField(choices=Quest.Mode.choices),
+        "location": serializers.CharField(allow_null=True),
+        "window_start": serializers.DateTimeField(allow_null=True),
+        "window_end": serializers.DateTimeField(allow_null=True),
+        "call_link": serializers.URLField(allow_null=True, help_text="Remote quests, once this Helper accepted"),
+        "requester": PersonName(),
+        "scout": PersonName(allow_null=True, help_text="Only if the Scout allowed being named (mention_allowed)"),
         "referred_by": serializers.CharField(),
         "vouch": serializers.CharField(allow_null=True),
         "vouch_by_stand_in": serializers.BooleanField(),
-        "request": serializers.DictField(help_text="{ask, success_condition, qualifications[]}"),
-        "duration_minutes": serializers.IntegerField(),
-        "reward": serializers.DictField(help_text="The Helper's share; `simulated` for cash"),
-        "meetup": serializers.DictField(help_text="{mode, location, window_start, window_end, call_link}"),
+        "reward": serializers.DictField(
+            help_text="The Helper's share: {type, share_cents, currency, simulated} or a perk"
+        ),
         "brief": Brief,
     },
 )
 
 
 class AcceptRequest(serializers.Serializer):
-    qualified = serializers.BooleanField(help_text="I meet the qualifications listed")
-    available = serializers.BooleanField(help_text="I'm free in the time window")
+    qualified = serializers.BooleanField(
+        required=False, allow_null=True, default=None, help_text="I meet the qualifications listed"
+    )
+    available = serializers.BooleanField(
+        required=False, allow_null=True, default=None, help_text="I'm free in the time window"
+    )
 
 
 AcceptResult = inline_serializer(
@@ -69,7 +88,9 @@ def helper_card(request: Request, token: str) -> Response:
 @api_view(["POST"])
 @_public
 def helper_accept(request: Request, token: str) -> Response:
-    """First eligible accept wins. Filled → 409 ALREADY_FILLED; cancelled/expired/replaced → 410."""
+    """First eligible accept wins. Filled → 409 ALREADY_FILLED; cancelled/expired/replaced → 410.
+    Send `qualified` and `available` as true once the page shows the qualifications and time window;
+    false for either is refused (400); omitted is stored as not stated."""
     serializer = AcceptRequest(data=request.data)
     serializer.is_valid(raise_exception=True)
     return Response(helper.accept_helper(token, **serializer.validated_data))

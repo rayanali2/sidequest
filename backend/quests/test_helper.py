@@ -83,9 +83,10 @@ class HelperCardTests(TestCase):
         self.assertEqual(card["vouch"], "Runbo Li fits")
         self.assertEqual(card["reward"]["share_cents"], 1600)
         self.assertTrue(card["reward"]["simulated"])
-        self.assertEqual(card["request"]["qualifications"], ["Founder or CEO", "Has founded a company"])
-        self.assertEqual(card["meetup"]["location"], "Stan HQ")
-        self.assertIsNone(card["meetup"]["call_link"])
+        self.assertEqual(card["ask"], "5-minute intro chat with a founder or CEO")
+        self.assertEqual(card["qualifications"], ["Founder or CEO", "Has founded a company"])
+        self.assertEqual((card["location"], card["call_link"]), ("Stan HQ", None))
+        self.assertIsNone(card["scout"])  # mention_allowed off: "Someone vouched for you"
         for secret in ("runbo@example.com", "5550101", "example.com/runbo", "rythm@example.com", "rayan@example.com"):
             self.assertNotIn(secret, str(card))
 
@@ -94,6 +95,7 @@ class HelperCardTests(TestCase):
         card = self.client.get(f"/api/helper/{self.token}").json()
         self.client.get(f"/api/helper/{self.token}")
         self.assertEqual(card["referred_by"], "Rythm Panchal (a friend of Rayan)")
+        self.assertEqual(card["scout"], {"display_name": "Rythm Panchal"})
         self.assertEqual(Event.objects.filter(type="helper_opened").count(), 1)
 
     def test_unknown_and_expired_links(self) -> None:
@@ -125,12 +127,21 @@ class AcceptTests(TestCase):
         payload = {"qualified": True, "available": True} | body
         return self.client.post(f"/api/helper/{token}/accept", payload, content_type="application/json")
 
-    def test_accept_needs_both_confirmations(self) -> None:
+    def test_explicit_no_is_refused(self) -> None:
         token = pick(self, self.runbo)
         response = self.post_accept(token, available=False)
         self.assertEqual(response.status_code, 400)
         self.quest.refresh_from_db()
         self.assertEqual(self.quest.status, Quest.Status.VOUCHED)
+
+    def test_accept_with_no_body_records_ticks_as_not_stated(self) -> None:
+        token = pick(self, self.runbo)
+        response = self.client.post(f"/api/helper/{token}/accept")  # what web/components/helper-link.tsx sends
+        self.assertEqual(response.status_code, 200)
+        self.route.refresh_from_db()
+        self.assertEqual(
+            (self.route.helper_confirmation["qualified"], self.route.helper_confirmation["available"]), (None, None)
+        )
 
     def test_accept_locks_in_writes_brief_and_is_replay_safe(self) -> None:
         token = pick(self, self.runbo)
@@ -140,7 +151,9 @@ class AcceptTests(TestCase):
         self.quest.refresh_from_db()
         self.route.refresh_from_db()
         self.assertEqual((self.quest.status, self.route.status), ("ACCEPTED", "ACCEPTED"))
-        self.assertEqual(set(self.route.helper_confirmation) - {"at"}, {"qualified", "available"})
+        self.assertEqual(
+            (self.route.helper_confirmation["qualified"], self.route.helper_confirmation["available"]), (True, True)
+        )
         self.assertEqual(Completion.objects.get(quest=self.quest).brief, first["brief"])
         self.assertEqual(Event.objects.get(type="meetup_brief").actor_kind, "SYSTEM")  # template: no model key
 
@@ -212,11 +225,11 @@ class AcceptTests(TestCase):
             mode="REMOTE", location="", call_link="https://meet.example.com/x"
         )
         token = pick(self, self.runbo)
-        before = self.client.get(f"/api/helper/{token}").json()["meetup"]
-        self.assertEqual((before["location"], before["call_link"]), (None, None))
+        before = self.client.get(f"/api/helper/{token}").json()
+        self.assertEqual((before["mode"], before["location"], before["call_link"]), ("REMOTE", None, None))
         result = accept(token)
         self.assertEqual(result["brief"]["landmark"], "Remote")
-        after = self.client.get(f"/api/helper/{token}").json()["meetup"]
+        after = self.client.get(f"/api/helper/{token}").json()
         self.assertEqual(after["call_link"], "https://meet.example.com/x")
 
 
