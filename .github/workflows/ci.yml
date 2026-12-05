@@ -55,6 +55,42 @@ jobs:
       - name: Unit tests (Django event translator)
         run: npm test
 
+  agent-demo:
+    # The demo stack (agent/ + web/ with ONEAWAY_BACKEND=agent): agent tests, production web build, and the
+    # three-browser human-mode smoke. No secrets: the smoke blanks every key and uses the recorded fixtures.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            agent/package-lock.json
+            web/package-lock.json
+      - name: Install agent
+        run: npm ci
+        working-directory: agent
+      - name: Install web
+        run: npm ci
+        working-directory: web
+      - name: Agent tests
+        run: npm test
+        working-directory: agent
+      - uses: actions/cache@v4
+        with:
+          path: web/.next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}-${{ hashFiles('web/app/**', 'web/components/**', 'web/lib/**') }}
+          restore-keys: next-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}-
+      - name: Web build
+        run: npm run build
+        working-directory: web
+      - name: Agent-stack smoke (human mode, no API keys)
+        # Drives the Google Chrome preinstalled on ubuntu-latest through playwright-core; nothing to download.
+        run: npm run smoke
+        working-directory: web
+
   compose:
     # A fresh copy + .env.example + `docker compose up`: everything healthy, seeded, and a quest runs (SID-127).
     runs-on: ubuntu-latest

@@ -111,3 +111,21 @@ Run on 2026-12-05 from branch `fm/sq-verify-54`, macOS, Chrome headless, product
 **Scout `/s/` and Helper `/h/` in agent mode.** These two routes read Django tokens through `/api/scout` and `/api/helper`. On the agent stack the agent has no such tokens, so both pages show the existing "Couldn't open this link" screen (header, one heading, one line), with no reward-claim button, no pick form and no sideways scroll. The Django-only additions are therefore not reachable and not half-wired there. (Screenshots taken in a 500 px wide headless window; the browser tool would not go narrower. The 390 px phone contexts in `smoke` and `e2e:mobile` cover the agent Helper page at `/helper?token=...`, which #54 did not change functionally and which passes the 44 px, 16 px and no-sideways-scroll audit.) The demo path is unchanged: requester, Helper link `/helper?token=...`, PIN, receipt.
 
 Not run: real iPhone/Safari, the Django stack (`e2e:django`, `e2e:django-mobile`; no shared file was touched), `npm run dry-run`.
+
+## CI guard for the agent stack (2026-12-05)
+
+Branch `fm/sq-ci-guard`, on `main` at `5e9a8b4` (#56 and #58 merged), macOS, Chrome headless, production web build, `ONEAWAY_BACKEND=agent`. Nothing in `web/` or `agent/` was changed: #56 did not regress agent mode, so nothing was repaired.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Agent tests | `cd agent && npm test` | **72/72 pass**, 16.5 s |
+| Web unit tests | `cd web && npm test` | **12/12 pass** |
+| Web build | `cd web && npm run build` | OK |
+| Agent stack, human mode, 3 contexts | `cd web && npm run smoke` | **PASS, 8 checks, 27.4 s** |
+| Agent stack mobile e2e | `cd web && npm run e2e:mobile` | **11/11 pass**, first run |
+
+`e2e:django` was not run: no `web/` change was needed, so Django mode is untouched.
+
+**New CI job `agent-demo`** (`.github/workflows/ci.yml`, runs on pull requests and on main, existing jobs unchanged). It runs `npm ci` in `agent/` and `web/`, `npm test` in `agent/`, `npm run build` in `web/`, then `npm run smoke` in `web/`. The smoke boots its own agent (`DEMO_MODE=human`) and the web build, blanks every API key, uses the recorded fixtures, and drives three browser contexts (requester, Helper, Scout) through ask, invite, yes, PIN and receipt. It uses the Google Chrome already on `ubuntu-latest` via `playwright-core`, so no browser is downloaded. npm and `.next/cache` are cached. No secrets are used. It does not run `e2e:mobile` or the Django stack (the `backend` and `compose` jobs cover Django).
+
+The first CI run of `agent-demo` failed where the laptop did not: on Node 22 two Stripe tests ("hung Stripe is cut off by the timeout budget" and the one after it) were cancelled with "event loop has already resolved", because `AbortSignal.timeout()` is unref'd and nothing else kept the loop alive while the mocked fetch hung. The laptop runs Node 26, where this does not happen. Fixed in `agent/test/stripe.test.ts` only (a ref'd timer held during that test); no agent source changed.
