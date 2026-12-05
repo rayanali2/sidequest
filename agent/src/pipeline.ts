@@ -545,10 +545,19 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
   // The reward goes on a Stripe test PaymentIntent only now that someone fits, so a run that finds nobody leaves no charge behind.
   // It runs beside the draft below and falls back to the simulated ledger on any problem.
   const paying = timed(db, questId, { kind: "tool", name: "stripe.payment_intent", purpose: "reward" }, () => createPayment(db, env, questId), (id) => id !== null).catch(() => null);
-  const script: ScenarioScript = options.scenario?.script ?? {
-    vouch: `${scout.name} can introduce ${helper.name}.`,
-    accept: `${helper.name} accepted.`,
-  };
+  // The scenario's written lines are about its own Scout and Helper. On any other route they would put words in the wrong mouths.
+  const onScenarioRoute =
+    !!options.scenario &&
+    !!options.scenario.scout_x_handle &&
+    scout.x_handle === options.scenario.scout_x_handle &&
+    helper.name === options.scenario.helper.name;
+  const script: ScenarioScript =
+    onScenarioRoute && options.scenario
+      ? options.scenario.script
+      : {
+          vouch: `${scout.name}: I know ${helper.name}. I can make this intro.`,
+          accept: `${helper.name}: I'll take the intro.`,
+        };
   const draftProbe: Probe = { ...modelProbe(env, "draft", "draft"), log: "draft" };
   const rewardWords = formatMoney(quest.reward_cents, quest.currency);
   const requesterName = options.scenario?.requester.name ?? requester?.name ?? "";
