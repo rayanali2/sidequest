@@ -64,3 +64,11 @@ class ErrorEnvelopeTests(SimpleTestCase):
     def test_unhandled_exception_is_logged_and_wrapped(self) -> None:
         with self.assertLogs("core.errors", level="ERROR"):
             self.assertEnvelope(self.client.get("/boom"), 500, ErrorCode.SERVER_ERROR)
+
+
+class Api404Tests(SimpleTestCase):
+    def test_unknown_api_path_returns_json_envelope(self) -> None:
+        with self.settings(DEBUG=False):
+            response = self.client.get("/api/does-not-exist")
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()["error"]["code"], ErrorCode.NOT_FOUND)

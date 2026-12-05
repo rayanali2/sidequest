@@ -51,6 +51,10 @@ INSTALLED_APPS = [
     "rest_framework",
     "drf_spectacular",
     "core",
+    "accounts",
+    "contacts",
+    "quests",
+    "rewards",
 ]
 
 MIDDLEWARE = [
@@ -109,6 +113,11 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+AUTH_USER_MODEL = "accounts.User"
+
+# Contact identifiers are HMAC-hashed for the cross-Scout do-not-contact list.
+CONTACT_HASH_SECRET = os.environ.get("CONTACT_HASH_SECRET") or SECRET_KEY
+DEFAULT_PHONE_REGION = os.environ.get("DEFAULT_PHONE_REGION", "CA")
 
 REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
