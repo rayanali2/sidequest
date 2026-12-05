@@ -149,12 +149,20 @@ export function RequesterCheckIn({ questId, helper, accepted, checkedIn, done }:
 }
 
 /**
+ * The requester's two ways to change course on a Django run, out of the way at the top right.
+ *
  * Cancel, any time before the quest completes. Two taps, because it can't be undone: everyone's link
  * stops working, no reward goes out and any card hold is released. The run screen then hears
  * `quest_cancelled` on its stream and says so.
+ *
+ * Change the time or place, while nobody has said yes yet (`canReschedule`). After a yes the Helper has
+ * to agree to the new time, which the app handles; this screen does not step back, so it does not offer it.
  */
-export function CancelQuest({ questId }: { questId: string }) {
-  const [step, setStep] = useState<"idle" | "sure" | "busy" | "failed">("idle");
+export function CancelQuest({ questId, canReschedule = false }: { questId: string; canReschedule?: boolean }) {
+  const [step, setStep] = useState<"idle" | "sure" | "busy" | "failed" | "when" | "saving">("idle");
+  const [when, setWhen] = useState("");
+  const [place, setPlace] = useState("");
+  const [note, setNote] = useState("");
   if (!questId) return null;
 
   async function cancel() {
@@ -164,7 +172,45 @@ export function CancelQuest({ questId }: { questId: string }) {
     if (!result.data) setStep(result.status === 404 ? "idle" : "failed");
   }
 
-  if (step === "idle") return <button className="cancel-quest" type="button" onClick={() => setStep("sure")}>Cancel quest</button>;
+  async function reschedule() {
+    const start = when ? new Date(when) : null;
+    if (start && Number.isNaN(start.getTime())) return setNote("Pick a date and time.");
+    if (start && start.getTime() < Date.now()) return setNote("Pick a time that hasn’t passed.");
+    const changes = {
+      // An hour's window from the chosen start, in the time zone of this screen.
+      ...(start ? { window_start: start.toISOString(), window_end: new Date(start.getTime() + 60 * 60 * 1000).toISOString() } : {}),
+      ...(place.trim() ? { location: place.trim() } : {}),
+    };
+    setStep("saving");
+    setNote("");
+    const result = await ask(questId, "reschedule", changes).catch(() => ({ status: 0, data: null }));
+    setStep(result.data ? "idle" : "when");
+    setNote(result.data ? "Changed. Anyone already asked was told." : result.status === 409 ? "Too late to change it now." : "Didn’t go through. Try again.");
+    if (result.data) { setWhen(""); setPlace(""); }
+  }
+
+  if (step === "when" || step === "saving") {
+    return (
+      <form className="cancel-quest reschedule" aria-label="Change the time or place" onSubmit={(event) => { event.preventDefault(); void reschedule(); }}>
+        <label className="sr-only" htmlFor="new-when">New time</label>
+        <input id="new-when" type="datetime-local" value={when} onChange={(event) => setWhen(event.target.value)} />
+        <label className="sr-only" htmlFor="new-place">New place</label>
+        <input id="new-place" type="text" maxLength={200} placeholder="New place (optional)" value={place} onChange={(event) => setPlace(event.target.value)} />
+        <button type="submit" disabled={step === "saving" || (!when && !place.trim())}>{step === "saving" ? "Saving" : "Save"}</button>
+        <button type="button" onClick={() => { setStep("idle"); setNote(""); }} disabled={step === "saving"}>Never mind</button>
+        {note && <span role="alert">{note}</span>}
+      </form>
+    );
+  }
+  if (step === "idle") {
+    return (
+      <div className="cancel-quest" role="group" aria-label="Change this quest">
+        {note && <span role="status">{note}</span>}
+        {canReschedule && <button type="button" onClick={() => { setStep("when"); setNote(""); }}>Change time or place</button>}
+        <button type="button" onClick={() => { setStep("sure"); setNote(""); }}>Cancel quest</button>
+      </div>
+    );
+  }
   return (
     <div className="cancel-quest" role="group" aria-label="Cancel this quest?">
       <span>{step === "failed" ? "Didn’t go through." : "Cancel for everyone?"}</span>

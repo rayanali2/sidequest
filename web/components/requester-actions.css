@@ -30,7 +30,11 @@
 button.cancel-quest, .cancel-quest button { appearance: none; cursor: pointer; border: 0; background: transparent; color: inherit; font: inherit; text-decoration: underline; text-decoration-color: var(--control-edge); text-underline-offset: 0.25em; padding: var(--space-1) 0; }
 button.cancel-quest:hover, .cancel-quest button:hover { color: var(--foreground); }
 .cancel-quest span { color: var(--foreground); }
-.cancel-quest button:first-of-type { color: var(--warn); }
+.cancel-quest[aria-label="Cancel this quest?"] button:first-of-type { color: var(--warn); }
+/* The new time and place, in the same corner. Inputs are 16px so a phone does not zoom on focus. */
+.reschedule { flex-wrap: wrap; justify-content: flex-end; max-width: min(34rem, calc(100vw - 2 * var(--space-page))); }
+.reschedule input { min-height: 2.25rem; padding: 0 var(--space-3); border: 1px solid var(--control-edge); border-radius: var(--radius-md); background: var(--surface); color: var(--foreground); font: 400 1rem/1.2 var(--font-ui); color-scheme: dark; }
+.reschedule input:focus { outline: none; border-color: var(--accent); }
 .cancel-quest button:disabled { opacity: 0.6; cursor: default; }
 
 /* Holding the reward before anyone is asked: the same panel as the Scout link, with two quiet ways out. */

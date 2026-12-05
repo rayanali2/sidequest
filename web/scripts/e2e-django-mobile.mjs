@@ -165,6 +165,31 @@ try {
     }
   });
 
+  await test("Requester changes the place, then cancels: the Scout's page follows both", async () => {
+    const a = await actors();
+    await startDjangoQuest(a.requester, a.scout, origin, { scoutOnly: true });
+    await a.requester.getByRole("button", { name: "Change time or place" }).click();
+    const save = a.requester.getByRole("button", { name: "Save" });
+    expect(await save.isDisabled(), "Save is enabled with nothing to change");
+    const soon = new Date(Date.now() + 2 * 60 * 60 * 1000);
+    const local = new Date(soon.getTime() - soon.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    await a.requester.locator("#new-when").fill(local);
+    await a.requester.locator("#new-place").fill("Stan HQ lobby");
+    await save.click();
+    await a.requester.getByText("Changed. Anyone already asked was told.").waitFor({ timeout: 15000 });
+    await a.scout.reload({ waitUntil: "domcontentloaded" });
+    await a.scout.locator("#vouch").waitFor({ timeout: 30000 });
+    const card = await a.scout.locator(".stub-detail").innerText();
+    expect(/Stan HQ lobby/.test(card) && !/This week/.test(card), `the Scout's page does not show the new time and place: ${card.replace(/\s+/g, " ")}`);
+
+    await a.requester.getByRole("button", { name: "Cancel quest" }).click();
+    expect(await a.requester.getByText("Cancel for everyone?").isVisible(), "cancelling does not ask first");
+    await a.requester.getByRole("button", { name: "Yes, cancel" }).click();
+    await a.requester.getByRole("heading", { name: "Quest cancelled." }).waitFor({ timeout: 30000 });
+    await a.scout.reload({ waitUntil: "domcontentloaded" });
+    await a.scout.getByText(/moved on/).waitFor({ timeout: 30000 });
+  });
+
   await test("slow 3G: Scout page and Helper page open and work", async (clock) => {
     const a = await actors();
     await throttle(a.scout, "slow-3g");
