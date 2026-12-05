@@ -1,0 +1,12 @@
+[project]
+name = "oneaway-backend"
+version = "0.1.0"
+description = "OneAway backend: Django + DRF served over ASGI"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "dj-database-url>=3.1.2",
+    "django>=6.1.4",
+    "djangorestframework>=3.18.3",
+    "uvicorn[standard]>=0.55.0",
+]
