@@ -9,7 +9,7 @@ class OneAwayUserAdmin(UserAdmin):
     fieldsets = UserAdmin.fieldsets + (
         (
             "OneAway",
-            {"fields": ("supabase_sub", "display_name", "photo_url", "enrichment_allowed", "stripe_account_id")},
+            {"fields": ("supabase_sub", "display_name", "photo_url", "enrichment_allowed")},
         ),
     )
     list_display = ("username", "display_name", "email", "supabase_sub", "enrichment_allowed")

@@ -3,7 +3,7 @@
 - The signature is checked with STRIPE_WEBHOOK_SECRET and live-mode events are refused.
 - Each event id is handled once (StripeEvent). A failed handler rolls that record back, so Stripe's
   retry is handled again.
-- Handlers change payment state only (through `payments.apply_intent`), never quest state.
+- Handlers change payment state only (PaymentIntents, connected accounts, Transfers), never quest state.
 - A PaymentIntent for one of our quests that isn't saved yet (the webhook beat our own commit)
   answers 503, so Stripe sends it again later. Anything else we don't know is acknowledged and ignored.
 
@@ -24,7 +24,7 @@ from django.views.decorators.http import require_POST
 
 from core.errors import ErrorCode, error_body
 from quests.models import Quest
-from rewards import payments
+from rewards import payments, payouts
 from rewards import stripe_gateway as gateway
 from rewards.models import StripeEvent
 
@@ -75,6 +75,10 @@ def handle(event: dict) -> None:
     obj = (event.get("data") or {}).get("object") or {}
     if kind in PAYMENT_INTENT_EVENTS:
         _payment_intent(obj)
+    elif kind == "account.updated":
+        payouts.apply_account(obj)  # ready now: shares that waited are paid after the commit
+    elif kind in ("transfer.created", "transfer.reversed"):
+        payouts.apply_transfer(obj, reversed_=kind == "transfer.reversed")
     else:
         logger.info("Stripe event %s (%s) acknowledged, nothing to do", event.get("id"), kind)
 

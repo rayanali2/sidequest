@@ -426,6 +426,50 @@ paths:
               schema:
                 $ref: '#/components/schemas/CheckinResult'
           description: ''
+  /api/helper/{token}/claim:
+    get:
+      operationId: helper_claim_status
+      description: The Helper's share after completion, read back from Stripe (pays
+        it if their account is ready).
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - helper
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+          description: ''
+    post:
+      operationId: helper_claim_start
+      description: 'Claim the share (Stripe test mode): returns `account.onboarding_url`
+        for Stripe''s hosted onboarding. Accepting and doing the favor never needed
+        this.'
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - helper
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+          description: ''
   /api/helper/{token}/confirm:
     post:
       operationId: helper_confirm
@@ -612,6 +656,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Me'
+          description: ''
+  /api/me/payouts:
+    get:
+      operationId: me_payouts
+      description: The Scout's Stripe test-mode account for their 20% shares, read
+        back from Stripe while pending.
+      tags:
+      - me
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PayoutStatus'
+          description: ''
+    post:
+      operationId: me_payouts_connect
+      description: 'Connect Stripe (test mode) to receive Scout shares: returns `onboarding_url`
+        for Stripe''s hosted onboarding. Optional: a Scout without it can still vouch;
+        their share waits as unclaimed.'
+      tags:
+      - me
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PayoutStatus'
           description: ''
   /api/metrics:
     get:
@@ -1371,6 +1451,20 @@ components:
       - CHECKED_IN
       type: string
       description: '* `CHECKED_IN` - CHECKED_IN'
+    Claim:
+      type: object
+      properties:
+        share:
+          $ref: '#/components/schemas/Share'
+        account:
+          $ref: '#/components/schemas/PayoutStatus'
+        can_claim:
+          type: boolean
+          description: Show the 'Claim your reward' button
+      required:
+      - account
+      - can_claim
+      - share
     ConfirmRequestRequest:
       type: object
       properties:
@@ -1580,6 +1674,8 @@ components:
       - reward_allocated
       - reward_voided
       - reward_transferred
+      - reward_unclaimed
+      - reward_transfer_failed
       - ai_call
       - ai_fallback_used
       - agent_step
@@ -1625,6 +1721,8 @@ components:
         * `reward_allocated` - Reward Allocated
         * `reward_voided` - Reward Voided
         * `reward_transferred` - Reward Transferred
+        * `reward_unclaimed` - Reward Unclaimed
+        * `reward_transfer_failed` - Reward Transfer Failed
         * `ai_call` - Ai Call
         * `ai_fallback_used` - Ai Fallback Used
         * `agent_step` - Agent Step
@@ -1827,11 +1925,17 @@ components:
             or a perk'
         progress:
           $ref: '#/components/schemas/HelperProgress'
+        claim:
+          allOf:
+          - $ref: '#/components/schemas/Claim'
+          nullable: true
+          description: 'Once the quest is done: the share and the claim'
       required:
       - accepted_by_stand_in
       - ask
       - brief
       - call_link
+      - claim
       - duration_minutes
       - location
       - message
@@ -1941,6 +2045,8 @@ components:
         has_payout_account:
           type: boolean
           readOnly: true
+          description: A Stripe test-mode account ready to receive Scout shares (see
+            /api/me/payouts)
       required:
       - email
       - has_payout_account
@@ -2084,6 +2190,11 @@ components:
           description: One line for the Requester's screen
         label:
           type: string
+        shares:
+          type: array
+          items:
+            $ref: '#/components/schemas/Share'
+          description: 'After completion: each share and whether it was sent'
       required:
       - amount_cents
       - currency
@@ -2092,6 +2203,7 @@ components:
       - label
       - message
       - required
+      - shares
       - status
       - test_mode
     PaymentRequestRequest:
@@ -2120,6 +2232,43 @@ components:
         * `CAPTURED` - Captured
         * `RELEASED` - Released
         * `FAILED` - Failed
+    PayoutStatus:
+      type: object
+      properties:
+        status:
+          allOf:
+          - $ref: '#/components/schemas/PayoutStatusStatusEnum'
+          description: |-
+            No account / onboarding not finished / can receive
+
+            * `NONE` - NONE
+            * `PENDING` - PENDING
+            * `READY` - READY
+        onboarding_url:
+          type: string
+          format: uri
+          nullable: true
+          description: 'Stripe-hosted onboarding (test mode): open it in the browser;
+            single use'
+        test_mode:
+          type: boolean
+        label:
+          type: string
+      required:
+      - label
+      - onboarding_url
+      - status
+      - test_mode
+    PayoutStatusStatusEnum:
+      enum:
+      - NONE
+      - PENDING
+      - READY
+      type: string
+      description: |-
+        * `NONE` - NONE
+        * `PENDING` - PENDING
+        * `READY` - READY
     PersonName:
       type: object
       properties:
@@ -2478,6 +2627,11 @@ components:
           description: One line for the Requester's screen
         label:
           type: string
+        shares:
+          type: array
+          items:
+            $ref: '#/components/schemas/Share'
+          description: 'After completion: each share and whether it was sent'
         client_secret:
           type: string
           nullable: true
@@ -2497,6 +2651,7 @@ components:
       - message
       - publishable_key
       - required
+      - shares
       - status
       - test_mode
     RescheduleRequestRequest:
@@ -2529,6 +2684,14 @@ components:
         * `CASH` - Cash
         * `FREE` - Free
         * `PERK` - Perk
+    RoleEnum:
+      enum:
+      - HELPER
+      - SCOUT
+      type: string
+      description: |-
+        * `HELPER` - Helper
+        * `SCOUT` - Scout
     ScoutActionResult:
       type: object
       properties:
@@ -2645,6 +2808,51 @@ components:
       - route_id
       - scout
       - scout_link
+    Share:
+      type: object
+      description: 'One person''s share after completion: allocated, sent, unclaimed,
+        retrying, reversed or not paid.'
+      properties:
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        amount_cents:
+          type: integer
+        currency:
+          type: string
+        status:
+          $ref: '#/components/schemas/ShareStatusEnum'
+        transfer_id:
+          type: string
+          nullable: true
+          description: Stripe test-mode Transfer id once sent
+        label:
+          type: string
+          description: 'e.g. "Helper share: $16.00 CAD · unclaimed · Stripe test mode"'
+      required:
+      - amount_cents
+      - currency
+      - label
+      - role
+      - status
+      - transfer_id
+    ShareStatusEnum:
+      enum:
+      - PENDING
+      - ALLOCATED
+      - UNCLAIMED
+      - TRANSFERRED
+      - FAILED
+      - REVERSED
+      - VOID
+      type: string
+      description: |-
+        * `PENDING` - Pending
+        * `ALLOCATED` - Allocated
+        * `UNCLAIMED` - Unclaimed
+        * `TRANSFERRED` - Transferred
+        * `FAILED` - Failed
+        * `REVERSED` - Reversed
+        * `VOID` - Void
     SourceEnum:
       enum:
       - GOOGLE

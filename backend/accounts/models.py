@@ -15,8 +15,6 @@ class User(AbstractUser):
     photo_url = models.URLField(blank=True)
     # Scout-level consent (SID-144): may OneAway look up public work info about my contacts?
     enrichment_allowed = models.BooleanField(default=False)
-    # Stripe Connect test-mode account for receiving Scout/Helper shares (SID-139).
-    stripe_account_id = models.CharField(max_length=64, blank=True)
     # Seeded/rehearsal personas (SID-33). `seed_demo --reset` deletes these and everything they own.
     is_test = models.BooleanField(default=False)
 

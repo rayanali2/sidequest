@@ -29,5 +29,6 @@ urlpatterns = [
     path("helper/<str:token>/opt-out", helper_views.helper_opt_out, name="helper-opt-out"),
     path("helper/<str:token>/checkin", helper_views.helper_checkin, name="helper-checkin"),
     path("helper/<str:token>/confirm", helper_views.helper_confirm, name="helper-confirm"),
+    path("helper/<str:token>/claim", helper_views.helper_claim, name="helper-claim"),
     path("checkin/<str:code>", helper_views.checkin_code, name="checkin-code"),
 ]

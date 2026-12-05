@@ -41,16 +41,32 @@ class FakeStripe:
     """In-memory stand-in for rewards.stripe_gateway: same functions, same failures, idempotency keys
     honored like Stripe (same key → same stored result, including a stored decline)."""
 
+    NAMES = (
+        "create_intent",
+        "confirm_intent",
+        "retrieve_intent",
+        "capture_intent",
+        "cancel_intent",
+        "create_express_account",
+        "create_demo_account",
+        "retrieve_account",
+        "onboarding_link",
+        "create_transfer",
+    )
+
     def __init__(self) -> None:
         self.intents: dict[str, dict] = {}
+        self.accounts: dict[str, dict] = {}
+        self.transfers: dict[str, dict] = {}
         self.calls: list[tuple[str, str]] = []
         self.results: dict[str, object] = {}
         self.down = False
+        self.transfers_down = False
         self.count = 0
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
 
     def install(self, test) -> None:
-        for name in ("create_intent", "confirm_intent", "retrieve_intent", "capture_intent", "cancel_intent"):
+        for name in self.NAMES:
             patcher = mock.patch(f"rewards.stripe_gateway.{name}", getattr(self, name))
             patcher.start()
             test.addCleanup(patcher.stop)
@@ -139,6 +155,68 @@ class FakeStripe:
             return intent
 
         return self._keyed("cancel", idempotency_key, work)
+
+    def _account(self, kind: str, ready: bool, metadata: dict, **extra) -> dict:
+        account_id = self._next("acct")
+        self.accounts[account_id] = {
+            "id": account_id,
+            "object": "account",
+            "type": kind,
+            "capabilities": {"transfers": "active" if ready else "inactive"},
+            "details_submitted": ready,
+            "payouts_enabled": ready,
+            "metadata": metadata,
+        } | extra
+        return self.accounts[account_id]
+
+    def create_express_account(self, *, idempotency_key, metadata):
+        return self._keyed("account", idempotency_key, lambda: self._account("express", False, metadata))
+
+    def create_demo_account(self, *, first_name, last_name, idempotency_key, metadata):
+        names = {"individual": {"first_name": first_name, "last_name": last_name}}
+        return self._keyed("demo_account", idempotency_key, lambda: self._account("custom", True, metadata, **names))
+
+    def retrieve_account(self, account_id):
+        with self.lock:
+            self.calls.append(("retrieve_account", account_id))
+            return deepcopy(self.accounts[account_id])
+
+    def onboarding_link(self, account_id, *, refresh_url, return_url):
+        with self.lock:
+            self.calls.append(("link", account_id))
+            return {"object": "account_link", "url": f"https://connect.stripe.com/setup/e/{account_id}/test"}
+
+    def create_transfer(
+        self, *, amount_cents, currency, destination, transfer_group, source_transaction, metadata, idempotency_key
+    ):
+        def work():
+            if self.transfers_down:
+                raise gateway.Unavailable("Stripe is unavailable right now.")
+            if self.accounts[destination]["capabilities"]["transfers"] != "active":
+                raise gateway.Refused("Stripe refused the request.", code="insufficient_capabilities_for_transfer")
+            transfer = {
+                "id": self._next("tr"),
+                "object": "transfer",
+                "amount": amount_cents,
+                "currency": currency.lower(),
+                "destination": destination,
+                "transfer_group": transfer_group,
+                "source_transaction": source_transaction,
+                "metadata": metadata,
+            }
+            self.transfers[transfer["id"]] = transfer
+            return transfer
+
+        if self.transfers_down:  # transient: not stored under the key, like a network failure
+            with self.lock:
+                self.calls.append(("transfer", idempotency_key))
+            raise gateway.Unavailable("Stripe is unavailable right now.")
+        return self._keyed("transfer", idempotency_key, work)
+
+    def finish_onboarding(self, account_id) -> None:
+        self.accounts[account_id].update(
+            capabilities={"transfers": "active"}, details_submitted=True, payouts_enabled=True
+        )
 
     # What happens on the Requester's device or inside Stripe, outside our calls.
     def device_confirms(self, intent_id) -> None:
@@ -262,6 +340,38 @@ class GatewayHttpTests(TestCase):
         )
         self.assertEqual((form["metadata[quest_id]"], form["transfer_group"]), ("q1", "quest_q1"))
 
+    def test_connect_requests_carry_the_transfer_ties_and_capabilities(self) -> None:
+        FakeStripeApi.routes |= {
+            ("POST", "/v1/accounts"): (200, {"id": "acct_1", "object": "account", "capabilities": {}}),
+            ("POST", "/v1/transfers"): (200, {"id": "tr_1", "object": "transfer", "amount": 1600}),
+        }
+        gateway.create_express_account(idempotency_key="payout:abc:express", metadata={"app": "oneaway"})
+        gateway.create_transfer(
+            amount_cents=1600,
+            currency="CAD",
+            destination="acct_1",
+            transfer_group="quest_q1",
+            source_transaction="ch_1",
+            metadata={"role": "HELPER"},
+            idempotency_key="quest:q1:transfer:HELPER",
+        )
+        account, transfer = ({k: v[0] for k, v in seen["form"].items()} for seen in FakeStripeApi.seen)
+        self.assertEqual(
+            (account["type"], account["country"], account["capabilities[transfers][requested]"]),
+            ("express", "CA", "true"),
+        )
+        self.assertEqual(
+            {k: transfer[k] for k in ("amount", "currency", "destination", "source_transaction", "transfer_group")},
+            {
+                "amount": "1600",
+                "currency": "cad",
+                "destination": "acct_1",
+                "source_transaction": "ch_1",
+                "transfer_group": "quest_q1",
+            },
+        )
+        self.assertEqual(FakeStripeApi.seen[1]["headers"]["idempotency-key"], "quest:q1:transfer:HELPER")
+
     def test_failures_map_to_declined_conflict_and_unavailable(self) -> None:
         declined = {"type": "card_error", "code": "card_declined", "message": "Your card was declined."}
         wrong_state = {"type": "invalid_request_error", "code": "payment_intent_unexpected_state", "message": "x"}
@@ -278,7 +388,7 @@ class GatewayHttpTests(TestCase):
         )
         with self.assertRaises(gateway.Conflict):
             gateway.capture_intent("pi_123", idempotency_key="k2")
-        with self.assertLogs("rewards.stripe_gateway", "WARNING"), self.assertRaises(gateway.Unavailable):
+        with self.assertLogs("rewards.stripe_gateway", "WARNING"), self.assertRaises(gateway.Refused):
             gateway.cancel_intent("pi_123", idempotency_key="k3")  # bad key: never crash, retry later
         with self.assertRaises(gateway.Unavailable):
             gateway.retrieve_intent("pi_123")  # a live-mode object is refused
@@ -441,7 +551,9 @@ class CaptureAndReleaseTests(TestCase):
         self.assertEqual(self.stripe.made("capture"), [f"quest:{self.quest.pk}:capture"])
         captured = Event.objects.get(quest=self.quest, type="payment_captured")
         self.assertEqual(captured.summary, "Charged $20.00 CAD (Stripe test mode): both people confirmed.")
-        self.assertEqual(LedgerEntry.objects.filter(quest=self.quest, status="ALLOCATED").count(), 2)
+        shares = LedgerEntry.objects.filter(quest=self.quest)
+        self.assertEqual({row.status for row in shares}, {"UNCLAIMED"})  # no payout accounts yet (test_payouts)
+        self.assertEqual(shares.count(), 2)
         payments.sync(self.quest.pk)
         payments.kick(self.quest.pk)
         self.assertEqual(len(self.stripe.made("capture")), 1)

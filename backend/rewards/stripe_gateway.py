@@ -5,14 +5,17 @@ Callers get plain dicts and three kinds of failure, so nothing else imports `str
 - `Declined`: the card said no (show the reason, nothing to retry).
 - `Conflict`: Stripe says the object is already in another state (e.g. capture after a cancel);
   read it back and go by what Stripe has.
-- `Unavailable`: network, rate limit, Stripe outage or a key problem; retry later with the same
-  idempotency key.
+- `Unavailable`: network, rate limit or Stripe outage, so the outcome is unknown; retry later with
+  the same idempotency key.
+- `Refused` (a kind of `Unavailable`): Stripe answered no (4xx, e.g. a bad key or an account that
+  can't receive yet). Nothing was created, so a later try may use a new key.
 """
 
 from __future__ import annotations
 
 import functools
 import logging
+import time
 
 import stripe
 from django.conf import settings
@@ -36,6 +39,10 @@ class Conflict(StripeFailure):
 
 
 class Unavailable(StripeFailure):
+    pass
+
+
+class Refused(Unavailable):
     pass
 
 
@@ -84,8 +91,11 @@ def _call(fn, *args, **kwargs) -> dict:
         if exc.code in {"payment_intent_unexpected_state", "resource_missing"}:
             raise Conflict(exc.user_message or str(exc), code=exc.code) from exc
         logger.warning("Stripe refused a request: %s", exc.code or type(exc).__name__)
-        raise Unavailable("Stripe refused the request.", code=exc.code or "invalid_request") from exc
-    except stripe.StripeError as exc:  # network, rate limit, 5xx, auth, idempotency misuse
+        raise Refused("Stripe refused the request.", code=exc.code or "invalid_request") from exc
+    except (stripe.AuthenticationError, stripe.PermissionError) as exc:
+        logger.warning("Stripe refused the key: %s", type(exc).__name__)
+        raise Refused("Stripe refused the request.", code=type(exc).__name__) from exc
+    except stripe.StripeError as exc:  # network, rate limit, 5xx, idempotency key reused or in use
         logger.warning("Stripe call failed: %s", type(exc).__name__)
         raise Unavailable("Stripe is unavailable right now.", code=type(exc).__name__) from exc
 
@@ -135,3 +145,86 @@ def construct_event(payload: bytes, signature: str | None) -> dict:
     except (ValueError, stripe.SignatureVerificationError) as exc:
         raise BadSignature("Bad Stripe signature.") from exc
     return event.to_dict()
+
+
+# --- Connect: accounts that receive the shares, and the Transfers (SID-139..141) ---------------------
+
+
+def create_express_account(*, idempotency_key: str, metadata: dict) -> dict:
+    """An Express account that can receive Transfers. Stripe's hosted onboarding collects the rest."""
+    params = {
+        "type": "express",
+        "country": "CA",
+        "capabilities": {"transfers": {"requested": True}},
+        "metadata": metadata,
+    }
+    return _call(client().v1.accounts.create, params, _opts(idempotency_key))
+
+
+def create_demo_account(*, first_name: str, last_name: str, idempotency_key: str, metadata: dict) -> dict:
+    """Stage only (STRIPE_DEMO_PAYOUTS): a Custom test account filled with Stripe's documented test
+    identity data, so it can receive Transfers at once. Test mode only, like everything here."""
+    params = {
+        "type": "custom",
+        "country": "CA",
+        "business_type": "individual",
+        "capabilities": {"transfers": {"requested": True}},
+        "individual": {
+            "first_name": first_name,
+            "last_name": last_name,
+            "email": "payouts@example.com",
+            "phone": "000 000 0000",
+            "dob": {"day": 1, "month": 1, "year": 1901},
+            "id_number": "000000000",
+            "address": {
+                "line1": "address_full_match",
+                "city": "Toronto",
+                "state": "ON",
+                "postal_code": "M5V 2T6",
+                "country": "CA",
+            },
+        },
+        "business_profile": {"url": "https://accountonboarding.com", "mcc": "5734"},
+        "external_account": {
+            "object": "bank_account",
+            "country": "CA",
+            "currency": "cad",
+            "routing_number": "11000-000",
+            "account_number": "000123456789",
+        },
+        "tos_acceptance": {"date": int(time.time()), "ip": "127.0.0.1"},
+        "metadata": metadata,
+    }
+    return _call(client().v1.accounts.create, params, _opts(idempotency_key))
+
+
+def retrieve_account(account_id: str) -> dict:
+    return _call(client().v1.accounts.retrieve, account_id)
+
+
+def onboarding_link(account_id: str, *, refresh_url: str, return_url: str) -> dict:
+    params = {"account": account_id, "refresh_url": refresh_url, "return_url": return_url, "type": "account_onboarding"}
+    return _call(client().v1.account_links.create, params)
+
+
+def create_transfer(
+    *,
+    amount_cents: int,
+    currency: str,
+    destination: str,
+    transfer_group: str,
+    source_transaction: str,
+    metadata: dict,
+    idempotency_key: str,
+) -> dict:
+    """Separate charges and transfers: one Transfer per share, tied to the Requester's charge."""
+    params = {
+        "amount": amount_cents,
+        "currency": currency.lower(),
+        "destination": destination,
+        "transfer_group": transfer_group,
+        "metadata": metadata,
+    }
+    if source_transaction:
+        params["source_transaction"] = source_transaction  # funds needn't be available yet
+    return _call(client().v1.transfers.create, params, _opts(idempotency_key))

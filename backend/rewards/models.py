@@ -19,7 +19,8 @@ class LedgerEntry(models.Model):
         ALLOCATED = "ALLOCATED"
         UNCLAIMED = "UNCLAIMED"  # recipient has no Stripe account yet (SID-140)
         TRANSFERRED = "TRANSFERRED"
-        FAILED = "FAILED"
+        FAILED = "FAILED"  # the Transfer failed; retried with the same idempotency key
+        REVERSED = "REVERSED"  # reversed in Stripe after it was sent
         VOID = "VOID"
 
     quest = models.ForeignKey("quests.Quest", on_delete=models.CASCADE, related_name="ledger_entries")
@@ -37,6 +38,9 @@ class LedgerEntry(models.Model):
     simulated = models.BooleanField(default=True)
     idempotency_key = models.CharField(max_length=80, unique=True)
     stripe_transfer_id = models.CharField(max_length=64, blank=True)
+    # Bumped only when Stripe definitely refused a Transfer (nothing was created), so the next try can
+    # use a new idempotency key; an unknown outcome is retried with the same key.
+    transfer_attempt = models.PositiveSmallIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -63,3 +67,34 @@ class StripeEvent(models.Model):
 
     def __str__(self) -> str:
         return f"{self.type} {self.event_id}"
+
+
+class PayoutAccount(models.Model):
+    """A Stripe Connect account (test mode) that receives Scout and Helper shares (SID-139/140).
+
+    Keyed by the person (their identifier hash, as for the do-not-contact list), so someone who is a
+    Scout on one quest and a Helper on another has one account. Helpers never get a User: theirs is
+    created from the claim link after a completed quest.
+    """
+
+    class Kind(models.TextChoices):
+        EXPRESS = "EXPRESS"  # hosted onboarding, the real flow
+        DEMO = "DEMO"  # pre-verified test account for the stage (STRIPE_DEMO_PAYOUTS)
+
+    person_hash = models.CharField(max_length=80, unique=True)
+    stripe_account_id = models.CharField(max_length=64, unique=True)
+    kind = models.CharField(max_length=8, choices=Kind.choices, default=Kind.EXPRESS)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="payout_accounts"
+    )
+    contact = models.ForeignKey(
+        "contacts.Contact", on_delete=models.SET_NULL, null=True, blank=True, related_name="payout_accounts"
+    )
+    transfers_ready = models.BooleanField(default=False, help_text="capabilities.transfers is active")
+    details_submitted = models.BooleanField(default=False)
+    payouts_enabled = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self) -> str:
+        return f"{self.stripe_account_id} ({'ready' if self.transfers_ready else 'pending'})"

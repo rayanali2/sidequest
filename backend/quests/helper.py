@@ -123,7 +123,27 @@ def helper_card(invite: Invite) -> dict:
             "helper_confirmed": bool(completion and completion.helper_confirmed),
             "requester_confirmed": bool(completion and completion.requester_confirmed),
         },
+        # SID-140: after completion, the Helper's share and whether to offer "Claim your reward".
+        "claim": _claim_card(quest, route) if status == "COMPLETED" else None,
     }
+
+
+def _claim_card(quest: Quest, route: Route) -> dict | None:
+    from rewards.payouts import claim_card
+
+    return claim_card(quest, route)
+
+
+def claim_reward(raw: str, *, start: bool) -> dict:
+    """SID-140: the Helper claims their share from their own link once the quest is done. Works after the
+    link's expiry (the share waits with no deadline); only the Helper who did the favor can claim."""
+    from rewards.payouts import claim
+
+    invite = resolve_invite(raw, Invite.Role.HELPER, mark_redeemed=False, allow_expired=True)
+    route = Route.objects.select_related("quest", "helper_contact").get(pk=invite.route_id)
+    if not is_winner(invite, route):
+        raise InvalidTransition("Only the Helper who did the favor can claim its reward.")
+    return claim(route.quest, route, start=start)
 
 
 def _scout_named(route: Route) -> bool:

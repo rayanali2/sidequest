@@ -14,7 +14,9 @@ class PublicUserSerializer(serializers.ModelSerializer):
 
 
 class MeSerializer(serializers.ModelSerializer):
-    has_payout_account = serializers.SerializerMethodField()
+    has_payout_account = serializers.SerializerMethodField(
+        help_text="A Stripe test-mode account ready to receive Scout shares (see /api/me/payouts)"
+    )
 
     class Meta:
         model = User
@@ -22,7 +24,10 @@ class MeSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "email", "has_payout_account"]
 
     def get_has_payout_account(self, user: User) -> bool:
-        return bool(user.stripe_account_id)
+        from rewards.payouts import account_for_user
+
+        account = account_for_user(user)
+        return bool(account and account.transfers_ready)
 
 
 class FriendInviteSerializer(serializers.Serializer):

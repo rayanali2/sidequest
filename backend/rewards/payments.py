@@ -1,4 +1,4 @@
-"""Stripe test-mode payments for cash quests (SID-137, SID-138).
+"""Stripe test-mode payments for cash quests (SID-137, SID-138; the Transfers are in payouts.py).
 
 The bounty is held on the Requester's card (a PaymentIntent with manual capture) before any Scout is
 asked, charged only once both people confirm (COMPLETED), and released if the quest is cancelled or
@@ -30,7 +30,9 @@ from core.errors import PaymentDeclined, PaymentRequired, PaymentUnavailable
 from quests.event_types import EventType
 from quests.events import record_event, sanitize_text
 from quests.models import Event, Quest
+from rewards import payouts
 from rewards import stripe_gateway as gateway
+from rewards.models import LedgerEntry
 from rewards.split import money_text
 
 logger = logging.getLogger(__name__)
@@ -51,6 +53,7 @@ _FROM_STRIPE = {
 _PAYMENT_FIELDS = ["payment_intent_id", "payment_status", "payment_charge_id", "payment_error", "payment_retry_at"]
 _TEST_CARD = re.compile(r"^pm_card_[A-Za-z0-9_]+$")
 _PRE_AUTH = (PS.REQUIRES_PAYMENT, PS.FAILED)
+_TO_SEND = (LedgerEntry.Status.ALLOCATED, LedgerEntry.Status.FAILED)
 
 
 def required(quest: Quest) -> bool:
@@ -84,6 +87,8 @@ def needs_work(quest: Quest) -> bool:
     if not quest.payment_intent_id:
         return False
     if quest.status == QS.COMPLETED:
+        if quest.payment_status == PS.CAPTURED:  # shares still to send (not those waiting on a person)
+            return LedgerEntry.objects.filter(quest=quest, status__in=_TO_SEND).exists()
         return quest.payment_status == PS.AUTHORIZED
     if quest.status in (QS.CANCELLED, QS.EXPIRED):
         return quest.payment_status in (*_PRE_AUTH, PS.AUTHORIZED)
@@ -278,6 +283,7 @@ def sync(quest_id) -> None:
     try:
         if quest.status == QS.COMPLETED:
             _capture(quest)
+            payouts.transfer_rows(quest_id)  # SID-141: one Transfer per share, once captured
         elif quest.status in (QS.CANCELLED, QS.EXPIRED):
             _release(quest)
     except gateway.Unavailable as exc:
@@ -372,6 +378,7 @@ def view(quest: Quest, intent: dict | None = None, *, for_requester: bool = Fals
         "error": quest.payment_error or None,
         "message": _message(quest, needed),
         "label": TEST_LABEL,
+        "shares": [payouts.share_view(row) for row in quest.ledger_entries.order_by("recipient_role")],
     }
     if for_requester:
         body["client_secret"] = (intent or {}).get("client_secret") if wants_card else None

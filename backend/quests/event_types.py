@@ -51,6 +51,8 @@ class EventType(models.TextChoices):
     REWARD_ALLOCATED = "reward_allocated"
     REWARD_VOIDED = "reward_voided"
     REWARD_TRANSFERRED = "reward_transferred"
+    REWARD_UNCLAIMED = "reward_unclaimed"
+    REWARD_TRANSFER_FAILED = "reward_transfer_failed"
     # AI and system
     AI_CALL = "ai_call"
     AI_FALLBACK_USED = "ai_fallback_used"
