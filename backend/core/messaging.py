@@ -58,9 +58,22 @@ def send_email(
 TWILIO_UNVERIFIED = 21608  # trial account, number not verified in the Twilio console
 
 
+def _twilio_auth() -> tuple[str, str] | None:
+    """An API key (SK…, secret) if both halves are set, else the account SID and auth token."""
+    if settings.TWILIO_API_KEY_SID and settings.TWILIO_API_KEY_SECRET:
+        return settings.TWILIO_API_KEY_SID, settings.TWILIO_API_KEY_SECRET
+    if settings.TWILIO_AUTH_TOKEN:
+        return settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN
+    return None
+
+
+def _twilio_configured() -> bool:
+    return bool(settings.TWILIO_ACCOUNT_SID and settings.TWILIO_FROM and _twilio_auth())
+
+
 def sms_allowed(number: str) -> bool:
     """Twilio is set up and this number can receive from it (see TWILIO_VERIFIED_NUMBERS)."""
-    if not (number and settings.TWILIO_ACCOUNT_SID and settings.TWILIO_AUTH_TOKEN and settings.TWILIO_FROM):
+    if not (number and _twilio_configured()):
         return False
     return "*" in settings.TWILIO_VERIFIED_NUMBERS or number in settings.TWILIO_VERIFIED_NUMBERS
 
@@ -73,7 +86,7 @@ def send_sms(to: str, body: str) -> SendResult:
     number = normalize_phone(to)
     if not number:
         return SendResult(False, "SMS", reason="no_number" if not (to or "").strip() else "bad_number")
-    if not (settings.TWILIO_ACCOUNT_SID and settings.TWILIO_AUTH_TOKEN and settings.TWILIO_FROM):
+    if not _twilio_configured():
         logger.info("SMS not sent (Twilio not configured).")
         return SendResult(False, "SMS", reason="not_configured")
     if not sms_allowed(number):
@@ -82,7 +95,7 @@ def send_sms(to: str, body: str) -> SendResult:
     try:
         response = httpx.post(
             url,
-            auth=(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN),
+            auth=_twilio_auth(),
             data={"From": settings.TWILIO_FROM, "To": number, "Body": body},
             timeout=10,
         )

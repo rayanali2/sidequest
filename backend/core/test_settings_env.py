@@ -18,5 +18,6 @@ class NoLocalKeysUnderTest(SimpleTestCase):
             "BRAVE_SEARCH_API_KEY",
             "RESEND_API_KEY",
             "TWILIO_AUTH_TOKEN",
+            "TWILIO_API_KEY_SECRET",
         ):
             self.assertFalse(getattr(settings, name, ""), f"{name} is set while running tests")

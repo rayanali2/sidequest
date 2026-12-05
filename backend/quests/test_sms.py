@@ -59,6 +59,22 @@ class SendSmsTests(TestCase):
         self.assertEqual(send_sms("", "x").reason, "no_number")
         with override_settings(TWILIO_AUTH_TOKEN=""):
             self.assertEqual(send_sms("+14165550101", "x").reason, "not_configured")
+        with override_settings(TWILIO_AUTH_TOKEN="", TWILIO_API_KEY_SID="SK_test"):  # half a key is no key
+            self.assertEqual(send_sms("+14165550101", "x").reason, "not_configured")
+
+    def test_auth_token_signs_by_default(self) -> None:
+        with mock.patch("core.messaging.httpx.post", return_value=twilio_response(201, {"sid": "SM1"})) as post:
+            send_sms("+14165550101", "hello")
+        self.assertEqual(post.call_args.kwargs["auth"], ("AC_test", "token"))
+
+    def test_api_key_signs_instead_of_auth_token(self) -> None:
+        with (
+            override_settings(TWILIO_AUTH_TOKEN="", TWILIO_API_KEY_SID="SK_test", TWILIO_API_KEY_SECRET="secret"),
+            mock.patch("core.messaging.httpx.post", return_value=twilio_response(201, {"sid": "SM2"})) as post,
+        ):
+            self.assertTrue(send_sms("+14165550101", "hello").sent)
+        self.assertEqual(post.call_args.kwargs["auth"], ("SK_test", "secret"))
+        self.assertIn("/Accounts/AC_test/Messages.json", post.call_args.args[0])
 
     def test_deliver_texts_first_then_falls_back_to_email(self) -> None:
         common = {"sms_text": "t", "email_to": "a@example.org", "subject": "s", "text": "b", "html": None,

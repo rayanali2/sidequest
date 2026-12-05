@@ -172,6 +172,10 @@ RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
 RESEND_FROM = os.environ.get("RESEND_FROM", "")
 TWILIO_ACCOUNT_SID = os.environ.get("TWILIO_ACCOUNT_SID", "")
 TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN", "")
+# Or an API key (Console > API keys), which can be revoked without touching the account. When both halves
+# are set they sign the request instead of the auth token; the account SID is still needed for the URL.
+TWILIO_API_KEY_SID = os.environ.get("TWILIO_API_KEY_SID", "")
+TWILIO_API_KEY_SECRET = os.environ.get("TWILIO_API_KEY_SECRET", "")
 TWILIO_FROM = os.environ.get("TWILIO_FROM", "")
 # A Twilio trial account only delivers to numbers verified in its console. List them here (E.164, comma
 # separated) so everyone else goes straight to email instead of waiting on a text that never arrives.
