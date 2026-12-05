@@ -129,6 +129,39 @@ export async function scoreWithGrok(
   });
 }
 
+const ENRICH_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    summary: { type: "string" },
+    source_url: { type: "string" },
+  },
+  required: ["summary", "source_url"],
+};
+
+export async function enrichWithGrok(
+  runner: GrokRunner,
+  person: { name: string; role: string; company: string; linkedin_url?: string },
+  timeoutMs: number,
+): Promise<{ summary: string; source_url: string }> {
+  const parsed = (await runner.complete({
+    prompt: [
+      "Search for a public profile of this person.",
+      "Return only what a page says. If you find nothing, use an empty summary and empty source_url.",
+      "Do not invent a job or a relationship.",
+      JSON.stringify(person),
+    ].join("\n"),
+    schema: ENRICH_SCHEMA,
+    webSearch: true,
+    timeoutMs,
+    maxTurns: 3,
+  })) as Record<string, unknown>;
+  return {
+    summary: typeof parsed.summary === "string" ? parsed.summary.trim() : "",
+    source_url: typeof parsed.source_url === "string" ? parsed.source_url.trim() : "",
+  };
+}
+
 export async function discoverWithGrokCli(
   runner: GrokRunner,
   input: { ask: string; place: string; time: string; scoutName: string; scoutHandle: string },

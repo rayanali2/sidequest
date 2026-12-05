@@ -83,8 +83,101 @@ export function openDatabase(filePath: string): DatabaseSync {
       created_at INTEGER NOT NULL,
       UNIQUE (quest_id, party)
     );
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL DEFAULT '',
+      phone TEXT NOT NULL DEFAULT '',
+      linkedin_url TEXT NOT NULL DEFAULT '',
+      x_handle TEXT NOT NULL DEFAULT '',
+      onboarded INTEGER NOT NULL DEFAULT 1,
+      created_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS contacts (
+      id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT '',
+      company TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      email TEXT NOT NULL DEFAULT '',
+      phone TEXT NOT NULL DEFAULT '',
+      linkedin_url TEXT NOT NULL DEFAULT '',
+      tags TEXT NOT NULL DEFAULT '[]',
+      profile_url TEXT NOT NULL DEFAULT '',
+      x_handle TEXT NOT NULL DEFAULT '',
+      linked_user_id TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS contacts_owner_idx ON contacts (owner_id);
   `);
+  seedDemoGraph(db);
   return db;
+}
+
+function seedDemoGraph(db: DatabaseSync): void {
+  const count = db.prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number };
+  if (count.n > 0) return;
+  const now = Date.now();
+  const insertUser = db.prepare(
+    `INSERT INTO users (id, name, email, phone, linkedin_url, x_handle, onboarded, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, 1, ?)`,
+  );
+  insertUser.run("user_rayan", "Rayan", "rayan@example.test", "", "", "", now);
+  insertUser.run("user_nitya", "Nitya", "nitya@example.test", "", "", "nitya", now);
+  const insertContact = db.prepare(
+    `INSERT INTO contacts (
+      id, owner_id, name, role, company, notes, email, phone, linkedin_url, tags, profile_url, x_handle, linked_user_id, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  insertContact.run(
+    "c_rayan_nitya",
+    "user_rayan",
+    "Nitya",
+    "founder",
+    "Example Studio",
+    "Rayan's friend. Onboarded. Knows investors and can introduce a VC.",
+    "nitya@example.test",
+    "",
+    "",
+    JSON.stringify(["friend", "scout"]),
+    "https://x.com/nitya",
+    "nitya",
+    "user_nitya",
+    now,
+  );
+  insertContact.run(
+    "c_rayan_samir",
+    "user_rayan",
+    "Samir Adeyemi",
+    "engineer",
+    "Campus Robotics",
+    "Not an OneAway user.",
+    "samir@example.test",
+    "",
+    "",
+    JSON.stringify(["friend"]),
+    "",
+    "",
+    "",
+    now,
+  );
+  insertContact.run(
+    "c_nitya_alicia",
+    "user_nitya",
+    "Alicia Romero",
+    "partner",
+    "Northline Capital",
+    "VC in Nitya's network. Invests in early developer tools.",
+    "alicia@northline.example",
+    "",
+    "https://www.linkedin.com/in/alicia-romero-example",
+    JSON.stringify(["vc", "investor"]),
+    "https://example.test/alicia",
+    "aliciaromero",
+    "",
+    now,
+  );
 }
 
 export function withTx<T>(db: DatabaseSync, fn: () => T): T {

@@ -4,6 +4,7 @@ import { appendEvent, createQuest, getQuest, inviteSecret, listEvents, mustGetQu
 import type { Env } from "./env.js";
 import { invitePage } from "./html.js";
 import { majorToCents } from "./money.js";
+import { contactsFromCsv, contactsFromJson, createUser, importContacts, listOwnedContacts, listUsers } from "./graph.js";
 import { allMetrics } from "./metrics.js";
 import { runPipeline } from "./pipeline.js";
 import type { Scenario } from "./scenario.js";
@@ -110,6 +111,40 @@ async function handle(
   }
   if (req.method === "GET" && path === "/metrics") {
     send(res, 200, { runs: allMetrics(db) });
+    return;
+  }
+  if (req.method === "GET" && path === "/users") {
+    send(res, 200, { users: listUsers(db) });
+    return;
+  }
+  if (req.method === "POST" && path === "/users") {
+    const body = await readJson(req);
+    const user = createUser(
+      db,
+      {
+        name: stringField(body, "name"),
+        email: typeof body.email === "string" ? body.email : "",
+        phone: typeof body.phone === "string" ? body.phone : "",
+        linkedin_url: typeof body.linkedin_url === "string" ? body.linkedin_url : "",
+        x_handle: typeof body.x_handle === "string" ? body.x_handle : "",
+      },
+      Date.now(),
+    );
+    send(res, 201, user);
+    return;
+  }
+  const userContacts = path.match(/^\/users\/([^/]+)\/contacts$/);
+  if (userContacts && req.method === "GET") {
+    send(res, 200, { contacts: listOwnedContacts(db, decodeURIComponent(userContacts[1])) });
+    return;
+  }
+  if (userContacts && req.method === "POST") {
+    const id = decodeURIComponent(userContacts[1]);
+    const raw = await readBody(req);
+    const contentType = req.headers["content-type"] ?? "";
+    const rows = contentType.includes("text/csv") ? contactsFromCsv(raw) : contactsFromJson(JSON.parse(raw || "[]"));
+    const added = importContacts(db, id, rows, Date.now());
+    send(res, 200, { added, contacts: listOwnedContacts(db, id) });
     return;
   }
   if (req.method === "POST" && path === "/quests/run") {

@@ -158,6 +158,21 @@ There is no approval call between stages.
 `POST /quests/:id/cancel` cancels when the state machine allows it.
 `GET /health` returns `{ "ok": true }`.
 `GET /metrics` returns one row per quest: `time_to_scout_ms`, `time_to_accept_ms`, and `time_to_complete_ms`, from the SQLite timestamps. A missing beat is `null`.
+`GET /users` lists onboarded users.
+`POST /users` with `{ "name", "email", "phone", "linkedin_url" }` adds one.
+`GET /users/:id/contacts` lists that user's imported contacts.
+`POST /users/:id/contacts` imports a JSON array or `text/csv`.
+CSV columns are `name, role, company, notes, email, phone, linkedin_url, tags, profile_url, x_handle`.
+Tags in a CSV cell are separated with `|`.
+
+The demo seeds Rayan and Nitya as onboarded users.
+Rayan's contacts include Nitya.
+Nitya's contacts include Alicia Romero, a VC with an email.
+Hop one ranks Rayan's onboarded contacts and picks the Scout.
+Hop two ranks that Scout's own contacts and picks the Helper.
+Grok only adds a public profile for the Helper.
+The email, SMS, or LinkedIn message introduces Rayan through the Scout and includes the accept link.
+With no Resend, SMTP, or Twilio key, the composed email is logged on the delivery event and the Scout is notified on a `notify` event.
 `GET /invite/:token` is the zero-install helper page.
 `POST /invite/:token/accept` locks the quest.
 A second accept gets `409`.
@@ -184,7 +199,7 @@ The event name is `step`.
 }
 ```
 
-`stage` is one of `structure`, `scouts`, `discover`, `helpers`, `invite`, `delivery`, `accept`, `checkin`, `reward`, `cancel`, `error`.
+`stage` is one of `structure`, `scouts`, `discover`, `helpers`, `invite`, `delivery`, `notify`, `accept`, `checkin`, `reward`, `cancel`, `error`.
 `summary` is the line to show in the UI.
 `evidence` is the provider payload, the contact rows that were scored, or the reason an adapter was skipped.
 `replay` is true for the whole quest when the run used the fixture.

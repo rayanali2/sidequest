@@ -32,6 +32,14 @@ export interface Env {
   structureModel: string;
   rankModel: string;
   simDelayMs: number;
+  resendApiKey: string;
+  resendFrom: string;
+  smtpHost: string;
+  smtpPort: number;
+  smtpFrom: string;
+  twilioAccountSid: string;
+  twilioAuthToken: string;
+  twilioFrom: string;
 }
 
 function read(name: string): string {
@@ -75,6 +83,14 @@ export function loadEnv(overrides: Partial<Env> = {}): Env {
     structureModel: read("OPENROUTER_STRUCTURE_MODEL") || "anthropic/claude-haiku-5.5",
     rankModel: read("OPENROUTER_RANK_MODEL") || "anthropic/claude-sonnet-5.5",
     simDelayMs: Number(read("SIM_DELAY_MS") || "3000"),
+    resendApiKey: read("RESEND_API_KEY"),
+    resendFrom: read("RESEND_FROM"),
+    smtpHost: read("SMTP_HOST"),
+    smtpPort: Number(read("SMTP_PORT") || "587"),
+    smtpFrom: read("SMTP_FROM"),
+    twilioAccountSid: read("TWILIO_ACCOUNT_SID"),
+    twilioAuthToken: read("TWILIO_AUTH_TOKEN"),
+    twilioFrom: read("TWILIO_FROM"),
   };
   return { ...env, ...overrides };
 }

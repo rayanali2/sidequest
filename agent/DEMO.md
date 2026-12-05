@@ -19,7 +19,9 @@ These stages have an 8 second budget (`STAGE_TIMEOUT_MS`):
 
 - Structure the ask with OpenRouter (`OPENROUTER_STRUCTURE_MODEL`, default `anthropic/claude-haiku-5.5`).
 - Rank the scenario contacts with OpenRouter (`OPENROUTER_RANK_MODEL`, default `anthropic/claude-sonnet-5.5`). The Scout is the contact whose `x_handle` is `scout_x_handle`.
-- Discover with the logged-in `grok` CLI, web search on, using that handle.
+- Hop one ranks the requester's onboarded contacts and picks the Scout.
+- Hop two ranks that Scout's own contacts and picks the Helper.
+- Grok enriches the Helper's public profile, web search on.
 - Draft Nitya's vouch and the VC's accept line with the rank model.
 
 The helper link uses the LAN address, and the terminal prints that URL as a QR code.

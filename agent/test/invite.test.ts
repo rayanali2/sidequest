@@ -16,7 +16,7 @@ test("a signed invite verifies and a tampered token does not", () => {
   assert.equal(ok.ok, true);
   if (ok.ok) assert.equal(ok.payload.qid, "q_123");
   const [body, sig] = token.split(".");
-  const flipped = `${body}.${sig.slice(0, -1)}${sig.endsWith("a") ? "b" : "a"}`;
+  const flipped = `${body}.${sig[0] === "A" ? "B" : "A"}${sig.slice(1)}`;
   const bad = verifyInvite(secret, flipped, Date.now());
   assert.equal(bad.ok, false);
   const otherKey = verifyInvite("different-secret", token, Date.now());

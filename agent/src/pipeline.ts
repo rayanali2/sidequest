@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import { contactHelper, notifyScout } from "./adapters/channel.js";
 import { deliverInvite } from "./adapters/delivery.js";
 import {
   grokFromFixture,
@@ -13,7 +14,8 @@ import { appendEvent, listResumable, mustGetQuest, patchQuest, transition } from
 import type { Env } from "./env.js";
 import { playCast } from "./cast.js";
 import { defaultGrok, type GrokRunner } from "./grok-cli.js";
-import { discoverWithGrokCli } from "./grok-stages.js";
+import { discoverWithGrokCli, enrichWithGrok } from "./grok-stages.js";
+import { findUserByName, listOnboardedScouts, listOwnedContacts } from "./graph.js";
 import { newPin, signInvite } from "./invite.js";
 import { draftWithLlm, openRouterLlm, scoreWithLlm, structureWithLlm, type LlmRunner } from "./llm.js";
 import { logServer } from "./log.js";
@@ -159,9 +161,12 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
   const structured = quest.structured_json ? (JSON.parse(quest.structured_json) as StructuredAsk) : null;
   const blob = askBlob(quest, structured);
 
+  const requester = options.scenario ? findUserByName(db, options.scenario.requester.name) : null;
+  const graphScouts = requester && !fixture ? listOnboardedScouts(db, requester.id) : [];
+  const useGraph = graphScouts.length > 0;
   let contacts: Person[] = [];
   try {
-    contacts = options.scenario ? options.scenario.contacts : loadContacts(env.contactsPath);
+    contacts = useGraph ? graphScouts : options.scenario ? options.scenario.contacts : loadContacts(env.contactsPath);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     appendEvent(db, quest, "scouts", `Could not read contacts: ${message}`, { path: env.contactsPath, error: message }, now());
@@ -209,8 +214,9 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     "scouts",
     `Ranked ${rankedScouts.length} contact${rankedScouts.length === 1 ? "" : "s"}. Scout is ${scout.name}.`,
     {
-      contacts_file: options.scenario ? env.scenarioPath : env.contactsPath,
-      chosen: personView(rankedScouts[0]),
+      hop: 1,
+      contacts_file: useGraph ? "users.contacts" : options.scenario ? env.scenarioPath : env.contactsPath,
+      chosen: personView(rankedScouts.find((row) => row.person.name === scout.name) ?? rankedScouts[0]),
       ranked: rankedScouts.map(personView),
       llm: true,
     },
@@ -218,7 +224,10 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
   );
 
   const reports: AdapterReport[] = [];
-  if (fixture) {
+  let candidates: Person[] = [];
+  if (useGraph && scout.user_id) {
+    candidates = listOwnedContacts(db, scout.user_id);
+  } else if (fixture) {
     reports.push(grokFromFixture(fixture), octoparseFromFixture(fixture));
   } else {
     const foundPeople = await liveOrRecorded(
@@ -261,22 +270,24 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
     });
     if (env.octoparseEnabled) reports.push(await discoverWithOctoparse(env));
   }
-  const found: Person[] = [];
-  for (const report of reports) {
-    found.push(...report.candidates);
-    appendEvent(
-      db,
-      quest,
-      "discover",
-      report.summary,
-      { adapter: report.adapter, available: report.available, evidence: report.evidence },
-      now(),
-    );
+  if (!useGraph) {
+    const found: Person[] = [];
+    for (const report of reports) {
+      found.push(...report.candidates);
+      appendEvent(
+        db,
+        quest,
+        "discover",
+        report.summary,
+        { adapter: report.adapter, available: report.available, evidence: report.evidence },
+        now(),
+      );
+    }
+    candidates = dedupe(found);
   }
-  const candidates = dedupe(found);
   patchQuest(db, questId, { candidates_json: JSON.stringify(candidates), step: "discovered" }, now());
   quest = mustGetQuest(db, questId);
-  const exampleHelper = options.scenario?.helper ?? null;
+  const exampleHelper = useGraph ? null : (options.scenario?.helper ?? null);
   if (candidates.length === 0 && !exampleHelper) {
     appendEvent(
       db,
@@ -333,15 +344,41 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
   quest = transition(db, questId, "NOMINATED", now());
   patchQuest(db, questId, { step: "nominated" }, now());
   quest = mustGetQuest(db, questId);
-  const helperSummary = exampleHelper
-    ? `Helper is ${helper.name}, the VC in ${scout.name}'s network.`
-    : `Ranked ${rankedHelpers.length} helper candidate${rankedHelpers.length === 1 ? "" : "s"}. Top is ${helper.name}.`;
+  if (useGraph) {
+    const enrichment = await liveOrRecorded(
+      env,
+      questId,
+      "discover",
+      () =>
+        enrichWithGrok(
+          grok,
+          { name: helper.name, role: helper.role, company: helper.company, linkedin_url: helper.linkedin_url },
+          env.stageTimeoutMs,
+        ),
+      () => ({ summary: "", source_url: "" }),
+    );
+    appendEvent(
+      db,
+      quest,
+      "discover",
+      enrichment.summary
+        ? `Public profile for ${helper.name}: ${enrichment.summary}`
+        : `No public profile was added for ${helper.name}.`,
+      { hop: 2, helper: helper.name, enrichment },
+      now(),
+    );
+  }
+  const helperSummary = useGraph
+    ? `Ranked ${rankedHelpers.length} contact${rankedHelpers.length === 1 ? "" : "s"} in ${scout.name}'s network. Helper is ${helper.name}. ${rankedHelpers[0].reason}`
+    : exampleHelper
+      ? `Helper is ${helper.name}, the VC in ${scout.name}'s network.`
+      : `Ranked ${rankedHelpers.length} helper candidate${rankedHelpers.length === 1 ? "" : "s"}. Top is ${helper.name}.`;
   appendEvent(
     db,
     quest,
     "helpers",
     helperSummary,
-    { chosen: personView(rankedHelpers[0]), ranked: rankedHelpers.map(personView) },
+    { hop: 2, chosen: personView(rankedHelpers[0]), ranked: rankedHelpers.map(personView) },
     now(),
   );
   appendEvent(
@@ -384,6 +421,11 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
             ),
           () => script,
         );
+  const intro = {
+    to: helper.email || helper.phone || "",
+    subject: `${scout.name} can introduce ${requester?.name ?? "a friend"}`,
+    text: `${lines.vouch}\n\nAccept: ${link}`,
+  };
   const delivery = quest.dry_run
     ? {
         adapter: "x-dm" as const,
@@ -392,20 +434,30 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
         evidence: { replay: true, link },
         candidates: [],
       }
-    : await deliverInvite(env, {
-        link,
-        helper,
-        scoutName: scout.name,
-        summary: lines.vouch,
-      });
+    : helper.email || helper.phone || helper.linkedin_url
+      ? await contactHelper(env, helper, intro)
+      : await deliverInvite(env, {
+          link,
+          helper,
+          scoutName: scout.name,
+          summary: lines.vouch,
+        });
   appendEvent(
     db,
     quest,
     "delivery",
-    options.scenario && !fixture ? lines.vouch : delivery.summary,
+    options.scenario && !fixture ? `${lines.vouch} ${delivery.summary}` : delivery.summary,
     { adapter: delivery.adapter, available: delivery.available, evidence: delivery.evidence, link, vouch: lines.vouch },
     now(),
   );
+  if (useGraph) {
+    const notice = await notifyScout(
+      env,
+      scout,
+      `${scout.name}, OneAway asked your contact ${helper.name} about this: ${quest.text}`,
+    );
+    appendEvent(db, quest, "notify", `${scout.name} was told their contact ${helper.name} was asked. ${notice.summary}`, notice.evidence, now());
+  }
   if (!fixture && options.scenario && options.play !== false) {
     const pending = playCast(db, env, secret, questId, lines, options.sleep).catch((err: unknown) => {
       logServer(env, questId, err instanceof Error ? err.message : String(err));

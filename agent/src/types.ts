@@ -24,6 +24,11 @@ export interface Person {
   source_url: string;
   x_handle: string;
   x_user_id: string;
+  email?: string;
+  phone?: string;
+  linkedin_url?: string;
+  tags?: string[];
+  user_id?: string;
   raw?: unknown;
 }
 
