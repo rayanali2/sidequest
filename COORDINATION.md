@@ -11,6 +11,7 @@ sends the Helper a zero-install link, the Helper accepts, they check in with a Q
 
 ## Decisions so far (Rayan)
 - The loop runs from one action: one button, and the agent runs the whole loop with no approval click at each step.
+- Scouts (middlemen like Nitya) are onboarded OneAway users with their own imported contacts. Discovery is two hops over that graph: the agent picks the Scout from the requester's onboarded contacts, then finds the Helper in the Scout's contacts and contacts them automatically through whatever channel the Scout has (email first, then phone, then LinkedIn), with a zero-install accept link. Voice (ElevenLabs) is a later add-on.
 - Second hop (Scout -> Helper): a Grok bot through Rayan's logged-in Grok account. Octoparse is parked.
 - Demo scenario: Rayan asks for a VC intro -> the agent picks his friend Nitya as Scout -> a VC Nitya knows is the Helper.
   AI models (OpenRouter + Grok) play the Scout and Helper replies so the run always completes; a real phone can open the Helper link and take over.
