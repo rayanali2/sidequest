@@ -44,8 +44,14 @@ final class SessionStore {
     func start() async {
         state = .loading
         #if DEBUG
-        // For simulator checks and screenshots: `--test-persona` signs straight in as the test persona.
-        if ProcessInfo.processInfo.arguments.contains("--test-persona"), supabase == nil, config.devUser != nil {
+        // For simulator checks and screenshots: `--open <link>` behaves as if that link opened the app,
+        // and `--test-persona` signs straight in as the test persona.
+        let arguments = ProcessInfo.processInfo.arguments
+        if let flag = arguments.firstIndex(of: "--open"), arguments.indices.contains(flag + 1),
+           let link = URL(string: arguments[flag + 1]) {
+            open(link)
+        }
+        if arguments.contains("--test-persona"), supabase == nil, config.devUser != nil {
             await signInAsTestPersona()
             return
         }

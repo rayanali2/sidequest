@@ -49,6 +49,16 @@ public struct Split: Decodable, Sendable, Equatable {
     public var helper: Money { Money(cents: helperCents, currency: currency) }
     public var scout: Money { Money(cents: scoutCents, currency: currency) }
     public var total: Money { Money(cents: totalCents, currency: currency) }
+
+    /// The split shown while typing, by the server's rule: the Scout's share is rounded down to a whole
+    /// cent and the Helper keeps the rest, so the parts always add up. The server's answer replaces it.
+    public static func preview(totalCents: Int, currency: String, helperSharePct: Int = 80) -> Split {
+        let scout = totalCents * (100 - helperSharePct) / 100
+        return Split(
+            totalCents: totalCents, helperCents: totalCents - scout, scoutCents: scout, currency: currency,
+            helperSharePct: helperSharePct, simulated: true
+        )
+    }
 }
 
 public struct Share: Decodable, Sendable, Equatable {
@@ -99,6 +109,21 @@ public struct Meetup: Decodable, Sendable, Equatable {
 public struct Deadline: Decodable, Sendable, Equatable {
     public let step: DeadlineStep
     public let dueAt: Date
+
+    /// "0:23" until the step times out; "0:00" once it has. Counted from the server's real deadline.
+    public func countdown(at now: Date) -> String {
+        let seconds = max(Int(dueAt.timeIntervalSince(now).rounded(.up)), 0)
+        return "\(seconds / 60):\(String(format: "%02d", seconds % 60))"
+    }
+
+    public var waitingFor: String {
+        switch step {
+        case .scout: "Waiting for the Scout"
+        case .helper: "Waiting for the Helper"
+        case .checkin: "Waiting for check-in"
+        case .unknown: "Waiting"
+        }
+    }
 }
 
 public struct Structured: Decodable, Sendable, Equatable {

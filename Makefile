@@ -1,6 +1,6 @@
 # Same commands for everyone. Run `make help` for the list.
 .DEFAULT_GOAL := help
-.PHONY: help install backend timeouts enrich eval web migrate test ios ios-test contract up down reset logs check-secrets lint fmt seed reseed smoke
+.PHONY: help install backend timeouts enrich eval web migrate test ios ios-test ios-ui contract up down reset logs check-secrets lint fmt seed reseed smoke
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -59,6 +59,9 @@ ios: ## Regenerate the Xcode project from ios/project.yml
 
 ios-test: ## Test the iOS API client (models, client, live events) on this Mac
 	cd ios/OneAwayKit && swift test
+
+ios-ui: ## Tap through the iOS app in a simulator (needs `make migrate seed backend` running; SIM="iPhone 17e")
+	cd ios && xcodebuild test -project OneAway.xcodeproj -scheme OneAway -destination 'platform=iOS Simulator,name=$(or $(SIM),iPhone 17e)' CODE_SIGNING_ALLOWED=NO | grep -E "Test Case|error:|TEST (SUCCEEDED|FAILED)|skipped"
 
 contract: ## Regenerate contract/openapi.yaml from the DRF code (commit the result)
 	cd backend && uv run python manage.py spectacular --file ../contract/openapi.yaml --validate --fail-on-warn

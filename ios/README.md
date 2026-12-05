@@ -35,8 +35,13 @@ Edit `project.yml`, not the `.xcodeproj`, then run `make ios`. The generated pro
 ## Tests
 
 ```sh
-make ios-test        # swift test in ios/OneAwayKit
+make ios-test        # swift test in ios/OneAwayKit (no simulator, no backend)
+make ios-ui          # real taps in a simulator: create, run, live timeline (needs `make migrate seed backend`)
 ```
+
+`make ios-ui` skips itself when no local backend with seeded personas is running.
+
+Debug builds also take two launch arguments, used by the UI test and handy for screenshots: `--test-persona` signs straight in as the test persona, and `--open <link>` behaves as if that link had opened the app. The links the app understands are `oneaway://quest/<id>` (that quest's screen) and `oneaway://new` (a new quest). A link that arrives before sign-in is held until after it.
 
 The tests decode JSON files in `OneAwayKit/Tests/OneAwayKitTests/Fixtures`. Those files are real API responses written by `backend/core/test_ios_fixtures.py`, which also fails the backend's CI when the API's shape drifts from them. After an intended API change:
 
