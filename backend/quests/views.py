@@ -25,10 +25,12 @@ from quests.access import can_view_quest
 from quests.metrics import compute_metrics
 from quests.models import Event, Quest
 from quests.serializers import (
+    ManualScoutPickSerializer,
     QuestCreateSerializer,
     QuestEventPage,
     QuestEventSerializer,
     QuestSerializer,
+    ScoutDispatchSerializer,
     SplitSerializer,
 )
 from quests.services import create_quest
@@ -186,3 +188,45 @@ def split_preview(request: Request) -> Response:
     except (ValueError, SplitError) as exc:
         raise ValidationError({"reward_cents": [str(exc) or "Must be a whole number of cents."]}) from exc
     return Response(split.as_dict())
+
+
+@extend_schema(
+    operation_id="quest_eligible_scouts",
+    responses=inline_serializer(
+        name="EligibleScout",
+        fields={
+            "id": serializers.IntegerField(),
+            "display_name": serializers.CharField(),
+            "photo_url": serializers.CharField(),
+        },
+        many=True,
+    ),
+)
+@api_view(["GET"])
+def quest_eligible_scouts(request: Request, quest_id: uuid.UUID) -> Response:
+    """Friends who could be the Scout for this quest (consent given, has contacts, not tried yet)."""
+    from accounts.serializers import PublicUserSerializer
+    from quests.routing import eligible_scouts
+
+    quest = get_object_or_404(Quest, pk=quest_id, requester=request.user)
+    return Response(PublicUserSerializer(eligible_scouts(request.user, quest), many=True).data)
+
+
+@extend_schema(
+    operation_id="quest_pick_scout", request=ManualScoutPickSerializer, responses={201: ScoutDispatchSerializer}
+)
+@api_view(["POST"])
+def quest_pick_scout(request: Request, quest_id: uuid.UUID) -> Response:
+    """Manual Scout pick (SID-72): the first working path, and the fallback when ranking fails."""
+    from accounts.models import User
+    from quests.dispatch import manual_pick
+
+    quest = get_object_or_404(Quest, pk=quest_id, requester=request.user)
+    serializer = ManualScoutPickSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    scout = User.objects.filter(pk=serializer.validated_data["scout_id"]).first()
+    if scout is None:
+        raise ValidationError({"scout_id": ["Unknown friend."]})
+    route, link = manual_pick(quest, scout, request.user)
+    body = {"route_id": route.pk, "scout": {"id": scout.pk, "display_name": scout.display_name}, "scout_link": link}
+    return Response(body, status=status.HTTP_201_CREATED)
