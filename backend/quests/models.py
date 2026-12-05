@@ -189,11 +189,12 @@ class Completion(models.Model):
     checkin_token_hash = models.CharField(max_length=64, blank=True)
     pin_hash = models.CharField(max_length=64, blank=True)
     pin_attempts = models.PositiveSmallIntegerField(default=0)
+    code_expires_at = models.DateTimeField(null=True, blank=True, help_text="When the current QR/PIN stops working")
     checked_in_at = models.DateTimeField(null=True, blank=True)
     requester_confirmed_at = models.DateTimeField(null=True, blank=True)
     helper_confirmed_at = models.DateTimeField(null=True, blank=True)
     evidence = models.JSONField(default=dict, blank=True)
-    brief = models.JSONField(null=True, blank=True, help_text="Meetup brief: {brief, landmark, time}")
+    brief = models.JSONField(null=True, blank=True, help_text="Meetup brief: {brief, landmark, time, source}")
 
     def __str__(self) -> str:
         return f"Completion for {self.quest_id}"

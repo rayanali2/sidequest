@@ -166,13 +166,39 @@ class AcceptTests(TestCase):
 
     def test_ai_brief_when_model_available(self) -> None:
         token = pick(self, self.runbo)
-        model = TestModel(
-            custom_output_args={"brief": "Meet Rayan at the Stan HQ lobby.", "landmark": "Lobby", "time": "3:30 PM"}
-        )
-        with use_model(model):
+        when = helper._time_text(self.quest)
+        brief = {"brief": f"Meet Rayan at the Stan HQ lobby at {when}.", "landmark": "Stan HQ lobby", "time": "x"}
+        with use_model(TestModel(custom_output_args=brief)):
             result = accept(token)
-        self.assertEqual(result["brief"]["landmark"], "Lobby")
+        self.assertEqual((result["brief"]["landmark"], result["brief"]["source"]), ("Stan HQ lobby", "ai"))
+        self.assertEqual(result["brief"]["time"], when)  # the time always comes from the quest record
         self.assertEqual(Event.objects.get(type="meetup_brief").actor_kind, "AI")
+
+    def test_ungrounded_ai_brief_falls_back_to_template(self) -> None:
+        token = pick(self, self.runbo)
+        invented = {"brief": "Meet at the Distillery at 9 PM.", "landmark": "Distillery", "time": "9 PM"}
+        with use_model(TestModel(custom_output_args=invented)):
+            result = accept(token)
+        self.assertEqual(result["brief"]["source"], "template")
+        self.assertIn("Stan HQ", result["brief"]["brief"])
+        self.assertEqual(
+            Event.objects.get(type="ai_fallback_used", data__call="meetup_brief").data["reason"], "ungrounded"
+        )
+
+    def test_brief_dropped_if_quest_cancelled_while_writing(self) -> None:
+        from questmaster.schemas import MeetupBrief
+
+        token = pick(self, self.runbo)
+
+        def cancel_then_answer(*args, **kwargs):
+            transition(self.quest.pk, Quest.Status.CANCELLED, actor="Rayan", actor_kind="HUMAN")
+            return MeetupBrief(brief="Meet at Stan HQ.", landmark="Stan HQ", time=""), True
+
+        with mock.patch("quests.helper.with_fallback", side_effect=cancel_then_answer):
+            result = accept(token)
+        self.assertIsNone(result["brief"])
+        self.assertIsNone(Completion.objects.get(quest=self.quest).brief)
+        self.assertFalse(Event.objects.filter(type="meetup_brief").exists())
 
     def test_accept_without_forward_call_counts_as_forwarded(self) -> None:
         token = pick(self, self.runbo, forward=None)

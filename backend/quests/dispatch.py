@@ -27,7 +27,14 @@ def _scout_email(quest: Quest, scout: User, link: str) -> tuple[str, str]:
 
 
 def open_route(
-    quest: Quest, scout: User, position: int, suggestions: list[dict], *, actor: str, actor_kind: str
+    quest: Quest,
+    scout: User,
+    position: int,
+    suggestions: list[dict],
+    *,
+    actor: str,
+    actor_kind: str,
+    reason: str = "",
 ) -> tuple[Route, str]:
     """Create the route for one Scout, mint their link, email it, and record the steps.
     Returns (route, scout_link). The link is always returned so it can be copied."""
@@ -44,7 +51,13 @@ def open_route(
             actor_kind=actor_kind,
             reference=str(route.pk),
             summary=f"{scout.display_name or 'A friend'} picked as Scout.",
-            data={"position": position, "suggested": len(suggestions)},
+            data={
+                "position": position,
+                "suggested": len(suggestions),
+                "scout": {"id": scout.pk, "display_name": scout.display_name, "photo_url": scout.photo_url or None},
+                "reason": reason or None,
+                "ranked": _ranked_scouts(quest),
+            },
         )
     subject, text = _scout_email(quest, scout, link)
     result = send_email(scout.email, subject, text)
@@ -58,6 +71,16 @@ def open_route(
         data={"channel": "EMAIL" if result.sent else "LINK", "email_reason": result.reason},
     )
     return route, link
+
+
+def _ranked_scouts(quest: Quest, limit: int = 3) -> list[dict]:
+    """The top of the Scout ranking for the reveal: each friend's name and the short reason only."""
+    entries = (quest.scout_ranking or {}).get("scouts", [])[:limit]
+    names = dict(User.objects.filter(pk__in=[e["scout_id"] for e in entries]).values_list("pk", "display_name"))
+    return [
+        {"id": e["scout_id"], "display_name": names.get(e["scout_id"], ""), "reason": e.get("reason", "")}
+        for e in entries
+    ]
 
 
 def start_scouting(
@@ -80,7 +103,15 @@ def _dispatch_next(quest: Quest, *, actor: str, actor_kind: str) -> tuple[Route,
             scout = User.objects.filter(pk=entry["scout_id"], is_active=True).first()
             if scout is None:
                 continue
-            return open_route(quest, scout, position, entry.get("helpers", []), actor=actor, actor_kind=actor_kind)
+            return open_route(
+                quest,
+                scout,
+                position,
+                entry.get("helpers", []),
+                actor=actor,
+                actor_kind=actor_kind,
+                reason=entry.get("reason", ""),
+            )
     _no_fit(quest)
     return None
 

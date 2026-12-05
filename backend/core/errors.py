@@ -36,6 +36,8 @@ class ErrorCode(StrEnum):
     LINK_EXPIRED = "LINK_EXPIRED"
     ALREADY_FILLED = "ALREADY_FILLED"
     PIN_LOCKED = "PIN_LOCKED"
+    CHECKIN_INVALID = "CHECKIN_INVALID"
+    CHECKIN_EXPIRED = "CHECKIN_EXPIRED"
     CONSENT_MISSING = "CONSENT_MISSING"
     SCREENING_REJECTED = "SCREENING_REJECTED"
 
@@ -73,6 +75,20 @@ class PinLocked(ApiError):
     error_code = ErrorCode.PIN_LOCKED
     status_code = status.HTTP_423_LOCKED
     default_detail = "Too many wrong PIN attempts."
+
+
+class CheckinInvalid(ApiError):
+    """Wrong PIN or unknown check-in code. 403 so the Helper page shows "That PIN is wrong"."""
+
+    error_code = ErrorCode.CHECKIN_INVALID
+    status_code = status.HTTP_403_FORBIDDEN
+    default_detail = "That check-in code isn't right."
+
+
+class CheckinExpired(ApiError):
+    error_code = ErrorCode.CHECKIN_EXPIRED
+    status_code = status.HTTP_410_GONE
+    default_detail = "That check-in code expired. Ask for a fresh one."
 
 
 class ConsentMissing(ApiError):

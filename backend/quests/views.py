@@ -25,6 +25,8 @@ from quests.access import can_view_quest
 from quests.metrics import compute_metrics
 from quests.models import Event, Quest
 from quests.serializers import (
+    ConfirmRequest,
+    ConfirmResult,
     ManualScoutPickSerializer,
     QuestCreateSerializer,
     QuestEventPage,
@@ -247,3 +249,47 @@ def quest_run(request: Request, quest_id: uuid.UUID) -> Response:
     started = start_run(quest)
     quest.refresh_from_db()
     return Response(QuestSerializer(quest).data, status=status.HTTP_202_ACCEPTED if started else status.HTTP_200_OK)
+
+
+CheckinCode = inline_serializer(
+    name="CheckinCode",
+    fields={
+        "url": serializers.URLField(help_text="Deep link for the QR: PUBLIC_BASE_URL/c/<code>"),
+        "pin": serializers.RegexField(r"^\d{6}$", help_text="Shown under the QR as the fallback"),
+        "expires_at": serializers.DateTimeField(),
+        "ttl_seconds": serializers.IntegerField(help_text="Fetch a fresh code before this runs out"),
+        "message": serializers.CharField(),
+    },
+)
+
+
+@extend_schema(
+    operation_id="quest_checkin_code",
+    request=None,
+    responses=CheckinCode,
+    description="The Requester's check-in QR + PIN (IRL, once a Helper accepted). Each call replaces the "
+    "previous code and resets the PIN attempts. Remote quests → 409.",
+)
+@api_view(["POST"])
+def quest_checkin_code(request: Request, quest_id: uuid.UUID) -> Response:
+    from quests.checkin import issue_code
+
+    return Response(issue_code(get_object_or_404(Quest, pk=quest_id, requester=request.user)))
+
+
+@extend_schema(
+    operation_id="quest_confirm",
+    request=ConfirmRequest,
+    responses=ConfirmResult,
+    description="The Requester confirms the favor happened (IRL after check-in, remote after accept). The quest "
+    "completes when the Helper has confirmed too. Confirming twice is a no-op.",
+)
+@api_view(["POST"])
+def quest_confirm(request: Request, quest_id: uuid.UUID) -> Response:
+    from quests.checkin import confirm
+
+    quest = get_object_or_404(Quest, pk=quest_id, requester=request.user)
+    body = ConfirmRequest(data=request.data)
+    body.is_valid(raise_exception=True)
+    name = request.user.display_name or request.user.get_username()
+    return Response(confirm(quest.pk, role="REQUESTER", actor=name, **body.validated_data))

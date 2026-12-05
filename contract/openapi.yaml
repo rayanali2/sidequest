@@ -4,6 +4,28 @@ info:
   version: 0.1.0
   description: Requester → Scout → Helper. Every non-2xx response uses ErrorEnvelope.
 paths:
+  /api/checkin/{code}:
+    post:
+      operationId: checkin_code
+      description: 'The QR path: the Requester''s QR opens PUBLIC_BASE_URL/c/<code>,
+        whose page posts here.'
+      parameters:
+      - in: path
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - helper
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckinResult'
+          description: ''
   /api/consents:
     get:
       operationId: consents_list
@@ -369,6 +391,73 @@ paths:
               schema:
                 $ref: '#/components/schemas/HelperAcceptResult'
           description: ''
+  /api/helper/{token}/checkin:
+    post:
+      operationId: helper_checkin
+      description: |-
+        Check in with the Requester's PIN. Wrong PIN → 403 CHECKIN_INVALID; too many → 423 PIN_LOCKED;
+        expired code → 410 CHECKIN_EXPIRED. Checking in only shows you met; both still confirm.
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - helper
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckinRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CheckinRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CheckinRequestRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckinResult'
+          description: ''
+  /api/helper/{token}/confirm:
+    post:
+      operationId: helper_confirm
+      description: The Helper confirms the favor happened (or says not yet).
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - helper
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConfirmRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConfirmRequestRequest'
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfirmResult'
+          description: ''
   /api/helper/{token}/decline:
     post:
       operationId: helper_decline
@@ -625,6 +714,69 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Quest'
+          description: ''
+  /api/quests/{quest_id}/checkin-code:
+    post:
+      operationId: quest_checkin_code
+      description: The Requester's check-in QR + PIN (IRL, once a Helper accepted).
+        Each call replaces the previous code and resets the PIN attempts. Remote quests
+        → 409.
+      parameters:
+      - in: path
+        name: quest_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - quests
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckinCode'
+          description: ''
+  /api/quests/{quest_id}/confirm:
+    post:
+      operationId: quest_confirm
+      description: The Requester confirms the favor happened (IRL after check-in,
+        remote after accept). The quest completes when the Helper has confirmed too.
+        Confirming twice is a no-op.
+      parameters:
+      - in: path
+        name: quest_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - quests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConfirmRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConfirmRequestRequest'
+      security:
+      - supabaseJWT: []
+      - devUser: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfirmResult'
           description: ''
   /api/quests/{quest_id}/events:
     get:
@@ -939,7 +1091,10 @@ paths:
       description: 'Server-Sent Events for one quest''s live timeline. Each message:
         `id` = event id, `event` = EventType, `data` = QuestEvent JSON. Ends with
         `event: end` once the quest is final. Resume with the Last-Event-ID header
-        or `after`. Fallback: GET /api/quests/{quest_id}/events.'
+        or `after`. Fallback: GET /api/quests/{quest_id}/events. This is a plain Django
+        view (EventSource can''t send headers): it ignores `Authorization` and `X-Dev-User`
+        and needs `?token=` set to the quest''s `viewer_token`, or a logged-in session;
+        otherwise 403.'
       tags:
       - api
       parameters:
@@ -957,7 +1112,8 @@ paths:
         name: token
         schema:
           type: string
-        description: Signed viewer token
+        description: QuestSerializer.viewer_token (required unless a session cookie
+          is sent)
       - in: header
         name: Last-Event-ID
         schema:
@@ -1016,6 +1172,77 @@ components:
         * `SHARE` - SHARE
         * `COPY` - COPY
         * `SEND_FOR_ME` - SEND_FOR_ME
+    CheckinCode:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+          description: 'Deep link for the QR: PUBLIC_BASE_URL/c/<code>'
+        pin:
+          type: string
+          description: Shown under the QR as the fallback
+          pattern: ^\d{6}$
+        expires_at:
+          type: string
+          format: date-time
+        ttl_seconds:
+          type: integer
+          description: Fetch a fresh code before this runs out
+        message:
+          type: string
+      required:
+      - expires_at
+      - message
+      - pin
+      - ttl_seconds
+      - url
+    CheckinRequestRequest:
+      type: object
+      properties:
+        pin:
+          type: string
+          minLength: 1
+          description: The 6-digit PIN under the Requester's QR
+          pattern: ^\d{6}$
+      required:
+      - pin
+    CheckinResult:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/CheckinResultStatusEnum'
+      required:
+      - status
+    CheckinResultStatusEnum:
+      enum:
+      - CHECKED_IN
+      type: string
+      description: '* `CHECKED_IN` - CHECKED_IN'
+    ConfirmRequestRequest:
+      type: object
+      properties:
+        done:
+          type: boolean
+          default: true
+          description: Did the favor actually happen? false = not yet
+        note:
+          type: string
+          description: Optional; emails and phone numbers are removed
+          maxLength: 280
+    ConfirmResult:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/QuestStatusEnum'
+        requester_confirmed:
+          type: boolean
+        helper_confirmed:
+          type: boolean
+      required:
+      - helper_confirmed
+      - requester_confirmed
+      - status
     Consent:
       type: object
       properties:
@@ -1428,6 +1655,8 @@ components:
           additionalProperties: {}
           description: 'The Helper''s share: {type, share_cents, currency, simulated}
             or a perk'
+        progress:
+          $ref: '#/components/schemas/HelperProgress'
       required:
       - ask
       - brief
@@ -1436,6 +1665,7 @@ components:
       - location
       - message
       - mode
+      - progress
       - qualifications
       - referred_by
       - requester
@@ -1451,6 +1681,7 @@ components:
       enum:
       - OPEN
       - ACCEPTED
+      - CHECKED_IN
       - COMPLETED
       - FILLED
       - CLOSED
@@ -1460,11 +1691,25 @@ components:
       description: |-
         * `OPEN` - OPEN
         * `ACCEPTED` - ACCEPTED
+        * `CHECKED_IN` - CHECKED_IN
         * `COMPLETED` - COMPLETED
         * `FILLED` - FILLED
         * `CLOSED` - CLOSED
         * `CANCELLED` - CANCELLED
         * `EXPIRED` - EXPIRED
+    HelperProgress:
+      type: object
+      properties:
+        checked_in:
+          type: boolean
+        helper_confirmed:
+          type: boolean
+        requester_confirmed:
+          type: boolean
+      required:
+      - checked_in
+      - helper_confirmed
+      - requester_confirmed
     ImportResult:
       type: object
       properties:
@@ -1529,6 +1774,32 @@ components:
       - email
       - has_payout_account
       - id
+    Meetup:
+      type: object
+      properties:
+        helper:
+          type: object
+          additionalProperties: {}
+          description: '{display_name}'
+        brief:
+          type: object
+          additionalProperties: {}
+          nullable: true
+          description: '{brief, landmark, time, source}'
+        checked_in_at:
+          type: string
+          format: date-time
+          nullable: true
+        requester_confirmed:
+          type: boolean
+        helper_confirmed:
+          type: boolean
+      required:
+      - brief
+      - checked_in_at
+      - helper
+      - helper_confirmed
+      - requester_confirmed
     MeetupBriefView:
       type: object
       properties:
@@ -1728,6 +1999,13 @@ components:
           type: object
           additionalProperties: {}
           readOnly: true
+        meetup:
+          allOf:
+          - $ref: '#/components/schemas/Meetup'
+          nullable: true
+          readOnly: true
+          description: 'Once a Helper accepts: their name (never contact details),
+            the brief, check-in and confirmations'
         viewer_token:
           type: string
           readOnly: true
@@ -1746,6 +2024,7 @@ components:
       - helper_share_pct
       - id
       - location
+      - meetup
       - mode
       - payment_status
       - perk
@@ -1936,11 +2215,21 @@ components:
       type: object
       properties:
         status:
-          type: string
+          $ref: '#/components/schemas/ScoutActionResultStatusEnum'
         message:
           type: string
       required:
       - status
+    ScoutActionResultStatusEnum:
+      enum:
+      - FORWARDED
+      - NOT_SENT
+      - DECLINED
+      type: string
+      description: |-
+        * `FORWARDED` - FORWARDED
+        * `NOT_SENT` - NOT_SENT
+        * `DECLINED` - DECLINED
     ScoutCard:
       type: object
       properties:
@@ -2110,6 +2399,8 @@ components:
       - LINK_EXPIRED
       - ALREADY_FILLED
       - PIN_LOCKED
+      - CHECKIN_INVALID
+      - CHECKIN_EXPIRED
       - CONSENT_MISSING
       - SCREENING_REJECTED
       description: Machine-readable error code. See backend/core/errors.py.

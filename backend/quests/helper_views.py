@@ -9,8 +9,9 @@ from rest_framework.response import Response
 
 from quests import helper
 from quests.models import Quest
+from quests.serializers import ConfirmRequest, ConfirmResult
 
-HELPER_STATUSES = ["OPEN", "ACCEPTED", "COMPLETED", "FILLED", "CLOSED", "CANCELLED", "EXPIRED"]
+HELPER_STATUSES = ["OPEN", "ACCEPTED", "CHECKED_IN", "COMPLETED", "FILLED", "CLOSED", "CANCELLED", "EXPIRED"]
 
 Brief = inline_serializer(
     name="MeetupBriefView",
@@ -45,6 +46,14 @@ HelperCard = inline_serializer(
             help_text="The Helper's share: {type, share_cents, currency, simulated} or a perk"
         ),
         "brief": Brief,
+        "progress": inline_serializer(
+            name="HelperProgress",
+            fields={
+                "checked_in": serializers.BooleanField(),
+                "helper_confirmed": serializers.BooleanField(),
+                "requester_confirmed": serializers.BooleanField(),
+            },
+        ),
     },
 )
 
@@ -109,3 +118,47 @@ def helper_decline(request: Request, token: str) -> Response:
 def helper_opt_out(request: Request, token: str) -> Response:
     """Don't contact me again: works from any link, even an expired or filled one."""
     return Response(helper.decline_helper(token, opt_out=True))
+
+
+class CheckinRequest(serializers.Serializer):
+    pin = serializers.RegexField(r"^\d{6}$", help_text="The 6-digit PIN under the Requester's QR")
+
+
+CheckinResult = inline_serializer(
+    name="CheckinResult", fields={"status": serializers.ChoiceField(choices=["CHECKED_IN"])}
+)
+
+
+@extend_schema(operation_id="helper_checkin", request=CheckinRequest, responses=CheckinResult, tags=["helper"])
+@api_view(["POST"])
+@_public
+def helper_checkin(request: Request, token: str) -> Response:
+    """Check in with the Requester's PIN. Wrong PIN → 403 CHECKIN_INVALID; too many → 423 PIN_LOCKED;
+    expired code → 410 CHECKIN_EXPIRED. Checking in only shows you met; both still confirm."""
+    from quests.checkin import checkin_with_pin
+
+    body = CheckinRequest(data=request.data)
+    body.is_valid(raise_exception=True)
+    return Response(checkin_with_pin(token, body.validated_data["pin"]))
+
+
+@extend_schema(operation_id="checkin_code", request=None, responses=CheckinResult, tags=["helper"])
+@api_view(["POST"])
+@_public
+def checkin_code(request: Request, code: str) -> Response:
+    """The QR path: the Requester's QR opens PUBLIC_BASE_URL/c/<code>, whose page posts here."""
+    from quests.checkin import checkin_with_code
+
+    return Response(checkin_with_code(code))
+
+
+@extend_schema(operation_id="helper_confirm", request=ConfirmRequest, responses=ConfirmResult, tags=["helper"])
+@api_view(["POST"])
+@_public
+def helper_confirm(request: Request, token: str) -> Response:
+    """The Helper confirms the favor happened (or says not yet)."""
+    from quests.checkin import helper_confirm as confirm
+
+    body = ConfirmRequest(data=request.data)
+    body.is_valid(raise_exception=True)
+    return Response(confirm(token, **body.validated_data))

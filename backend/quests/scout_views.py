@@ -77,7 +77,11 @@ class DeclineRequest(serializers.Serializer):
 
 StatusResponse = inline_serializer(
     name="ScoutActionResult",
-    fields={"status": serializers.CharField(), "message": serializers.CharField(required=False)},
+    fields={
+        # NOT_SENT: "Send for me" had no working email/SMS; the route stays VOUCHED and the copy link still works.
+        "status": serializers.ChoiceField(choices=["FORWARDED", "NOT_SENT", "DECLINED"]),
+        "message": serializers.CharField(required=False),
+    },
 )
 
 
