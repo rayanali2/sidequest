@@ -84,7 +84,13 @@ export function redactStep(raw: unknown): unknown | null {
     }
     case "accept": {
       const model = evidence.actor === "model";
-      return { ...base, summary: model ? str(event.summary, 300) : "", evidence: { actor: model ? "model" : "human" } };
+      // A phone that says yes in a simulated run is the Helper and checks in itself, so the requester needs the PIN to read out.
+      const takeover = !model && evidence.takeover === true;
+      return {
+        ...base,
+        summary: model ? str(event.summary, 300) : "",
+        evidence: { actor: model ? "model" : "human", ...(takeover ? { takeover: true, pin: str(evidence.pin, 8) } : {}) },
+      };
     }
     case "checkin":
       return { ...base, evidence: {} };
