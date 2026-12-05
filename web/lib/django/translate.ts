@@ -69,11 +69,22 @@ export function createTranslator(facts: QuestFacts) {
   let channel = "";
   let method = "PIN";
   let finished = false;
+  // After both confirm, Django still writes the split, the Stripe charge and Transfers and the closing
+  // sentence. The run stays open for them and ends on Django's own `end`, or sooner once nothing more is due.
+  let completed = false;
+  let summarised = false;
+  let held = false;
+  let charged = false;
+  let intent = "";
+  const transfers: Record<string, string> = {};
+  // What was actually given: a share an AI stand-in answered for is withheld (not given, not charged).
+  let paid: QuestFacts["split"] = facts.split;
+  let withheld: string[] = [];
 
   const scoutName = () => scout || "Your Scout";
-  // The screens use the first word of a name, so this reads "Helper said yes." The Helper's name is
-  // the Scout's to share: Django sends it only on route_accepted, after the screen has asked them.
-  const helperName = () => "Helper";
+  // Django names the Helper from the Scout's vouch on (route_vouched.data.helper.display_name). A log
+  // written before that carries only the title, and the screens then read "Helper said yes."
+  const helperName = () => helper || "Helper";
 
   function evidence(stage: Stage): Record<string, unknown> {
     switch (stage) {
@@ -89,7 +100,7 @@ export function createTranslator(facts: QuestFacts) {
       case "checkin":
         return { method };
       case "reward":
-        return { ...facts.split, simulated: true, scout_name: scout, helper_name: helper };
+        return { ...paid, simulated: true, scout_name: scout, helper_name: helper, ...(withheld.length ? { withheld } : {}) };
     }
   }
 
@@ -117,6 +128,23 @@ export function createTranslator(facts: QuestFacts) {
     step("accept", out, standIn ? reply : "");
   }
 
+  /** Closes a completed run: the split if it never came, the Stripe test ids if a charge was made, then `end`. */
+  function finish(out: StepFrame[]) {
+    if (finished) return;
+    reach("reward", out);
+    if (intent && charged) {
+      const evidence = { mode: "test", payment_intent: intent, helper_transfer: transfers.HELPER ?? "", scout_transfer: transfers.SCOUT ?? "" };
+      out.push({ id: ++seq, event: "step", data: { stage: "payment", evidence } });
+    }
+    out.push({ id: ++seq, event: "end", data: { status: "COMPLETED" } });
+    finished = true;
+  }
+
+  /** With no card hold there is nothing after the closing sentence, so the run need not wait for Django's `end`. */
+  function finishIfSettled(out: StepFrame[]) {
+    if (completed && done.has("reward") && summarised && !held) finish(out);
+  }
+
   function stop(stage: "expire" | "cancel" | "error", status: string, out: StepFrame[]) {
     out.push({ id: ++seq, event: "step", data: { stage, evidence: {} } });
     out.push({ id: ++seq, event: "end", data: { status } });
@@ -131,6 +159,12 @@ export function createTranslator(facts: QuestFacts) {
     get finished() {
       return finished;
     },
+    /** Django's stream said `end`: its log is complete. Emits whatever a completed run still owes. */
+    end(): StepFrame[] {
+      const out: StepFrame[] = [];
+      if (completed) finish(out);
+      return out;
+    },
     push(event: DjangoEvent): StepFrame[] {
       const out: StepFrame[] = [];
       if (finished) return out;
@@ -143,7 +177,10 @@ export function createTranslator(facts: QuestFacts) {
           }
           break;
         case "route_vouched": {
+          // A second one (the Scout changed their pick) updates who is named from here on; the screen
+          // never steps back, so it adds no frame.
           const who = record(event.data?.helper);
+          helper = text(who.display_name) || helper;
           helperRole = text(who.title);
           helperCompany = text(who.company);
           reach("helpers", out);
@@ -183,10 +220,43 @@ export function createTranslator(facts: QuestFacts) {
           reach("checkin", out);
           break;
         case "quest_completed":
-          reach("reward", out);
-          out.push({ id: ++seq, event: "end", data: { status: "COMPLETED" } });
-          finished = true;
+          // The split follows at once as reward_allocated, with what was really given.
+          if (heldAccept) flushAccept(out);
+          completed = true;
           break;
+        case "reward_allocated": {
+          const data = record(event.data);
+          const cents = (value: unknown) => (typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0);
+          withheld = Array.isArray(data.withheld) ? data.withheld.filter((role): role is string => role === "HELPER" || role === "SCOUT") : [];
+          const helperCents = data.cash === true && !withheld.includes("HELPER") ? cents(data.helper_cents) : 0;
+          const scoutCents = data.cash === true && !withheld.includes("SCOUT") ? cents(data.scout_cents) : 0;
+          paid = { total_cents: helperCents + scoutCents, helper_cents: helperCents, scout_cents: scoutCents, currency: text(data.currency) || facts.split.currency };
+          if (completed) reach("reward", out);
+          finishIfSettled(out);
+          break;
+        }
+        case "outcome_summary":
+          // The closing sentence, written from the record. The run screen speaks it.
+          if (completed && !summarised && text(event.summary)) {
+            reach("reward", out);
+            out.push({ id: ++seq, event: "step", data: { stage: "summary", evidence: {}, summary: text(event.summary) } });
+          }
+          summarised = true;
+          finishIfSettled(out);
+          break;
+        case "payment_authorized":
+          held = true;
+          intent = text(event.data?.intent) || intent;
+          break;
+        case "payment_captured":
+          charged = true;
+          intent = text(event.data?.intent) || intent;
+          break;
+        case "reward_transferred": {
+          const role = text(event.data?.role);
+          if (role) transfers[role] = text(event.data?.transfer);
+          break;
+        }
         case "quest_expired":
           stop("expire", "EXPIRED", out);
           break;

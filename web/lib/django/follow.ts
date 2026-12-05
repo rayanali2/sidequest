@@ -57,8 +57,9 @@ function follow(uuid: string, { facts, token }: Followed, after: number, request
       send(translator.start());
       let last = 0;
       let failures = 0;
+      let ended = false;
       try {
-        while (!signal.aborted && !translator.finished) {
+        while (!signal.aborted && !translator.finished && !ended) {
           const response = await fetch(`${djangoBase()}/api/quests/${uuid}/events/stream?token=${encodeURIComponent(token)}`, {
             headers: { Accept: "text/event-stream", ...(last ? { "Last-Event-ID": String(last) } : {}) },
             cache: "no-store",
@@ -76,7 +77,12 @@ function follow(uuid: string, { facts, token }: Followed, after: number, request
               controller.enqueue(encoder.encode(": ping\n\n"));
               continue;
             }
-            if (frame.event === "end") break;
+            if (frame.event === "end") {
+              // Django's log is complete: emit what a finished run still owes, then stop for good.
+              for (const out of translator.end()) send(out);
+              ended = true;
+              break;
+            }
             const event = frame.data as DjangoEvent;
             if (typeof event?.id === "number") last = Math.max(last, event.id);
             for (const out of translator.push(event)) send(out);

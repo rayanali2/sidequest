@@ -9,7 +9,8 @@ export const dynamic = "force-dynamic";
 //   scout-link    the link to hand the Scout (the one-button run emails it and keeps only a hash)
 //   checkin-code  the check-in PIN, valid for ttl_seconds; each call replaces the last code
 //   confirm       "the favor happened" from the requester's side; the quest completes when the Helper confirms too
-const actions = new Set(["scout-link", "checkin-code", "confirm"]);
+//   cancel        any time before completion: links stop working, no reward goes out, any card hold is released
+const actions = new Set(["scout-link", "checkin-code", "confirm", "cancel"]);
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string; action: string }> }) {
   const { id, action } = await params;

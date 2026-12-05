@@ -7,13 +7,14 @@ import "@/components/ai/ai-native.css";
 import { Mark } from "@/components/icons";
 import { Route } from "@/components/route";
 import { StandIn } from "@/components/stand-in";
+import { TestMoney } from "@/components/test-money";
 import { createFrameMapper } from "@/lib/agent-stream";
 import { readEventStream } from "@/lib/event-stream";
 import { money, type QuestEvent, steps } from "@/lib/quest";
 import { onWake } from "@/lib/wake-lock";
 
 type LinkState = "connecting" | "live" | "ended" | "missing";
-type Stop = "" | "expired" | "stopped";
+type Stop = "" | "expired" | "stopped" | "cancelled";
 
 /** One quest, read from the back of a room. Each hop lights the moment its real event arrives. */
 export function StageView({ questId }: { questId: string }) {
@@ -76,7 +77,7 @@ export function StageView({ questId }: { questId: string }) {
   let standIn = false;
   let quote = false;
   if (link === "missing") { headline = "No quest here"; detail = ""; }
-  else if (stop && !reward) { headline = stop === "expired" ? "No one answered" : "Stopped"; detail = ""; }
+  else if (stop && !reward) { headline = stop === "expired" ? "No one answered" : stop === "cancelled" ? "Cancelled" : "Stopped"; detail = ""; }
   else if (reward) { headline = `${helper?.name ?? "The Helper"} said yes.`; detail = ""; }
   else if (checkedIn) { headline = "Checking in"; detail = ""; }
   else if (accepted) { headline = `${accepted.helper} said yes.`; detail = accepted.line ? `“${accepted.line.replace(/^["“]|["”]$/g, "")}”` : ""; standIn = accepted.by === "demo"; quote = Boolean(detail); }
@@ -85,6 +86,9 @@ export function StageView({ questId }: { questId: string }) {
   else if (scout) { headline = scout.name; detail = scout.evidence || scout.detail; }
 
   const reached = [true, Boolean(scout), Boolean(helper)];
+  // A share an AI stand-in answered for is not given, and says so; every amount says it is test money.
+  const share = (role: "HELPER" | "SCOUT", cents: number) =>
+    reward?.withheld?.includes(role) ? <>No share <StandIn /></> : <>{money(cents)}<TestMoney /></>;
   const lit = steps.map((step) => events.some((event) => event.kind === step.kind));
 
   return (
@@ -107,8 +111,8 @@ export function StageView({ questId }: { questId: string }) {
         label="Quest route"
         stops={[
           { name: sent?.requester || "Rayan", label: sent?.requester || "Rayan", reached: reached[0] },
-          { name: scout?.name ?? "", label: scout?.name ?? "Scout", note: reward ? money(reward.scout) : undefined, reached: reached[1] },
-          { name: helper?.name ?? "", label: helper?.name ?? "Helper", note: reward ? money(reward.helper) : undefined, reached: reached[2] },
+          { name: scout?.name ?? "", label: scout?.name ?? "Scout", note: reward ? share("SCOUT", reward.scout) : undefined, reached: reached[1] },
+          { name: helper?.name ?? "", label: helper?.name ?? "Helper", note: reward ? share("HELPER", reward.helper) : undefined, reached: reached[2] },
         ]}
       />
 

@@ -87,7 +87,11 @@ export type QuestEvent =
   | { kind: "ask_sent"; scout: string; helper: string; via: Via; invite?: string; requester?: string; vouch?: string; message?: string; acts?: Act[]; mode?: DemoMode; pin?: string }
   | { kind: "helper_accepted"; helper: string; by: "phone" | "demo"; line?: string }
   | { kind: "check_in_confirmed"; method: "PIN" | "QR" }
-  | { kind: "reward_split"; total: number; helper: number; scout: number; currency: "CAD"; helperName?: string; scoutName?: string }
+  | {
+      kind: "reward_split"; total: number; helper: number; scout: number; currency: "CAD"; helperName?: string; scoutName?: string;
+      /** Whose share was not given because an AI stand-in answered for them (Django runs). */
+      withheld?: ("HELPER" | "SCOUT")[];
+    }
   | AgentNote;
 
 /**

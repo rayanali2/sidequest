@@ -139,3 +139,29 @@ export function RequesterCheckIn({ questId, helper, accepted, checkedIn, done }:
   }
   return null;
 }
+
+/**
+ * Cancel, any time before the quest completes. Two taps, because it can't be undone: everyone's link
+ * stops working, no reward goes out and any card hold is released. The run screen then hears
+ * `quest_cancelled` on its stream and says so.
+ */
+export function CancelQuest({ questId }: { questId: string }) {
+  const [step, setStep] = useState<"idle" | "sure" | "busy" | "failed">("idle");
+  if (!questId) return null;
+
+  async function cancel() {
+    setStep("busy");
+    const result = await ask(questId, "cancel").catch(() => ({ status: 0, data: null }));
+    // 404: not a Django run. Anything else that isn't a success can be tried again.
+    if (!result.data) setStep(result.status === 404 ? "idle" : "failed");
+  }
+
+  if (step === "idle") return <button className="cancel-quest" type="button" onClick={() => setStep("sure")}>Cancel quest</button>;
+  return (
+    <div className="cancel-quest" role="group" aria-label="Cancel this quest?">
+      <span>{step === "failed" ? "Didn’t go through." : "Cancel for everyone?"}</span>
+      <button type="button" onClick={cancel} disabled={step === "busy"}>{step === "busy" ? "Cancelling" : "Yes, cancel"}</button>
+      <button type="button" onClick={() => setStep("idle")} disabled={step === "busy"}>Keep it</button>
+    </div>
+  );
+}

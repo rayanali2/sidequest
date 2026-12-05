@@ -20,7 +20,7 @@ const humanRetryMs = 10 * 60 * 1000;
 
 /** The live run ended in human mode. The screen must say so, never play the bundled run in its place. */
 export class HumanRunStopped extends Error {
-  constructor(readonly reason: "expired" | "stopped" | "lost") {
+  constructor(readonly reason: "expired" | "stopped" | "cancelled" | "lost") {
     super(`Human run ${reason}`);
   }
 }
@@ -123,7 +123,7 @@ export type FrameResult = {
   end?: boolean;
   limit?: number;
   /** The agent ended the run without a receipt. */
-  stopped?: "expired" | "stopped";
+  stopped?: "expired" | "stopped" | "cancelled";
 };
 
 export interface FrameMapper {
@@ -225,13 +225,17 @@ export function createFrameMapper(): FrameMapper {
             // Django names both once the Helper has said yes; the agent's run keeps the names it already showed.
             ...(text(evidence.helper_name) ? { helperName: text(evidence.helper_name) } : {}),
             ...(text(evidence.scout_name) ? { scoutName: text(evidence.scout_name) } : {}),
+            ...(Array.isArray(evidence.withheld) && evidence.withheld.length
+              ? { withheld: evidence.withheld.filter((role): role is "HELPER" | "SCOUT" => role === "HELPER" || role === "SCOUT") }
+              : {}),
           },
         };
       }
       case "expire":
         return { stopped: "expired" };
-      case "error":
       case "cancel":
+        return { stopped: "cancelled" };
+      case "error":
         return { stopped: "stopped" };
     }
     return {};

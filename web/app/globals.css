@@ -352,6 +352,10 @@ body > .masthead { position: relative; inset: auto; }
 .stub-detail .amount { color: var(--accent); font-weight: 600; }
 .stub .button { width: 100%; }
 .helper-text { color: var(--muted-foreground); font-size: var(--text-sm); line-height: 1.4; }
+/* Beside every amount, so no screen shows money without saying it is test money. */
+.test-money { margin-left: 0.45em; color: var(--muted-foreground); font: 500 var(--text-xs)/1.2 var(--font-ui); letter-spacing: 0.01em; white-space: nowrap; vertical-align: 0.1em; }
+.stage .test-money { font-size: clamp(0.75rem, 1.1vw, 1.25rem); }
+.verdict-note { margin: var(--space-2) 0 0; color: var(--muted-foreground); font: 500 var(--text-sm)/1.4 var(--font-ui); }
 .helper-text[role="alert"] { color: var(--warn); }
 .receipt-ask { margin-top: calc(var(--space-3) * -1); color: var(--muted-foreground); font-size: var(--text-lg); line-height: 1.35; overflow-wrap: anywhere; }
 .receipt-total { font-weight: 600; }
