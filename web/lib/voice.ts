@@ -143,6 +143,7 @@ const first = (name: string) => name.split(/\s+/)[0] ?? name;
 
 /** The lines. One short sentence per hop, built only from what the run has already found. */
 export const lines = {
+  noMatch: () => "Nobody one away yet.",
   understood: () => "Got it. Looking through your network.",
   scout: (scout: string) => `${first(scout)} is your way in.`,
   helper: (helper: string, scout: string) => `${first(helper)} is in ${first(scout)}’s network.`,

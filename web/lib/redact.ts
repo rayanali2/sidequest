@@ -77,6 +77,9 @@ export function redactStep(raw: unknown): unknown | null {
           requester: str(evidence.requester, 80),
           vouch: str(evidence.vouch, 400),
           message: str(evidence.message, 400),
+          // Where and when, for the Helper's phone.
+          place: str(evidence.place, 80),
+          time: str(evidence.time, 80),
           acts: acts(evidence.acts),
           split: { helper_cents: split.helper_cents, scout_cents: split.scout_cents },
         },
@@ -116,6 +119,9 @@ export function redactStep(raw: unknown): unknown | null {
           scout_transfer: str(evidence.scout_transfer, 80),
         },
       };
+    case "nomatch":
+      // The headline is all the screen needs. The closest person stays on the agent.
+      return { ...base, evidence: { acts: acts(evidence.acts) } };
     case "error":
     case "cancel":
     case "expire":
