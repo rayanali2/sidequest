@@ -236,7 +236,7 @@ function seedDemoGraph(db: DatabaseSync): void {
   );
   // id, owner, name, role, note
   const circle: [string, string, string, string, string][] = [
-    ["c_rythm_nitya", "user_rythm", "Nitya", "video producer", "Produces short videos and edits them."],
+    ["c_rythm_nitya", "user_rythm", "Nitya", "videographer", "Shoots and edits short videos as a camera operator."],
     ["c_rythm_jay", "user_rythm", "Jay", "angel investor", "Invests early in startups and backs founders."],
     ["c_jimmy_sammy", "user_jimmy", "Sammy", "product designer", "Designs product interfaces, landing pages and brands."],
     ["c_jimmy_jack", "user_jimmy", "Jack", "software engineer", "Builds backends and web apps, reviews code."],

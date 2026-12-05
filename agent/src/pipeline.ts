@@ -237,7 +237,7 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
         questId,
         rankProbe,
         () => scoreWithLlm(llm, blob, people(rankable), env.stageTimeoutMs),
-        () => scoresFromFixture(preset?.scout_scores ?? readRecorded(env)?.llm?.scout_scores),
+        () => scoresFromFixture(preset ? preset.scout_scores : useGraph ? [] : readRecorded(env)?.llm?.scout_scores),
       );
   // Every Scout's network is ranked beside the Scout ranking, so the route can follow the ask without another round trip.
   const networks = new Map<string, { pool: Person[]; ranking: Promise<Observed<ModelScore[]>> }>();
@@ -253,7 +253,8 @@ async function advance(db: DatabaseSync, questId: string, env: Env, secret: stri
           questId,
           helperRankProbe,
           () => scoreWithLlm(llm, blob, people(pool), env.stageTimeoutMs),
-          () => scoresFromFixture(preset?.helper_scores ?? readRecorded(env)?.llm?.helper_scores),
+          // Another ask's recorded scores would name the wrong people, so an ask with no recording falls back to matching roles.
+          () => scoresFromFixture(preset ? preset.helper_scores : []),
         ),
       });
     }

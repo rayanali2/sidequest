@@ -27,7 +27,7 @@
       "structured": { "summary": "A designer to review a landing page.", "skills_needed": ["product design", "landing page review"], "constraints": [] },
       "scout_scores": [
         { "name": "Jimmy Chung", "score": 88, "reason": "Knows Sammy, a product designer who works on landing pages." },
-        { "name": "Rythm Panchal", "score": 18, "reason": "Knows a CEO, a video producer and an investor, not a designer." }
+        { "name": "Rythm Panchal", "score": 18, "reason": "Knows a CEO, a videographer and an investor, not a designer." }
       ],
       "helper_scores": [
         { "name": "Sammy", "score": 94, "reason": "Product designer who designs landing pages." },
@@ -44,11 +44,11 @@
       "helper": "Nitya",
       "structured": { "summary": "Someone to film a short product video.", "skills_needed": ["video production"], "constraints": [] },
       "scout_scores": [
-        { "name": "Rythm Panchal", "score": 84, "reason": "Works in AI video and knows Nitya, a video producer." },
-        { "name": "Jimmy Chung", "score": 16, "reason": "Knows a designer and an engineer, not a video producer." }
+        { "name": "Rythm Panchal", "score": 84, "reason": "Works in AI video and knows Nitya, a videographer." },
+        { "name": "Jimmy Chung", "score": 16, "reason": "Knows a designer and an engineer, not a videographer." }
       ],
       "helper_scores": [
-        { "name": "Nitya", "score": 93, "reason": "Video producer who makes short videos." },
+        { "name": "Nitya", "score": 93, "reason": "Videographer who shoots short videos." },
         { "name": "Runbo Li", "score": 20, "reason": "Leads an AI video company." },
         { "name": "Sammy", "score": 20, "reason": "Designer who could storyboard." },
         { "name": "Jay", "score": 6, "reason": "Invests in startups." },

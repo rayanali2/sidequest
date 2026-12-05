@@ -254,3 +254,20 @@ test("typed asks with the model down still find a fit from roles, or say nobody 
   const nobody = await runAsk("Looking for a plumber to fix a leak");
   assert.equal(nobody.done.step, "nomatch");
 });
+
+test("the camera operator ask the smoke tests send reaches Nitya through Rythm without a preset", async () => {
+  const run = await runAsk("Need a camera operator for Saturday");
+  assert.equal(run.scout, "Rythm Panchal");
+  assert.equal(run.helper, "Nitya");
+});
+
+test("the recorded CEO scores never decide an unrelated ask when the model is down", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "sq-route-"));
+  const scenario = loadScenario(path.join(agentRoot, "demo", "scenario.json"));
+  // The shipped discovery fixture records the CEO ask. Pointing the run at it must not pull the camera ask to Runbo.
+  const env = routeEnv(dir, { fixturePath: path.join(agentRoot, "fixtures", "discovery.json") });
+  const db = openDatabase(env.sqlitePath);
+  const quest = createQuest(db, { text: "Need a camera operator for Saturday", place: "Toronto", time: "saturday", reward_cents: 2000, currency: "CAD", dry_run: false }, Date.now());
+  await runPipeline(db, quest.id, env, "route-secret", { scenario, play: false, grok: { complete: () => Promise.reject(new Error("off")) }, llm: down });
+  assert.equal((JSON.parse(mustGetQuest(db, quest.id).helper_json ?? "{}") as Person).name, "Nitya");
+});
