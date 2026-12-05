@@ -8,10 +8,6 @@ export function ArrowRight() {
   return <svg {...base}><path d="M2.5 8h11M9.5 4l4 4-4 4" /></svg>;
 }
 
-export function ArrowLeft() {
-  return <svg {...base}><path d="M13.5 8h-11M6.5 4l-4 4 4 4" /></svg>;
-}
-
 export function Check() {
   return <svg {...base}><path d="M3 8.5l3.2 3.2L13 4.8" /></svg>;
 }

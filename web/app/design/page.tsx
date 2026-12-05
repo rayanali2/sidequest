@@ -1,4 +1,4 @@
-import { FaceSamples, MotionSamples, PinSample, RouteSample } from "@/components/design-samples";
+import { CastSamples, FaceSamples, MotionSamples, PinSample, RouteSample } from "@/components/design-samples";
 import { ArrowRight, Check } from "@/components/icons";
 import { Masthead } from "@/components/masthead";
 import { StandIn } from "@/components/stand-in";
@@ -117,6 +117,7 @@ export default function DesignPage() {
               fine grain, a darkened edge. A dim phone photo and a bright studio one land in the same set, next to a monogram.
             </p>
             <FaceSamples />
+            <CastSamples />
             <div className="ds-row">
               {(["shadow", "mid", "light"] as const).map((stop) => (
                 <figure key={stop}>

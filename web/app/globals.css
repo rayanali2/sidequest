@@ -709,7 +709,23 @@ body > .masthead { position: relative; inset: auto; }
   text-wrap: balance;
   animation: reveal-rise var(--dur-4) 250ms var(--ease) both;
 }
-.verdict:not([data-show="true"]) .verdict-line { display: none; }
+/* The agent's closing sentence: a quiet line under the payouts, in the interface voice. */
+.verdict-note {
+  position: fixed;
+  z-index: 4;
+  bottom: clamp(5.25rem, 13vh, 7.5rem);
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: min(34rem, calc(100% - 2 * var(--space-page)));
+  text-align: center;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  color: var(--muted-foreground);
+  text-wrap: balance;
+  animation: reveal-rise var(--dur-4) 900ms var(--ease) both;
+}
+.verdict:not([data-show="true"]) .verdict-line, .verdict:not([data-show="true"]) .verdict-note { display: none; }
 
 .qr-dock { position: fixed; z-index: 4; right: var(--space-page); bottom: clamp(1.25rem, 4vh, 2.25rem); }
 .qr-dock .invite-qr { flex-direction: column; align-items: flex-end; gap: var(--space-2); }

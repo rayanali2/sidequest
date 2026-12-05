@@ -62,7 +62,7 @@ cd web
 ONEAWAY_AGENT_URL=http://127.0.0.1:8787 npm run start -- --hostname 0.0.0.0
 ```
 
-Requester screen: `http://LAN_IP:3000`. The phone scans the QR that appears under **Invite** while the run waits for the Helper (it points at `http://LAN_IP:3000/helper?...&token=...`), so open the requester on the LAN origin, not on `localhost`; on `localhost` the QR is hidden. The **Helper link** in the header is the same link if the camera fails. **Stage view** in the header opens `/stage/<questId>` in large type for a second screen or projector; it follows the same quest and lights each hop only when its real event arrives.
+Requester screen: `http://LAN_IP:3000`. The phone scans the QR that appears under **Invite** while the run waits for the Helper (it points at `http://LAN_IP:3000/helper?...&token=...`), so open the requester on the LAN origin, not on `localhost`; on `localhost` the QR is hidden. The phone icon in the header (**Helper link**) is the same link if the camera fails. The screen icon in the header (**Stage view**) opens `/stage/<questId>` in large type for a second screen or projector; it follows the same quest and lights each hop only when its real event arrives.
 
 Seed/reset: there is no separate seed step. The scenario is `agent/demo/scenario.json`; every Enter on the ask creates a fresh quest. Between rehearsals run `cd agent && npm run demo:reset`: it clears every quest, event and ledger row and the fallback log, on the running agent or directly on the file. The web server does not need a restart.
 
@@ -101,7 +101,7 @@ The Helper link and the stage route must open from a second device on the same n
 
 1. `LAN_IP=$(ipconfig getifaddr en0)`; start both services as above.
 2. On the requester laptop, open `http://LAN_IP:3000`. (On `localhost` the QR is hidden on purpose.)
-3. On a phone on the same network, open `http://LAN_IP:3000/stage/<questId>` (the **Stage view** link) and the **Helper link**. Both must load with no horizontal scroll at phone width; the Helper page must show the **Yes, I'll help** button.
+3. On a phone on the same network, open `http://LAN_IP:3000/stage/<questId>` (the screen icon, **Stage view**) and the **Helper link** (the phone icon). Both must load with no horizontal scroll at phone width; the Helper page must show the **Yes, I'll help** button.
 4. A phone-hotspot or guest network that isolates clients ("AP isolation") shows up here as the page not loading. Use the hotspot below.
 
 ## Hotspot fallback

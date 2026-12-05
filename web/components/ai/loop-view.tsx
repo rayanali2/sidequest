@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { LoopDiagram } from "@/components/ai/loop-diagram";
 import "@/components/ai/ai-native.css";
+import { Mark } from "@/components/icons";
 import { createFrameMapper } from "@/lib/agent-stream";
 import { readEventStream } from "@/lib/event-stream";
 import type { QuestEvent } from "@/lib/quest";
@@ -43,7 +44,7 @@ export function LoopView({ questId }: { questId: string }) {
 
   return (
     <main className="loop-page" data-link={link}>
-      <Link className="brand" href="/"><span className="brand-mark" aria-hidden="true">↗</span>oneaway.</Link>
+      <Link className="brand" href="/" aria-label="OneAway, home"><Mark /><span>oneaway.</span></Link>
       {link === "missing" ? <p className="loop-missing">No quest here.</p> : <LoopDiagram events={events} />}
     </main>
   );

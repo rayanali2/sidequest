@@ -25,7 +25,6 @@ import {
   isNote,
   type DemoMode,
   demoLink,
-  money,
   type QuestEvent,
   type QuestEventSource,
   type Resume,
@@ -314,8 +313,10 @@ export function QuestRun() {
   let headline = "";
   let line = "";
   let lineByAi = false;
+  // The agent's own closing sentence. It is not anyone's words, so it is never set as a quote.
+  let closing = "";
   if (status === "error") headline = stopped === "expired" ? "No one answered in time." : "That run was interrupted.";
-  else if (reward && helper) { headline = `${firstName(helper.name)} said yes.`; line = outcome?.kind === "outcome" ? outcome.text : ""; lineByAi = Boolean(line); }
+  else if (reward && helper) { headline = `${firstName(helper.name)} said yes.`; closing = outcome?.kind === "outcome" ? outcome.text : ""; }
   else if (checkedIn) headline = "Checking in.";
   else if (accepted && helper) { headline = `${firstName(helper.name)} said yes.`; line = accepted.line ?? ""; lineByAi = accepted.by === "demo"; }
   else if (sent && helper) headline = `Asking ${firstName(helper.name)}.`;
@@ -373,6 +374,7 @@ export function QuestRun() {
         <section className="verdict" data-show={(finale || status === "error") && Boolean(headline)} aria-live="polite">
           {headline && <h2 className="verdict-title" key={headline}>{headline}</h2>}
           {line && <p className="verdict-line" key={line}>“{line.replace(/^["“]|["”]$/g, "")}” {lineByAi && <StandIn />}</p>}
+          {closing && <p className="verdict-note" key={closing}>{closing} <StandIn /></p>}
         </section>
 
         {finale && sent && !accepted && status === "running" && (sent.message || sent.vouch) && (

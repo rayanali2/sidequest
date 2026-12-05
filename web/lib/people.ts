@@ -1,6 +1,6 @@
 /**
- * Faces. A person is a photo when the scenario names one in web/public/people/, otherwise a monogram
- * portrait drawn here. Both go through the same treatment (square crop, levelled exposure, a two-tone
+ * Faces. A person is a photo when a file in web/public/people/ carries their name or the scenario
+ * names one, otherwise a monogram portrait drawn here. Both go through the same treatment (square crop, levelled exposure, a two-tone
  * grade from the palette, grain, a soft edge) so any mix of photos and monograms reads as one set.
  * Nobody's photo is fetched from anywhere else.
  */
@@ -263,6 +263,8 @@ export function drawPhoto(
   width: number,
   height: number,
   crop: Crop = defaultCrop,
+  /** Skip the edge, grain and hairline: the caller finishes the face itself. */
+  bare = false,
 ) {
   const side = Math.min(width, height) / Math.max(1, crop.zoom);
   const sx = Math.min(width - side, Math.max(0, width * crop.x - side / 2));
@@ -321,10 +323,54 @@ export function drawPhoto(
     }
     ctx.putImageData(pixels, 0, 0);
   }
+  if (bare) return;
   ctx.save();
   circle(ctx, size);
   finish(ctx, size, 0.4, grade.grain, 0.18);
   ctx.restore();
+}
+
+/**
+ * A real person, out of focus: the treated photo painted very small and scaled up, then finished like the
+ * strangers around them. In the crowd nobody is told apart; a face sharpens only when the agent names it.
+ */
+export function softPhotoSprite(size: number, image: HTMLImageElement, crop?: Crop) {
+  const canvas = blank(size);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return canvas;
+  // Where the canvas can blur, grade the photo at a readable size and blur it; elsewhere paint it tiny and scale up.
+  const blurs = typeof (ctx as { filter?: unknown }).filter === "string";
+  const n = blurs ? Math.min(size, 96) : 36;
+  const graded = blank(n);
+  const gradedCtx = graded.getContext("2d", { willReadFrequently: true });
+  if (!gradedCtx) return canvas;
+  drawPhoto(gradedCtx, n, image, image.naturalWidth, image.naturalHeight, crop, true);
+  ctx.save();
+  circle(ctx, size);
+  ctx.fillStyle = "#151812";
+  ctx.fillRect(0, 0, size, size);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.globalAlpha = 0.78;
+  if (blurs) {
+    ctx.filter = `blur(${(size * 0.028).toFixed(1)}px)`;
+    // Drawn a little past the rim, so the blur has no soft dark edge inside the circle.
+    const bleed = size * 0.06;
+    ctx.drawImage(graded, -bleed, -bleed, size + bleed * 2, size + bleed * 2);
+    ctx.filter = "none";
+  } else {
+    const mid = blank(n * 2);
+    const midCtx = mid.getContext("2d");
+    if (midCtx) {
+      midCtx.imageSmoothingQuality = "high";
+      midCtx.drawImage(graded, 0, 0, n * 2, n * 2);
+      ctx.drawImage(mid, 0, 0, size, size);
+    } else ctx.drawImage(graded, 0, 0, size, size);
+  }
+  ctx.globalAlpha = 1;
+  finish(ctx, size, 0.52, grade.grain + 0.03, 0.08);
+  ctx.restore();
+  return canvas;
 }
 
 function blank(size: number) {
@@ -364,6 +410,7 @@ interface Roster {
 }
 
 let roster: Promise<Roster> | undefined;
+let rosterNow: Roster | undefined;
 
 /** The photos in /people/ and their optional crop hints, asked for once (app/api/people). */
 function loadRoster() {
@@ -382,7 +429,8 @@ function loadRoster() {
       }
       return { photos, crops };
     })
-    .catch(() => ({ photos: [], crops: {} }));
+    .catch(() => ({ photos: [] as string[], crops: {} as Record<string, Crop> }))
+    .then((loaded) => (rosterNow = loaded));
   return roster;
 }
 
@@ -398,6 +446,27 @@ export function photoFor(person: FacePerson, photos: string[]) {
   const first = slug(person.name.trim().split(/\s+/)[0] ?? "");
   const stem = (file: string) => file.replace(/\.[^.]+$/, "").toLowerCase();
   return photos.find((file) => full && stem(file) === full) ?? photos.find((file) => first && stem(file) === first);
+}
+
+/** The same answer without waiting, once the folder has been read. Undefined before that, or with no photo. */
+export function knownPhoto(person: FacePerson) {
+  return rosterNow ? photoFor(person, rosterNow.photos) : undefined;
+}
+
+/**
+ * The crowd's real faces: everyone photographed in /people/ except `skip` (the requester, who is not in
+ * their own network), each as an out-of-focus sprite. Empty when the folder holds no photos.
+ */
+export async function crowdSprites(skip: FacePerson, size: number) {
+  const { photos, crops } = await loadRoster();
+  const own = photoFor(skip, photos);
+  const sprites: { file: string; sprite: HTMLCanvasElement }[] = [];
+  for (const file of photos) {
+    if (file === own) continue;
+    const image = await loadPhoto(`/people/${file}`);
+    if (image) sprites.push({ file, sprite: softPhotoSprite(size, image, crops[file]) });
+  }
+  return sprites;
 }
 
 let fonts: Promise<unknown> | undefined;

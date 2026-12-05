@@ -5,7 +5,8 @@ import { ArrowRight, Redo } from "@/components/icons";
 import { PinStep } from "@/components/invite-card";
 import { Route } from "@/components/route";
 import { motion } from "@/lib/motion";
-import { drawMonogram, drawPhoto, drawSilhouette } from "@/lib/people";
+import { Portrait } from "@/components/portrait";
+import { crowdSprites, drawMonogram, drawPhoto, drawSilhouette } from "@/lib/people";
 
 /** A canvas drawn once by `paint`, at the pixel size its box needs. */
 function Drawn({ paint, label }: { paint(ctx: CanvasRenderingContext2D, size: number): void; label: string }) {
@@ -81,6 +82,46 @@ export function FaceSamples() {
         }}
       />
       <Drawn label="The same photo, treated" paint={(ctx, size) => drawPhoto(ctx, size, testCard(size), size, size)} />
+    </div>
+  );
+}
+
+/** The first photographed person in /people/ as the crowd carries them. Nothing is shown when the folder is empty. */
+function InTheCrowd() {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [found, setFound] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void crowdSprites({ id: "", name: "" }, 240).then(([first]) => {
+      const element = canvas.current;
+      const ctx = element?.getContext("2d");
+      if (!live || !first || !element || !ctx) return;
+      element.width = 240;
+      element.height = 240;
+      ctx.drawImage(first.sprite, 0, 0);
+      setFound(true);
+    });
+    return () => { live = false; };
+  }, []);
+  return (
+    <figure hidden={!found}>
+      <span className="face" style={{ "--face": "7.5rem" } as CSSProperties}><canvas ref={canvas} /></span>
+      <figcaption>Known, not yet named</figcaption>
+    </figure>
+  );
+}
+
+/** The demo's own cast through the same treatment: photos when /people/ holds them, monograms when it does not. */
+export function CastSamples() {
+  return (
+    <div className="ds-row">
+      {["Rayan", "Rythm Panchal", "Runbo Li"].map((name) => (
+        <figure key={name}>
+          <Portrait name={name} size="7.5rem" />
+          <figcaption>{name}</figcaption>
+        </figure>
+      ))}
+      <InTheCrowd />
     </div>
   );
 }
