@@ -4,6 +4,8 @@
  * delivery logs stay on the agent.
  */
 
+import { validPhoto } from "@/lib/people";
+
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" ? value as Record<string, unknown> : {};
 }
@@ -20,6 +22,8 @@ function person(value: unknown) {
     company: str(row.company, 80),
     reason: str(row.reason),
     notes: str(row.notes),
+    // A plain file name from web/public/people/. Anything else is dropped here and again on the screen.
+    photo: validPhoto(row.photo) ? row.photo : "",
   };
 }
 

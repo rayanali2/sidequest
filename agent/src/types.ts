@@ -24,6 +24,8 @@ export interface Person {
   source_url: string;
   x_handle: string;
   x_user_id: string;
+  /** File name in web/public/people/. Empty means the screen draws a monogram. */
+  photo?: string;
   email?: string;
   phone?: string;
   linkedin_url?: string;

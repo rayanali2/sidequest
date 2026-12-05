@@ -80,6 +80,7 @@ export function personView(ranked: RankedPerson): Record<string, unknown> {
     source_url: person.source_url,
     x_handle: person.x_handle || undefined,
     x_user_id: person.x_user_id || undefined,
+    photo: person.photo || undefined,
     email: person.email || undefined,
     phone: person.phone || undefined,
     linkedin_url: person.linkedin_url || undefined,
