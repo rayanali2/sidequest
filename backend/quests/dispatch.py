@@ -96,11 +96,15 @@ def start_scouting(
 
 
 def _dispatch_next(quest: Quest, *, actor: str, actor_kind: str) -> tuple[Route, str] | None:
+    from quests.routing import eligible_scouts
+
     ranking = (quest.scout_ranking or {}).get("scouts", [])
     tried = set(Route.objects.filter(quest=quest).values_list("scout_id", flat=True))
     if len(tried) < settings.MAX_SCOUTS_PER_QUEST:
+        # Checked again at every hop: a friend can turn off routing (or unfriend) while the quest runs.
+        still_eligible = {scout.pk for scout in eligible_scouts(quest.requester, quest)}
         for position, entry in enumerate(ranking):
-            if entry["scout_id"] in tried:
+            if entry["scout_id"] in tried or entry["scout_id"] not in still_eligible:
                 continue
             scout = User.objects.filter(pk=entry["scout_id"], is_active=True).first()
             if scout is None:

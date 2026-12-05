@@ -96,11 +96,20 @@ class ToolTests(RankingFixture):
     def test_web_tools_respect_consent_names_and_seen_urls(self) -> None:
         deps = self.deps()
         deps.enrichment_allowed[self.rythm.pk] = False
-        self.assertIn("allowed", web_search(Ctx(deps), self.rythm.pk, "Runbo Li CEO startup")["error"])
+        self.assertIn("allowed", web_search(Ctx(deps), self.runbo.pk, "Runbo Li CEO startup")["error"])
         deps.enrichment_allowed[self.rythm.pk] = True
-        self.assertIn("bare names", web_search(Ctx(deps), self.rythm.pk, "Runbo Li")["error"])
-        self.assertIn("configured", web_search(Ctx(deps), self.rythm.pk, "Runbo Li CEO startup")["error"])
+        self.assertIn("bare names", web_search(Ctx(deps), self.runbo.pk, "Runbo Li")["error"])
+        self.assertIn("configured", web_search(Ctx(deps), self.runbo.pk, "Runbo Li CEO startup")["error"])
         self.assertIn("Only pages", fetch_page(Ctx(deps), "https://example.com/x")["error"])
+
+    def test_web_search_is_about_one_pool_contact_whose_scout_consented(self) -> None:
+        deps = self.deps()
+        deps.enrichment_allowed[self.rythm.pk] = True
+        # Not a contact in the pool (e.g. a non-consenting Scout's contact): refused before any search.
+        self.assertEqual(web_search(Ctx(deps), 999_999, "Grace Hopper Navy admiral"), {"error": "Not available."})
+        # A consenting Scout's contact can't be the pretext for researching someone else.
+        other = web_search(Ctx(deps), self.runbo.pk, "Grace Hopper Navy admiral")
+        self.assertIn("include their name or company", other["error"])
 
     def test_blocked_domains_filtered(self) -> None:
         self.assertTrue(web.domain_blocked("https://www.spokeo.com/Runbo-Li"))

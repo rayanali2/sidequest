@@ -245,7 +245,8 @@ def vouch(
             still_open = locked.status in OPEN_FOR_SCOUT
         if not still_open or quest.is_final:
             raise InvalidTransition("This quest has moved on.")
-        if locked.helper_contact_id and locked.helper_contact_id != contact.pk:
+        changed = bool(locked.helper_contact_id and locked.helper_contact_id != contact.pk)
+        if changed:
             # A different Helper now: the old Helper link stops working.
             Invite.objects.filter(route=route, role=Invite.Role.HELPER, revoked_at__isnull=True).update(
                 revoked_at=timezone.now()
@@ -263,7 +264,10 @@ def vouch(
         actor = f"AI stand-in for {first_name(scout_name)}" if stand_in else scout_name
         if takeover:
             take_over(quest, locked, f"{first_name(scout_name)} wrote their own vouch, replacing the AI stand-in's.")
-        if locked.status in (Route.Status.PENDING, Route.Status.VOUCHED):
+        # Only the Helper's role until they accept; their name follows on route_accepted. helper_choice
+        # says whether the Scout took QuestMaster's suggestion or chose someone themselves (SID-122).
+        vouched = {"helper": {"title": contact.title or None}, "helper_choice": choice, "stand_in": stand_in}
+        if locked.status == Route.Status.PENDING:
             transition_route(
                 route.pk,
                 Route.Status.VOUCHED,
@@ -272,10 +276,20 @@ def vouch(
                 reason=f"An AI stand-in vouched for {first_name(scout_name)}'s pick."
                 if stand_in
                 else f"{scout_name} vouched for a Helper.",
-                # Only the Helper's role until they accept; their name follows on route_accepted.
-                data={"helper": {"title": contact.title or None}, "stand_in": stand_in},
+                data=vouched,
             )
             transition(route.quest_id, Quest.Status.VOUCHED, actor=actor, actor_kind=actor_kind)
+        elif locked.status == Route.Status.VOUCHED and changed and not takeover:
+            # A new pick before forwarding (same state, so no transition): the timeline shows the final one.
+            record_event(
+                quest=quest,
+                type=EventType.ROUTE_VOUCHED,
+                actor=actor,
+                actor_kind=actor_kind,
+                reference=str(route.pk),
+                summary=f"{scout_name} changed their pick before sending it.",
+                data=vouched | {"changed": True},
+            )
         link = None
         if locked.status != Route.Status.ACCEPTED:
             _, raw = mint_invite(route, Invite.Role.HELPER)
@@ -297,6 +311,16 @@ def referrer_label(route: Route) -> str:
     return f"a friend of {requester}"
 
 
+def stand_in_for(route: Route) -> str:
+    """Whom an AI stand-in speaks for, as the Helper may hear it: the Scout's first name only with
+    mention_allowed, else just "a friend of <Requester>"."""
+    from accounts.services import consent_for
+
+    if consent_for(route.scout, route.quest.requester).mention_allowed:
+        return first_name(route.scout.display_name)
+    return f"a friend of {route.quest.requester.display_name or 'the Requester'}"
+
+
 def share_text(route: Route) -> str:
     return f"{route.quest.requester.display_name or 'A friend'} is looking for: {route.quest.ask} — I thought of you."
 
@@ -310,11 +334,13 @@ def forward(route: Route, *, channel: str, stand_in: bool = False) -> dict:
         raise InvalidTransition("Vouch for a Helper first.")
     sent = None
     if channel == "SEND_FOR_ME":
+        helper = route.helper_contact
+        if Suppression.is_suppressed(helper.identifier_hashes()):  # opted out after the vouch
+            raise InvalidTransition("That person can't be invited for this quest.")
         invite, raw = mint_invite(route, Invite.Role.HELPER, Invite.Channel.EMAIL)
         link = invite_url(Invite.Role.HELPER, raw)
-        helper = route.helper_contact
         subject = f"{route.quest.requester.display_name or 'Someone'} would love a quick favor"
-        label = f"Sent by an AI stand-in for {first_name(route.scout.display_name)}.\n\n" if stand_in else ""
+        label = f"Sent by an AI stand-in for {stand_in_for(route)}.\n\n" if stand_in else ""
         body = label + (
             f"Hi {first_name(helper.display_name)}, {referrer_label(route)} thought you'd be a great fit.\n\n"
             f"The ask: {route.quest.ask}\n\nSee details and accept or decline (no account needed):\n{link}\n\n"

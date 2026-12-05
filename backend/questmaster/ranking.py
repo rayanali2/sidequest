@@ -123,18 +123,32 @@ def get_contact(ctx: RunContext[RankDeps], contact_id: int) -> dict:
 
 
 @rank_agent.tool
-def web_search(ctx: RunContext[RankDeps], scout_id: int, query: str) -> dict:
-    """Public WORK info search (company, role, investments, talks). Only for Scouts who allowed it."""
+def web_search(ctx: RunContext[RankDeps], contact_id: int, query: str) -> dict:
+    """Public WORK info (company, role, investments, talks) about one contact from search_contacts. Only if
+    that contact's Scout allowed lookups, and the query must name the contact or their company."""
     if stop := ctx.deps.tick("web_search", f"searched the web for '{query[:60]}'"):
         return {"error": stop}
+    found = ctx.deps.contacts.get(contact_id)
+    if found is None:
+        return {"error": "Not available."}
+    scout_id, contact = found
     if not ctx.deps.enrichment_allowed.get(scout_id):
-        return {"error": "This Scout hasn't allowed public work lookups; use their contact fields only."}
+        return {"error": "This contact's Scout hasn't allowed public work lookups; use their contact fields only."}
+    if not _about(query, contact):
+        return {"error": "Search for this contact: include their name or company."}
     try:
         results = web.web_search(query)
     except web.SearchError as exc:
         return {"error": str(exc)}
     ctx.deps.seen_urls.update(r["url"] for r in results)
     return {"results": results}
+
+
+def _about(query: str, contact: Contact) -> bool:
+    """The search is really about this contact (their name or company), not someone else's."""
+    text = query.lower()
+    anchors = [" ".join(contact.display_name.lower().split()), contact.company.strip().lower()]
+    return any(len(anchor) >= 3 and anchor in text for anchor in anchors)
 
 
 @rank_agent.tool

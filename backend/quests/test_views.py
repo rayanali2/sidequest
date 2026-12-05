@@ -94,6 +94,37 @@ class StreamTests(TestCase):
         self.assertEqual(body.count("event: quest_"), 2)
         self.assertNotIn(f"id: {ids[0]}\n", body)
 
+    async def test_reconnect_gets_exactly_what_was_written_while_away(self) -> None:
+        """SID-124: three events, disconnect, two more written, reconnect: exactly those two, in order,
+        and the polling fallback tells the same story."""
+
+        def first_three() -> tuple[Quest, list[int]]:
+            quest = make_quest(mode=Quest.Mode.REMOTE)
+            for step in (Quest.Status.SCOUTING, Quest.Status.VOUCHED):
+                transition(quest.pk, step, **SYSTEM)
+            record_event(quest=quest, type="scout_picked", actor="QuestMaster", actor_kind="AI", summary="Picked")
+            return quest, list(Event.objects.filter(quest=quest).order_by("id").values_list("id", flat=True))
+
+        quest, seen = await self.sync(first_three)
+        token = await self.sync(lambda: viewer_token(quest))
+
+        def two_more() -> list[int]:
+            for step in (Quest.Status.ACCEPTED, Quest.Status.COMPLETED):
+                transition(quest.pk, step, **SYSTEM)
+            return list(Event.objects.filter(quest=quest, id__gt=seen[-1]).order_by("id").values_list("id", flat=True))
+
+        missed = await self.sync(two_more)
+        body = await self.read_stream(
+            f"/api/quests/{quest.pk}/events/stream?token={token}", headers={"Last-Event-ID": str(seen[-1])}
+        )
+        streamed = [int(line[4:]) for line in body.splitlines() if line.startswith("id: ")]
+        self.assertEqual(streamed, missed)
+        self.assertEqual(missed, sorted(missed))
+        polled = await self.sync(
+            lambda: self.client.get(f"/api/quests/{quest.pk}/events?token={token}&after={seen[-1]}").json()
+        )
+        self.assertEqual([event["id"] for event in polled["events"]], streamed)
+
     async def test_forbidden_without_token(self) -> None:
         quest = await self.sync(make_quest)
         response = await self.async_client.get(f"/api/quests/{quest.pk}/events/stream")

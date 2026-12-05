@@ -33,7 +33,7 @@ def _assert_distinct(quest: Quest, route: Route) -> None:
     requester = set(identity.identifier_hashes(quest.requester.email, None))
     scout = set(identity.identifier_hashes(route.scout.email, None))
     helper = set(route.helper_contact.identifier_hashes())
-    if route.scout_id == quest.requester_id or helper & (requester | scout):
+    if route.scout_id == quest.requester_id or requester & scout or helper & (requester | scout):
         raise InvalidTransition("No one can be rewarded on their own quest.")
 
 
