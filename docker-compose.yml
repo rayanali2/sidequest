@@ -1,0 +1,60 @@
+# One command for the whole web stack: `docker compose up --build`
+# Reset everything (wipes the database): `docker compose down -v && docker compose up --build`
+# Config comes from .env (copy .env.example). No keys live in this file.
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-oneaway}
+      POSTGRES_USER: ${POSTGRES_USER:-oneaway}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-oneaway}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  backend:
+    build: ./backend
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Inside compose, Django always talks to the db service.
+      DATABASE_URL: postgres://${POSTGRES_USER:-oneaway}:${POSTGRES_PASSWORD:-oneaway}@db:5432/${POSTGRES_DB:-oneaway}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,0.0.0.0,backend}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  web:
+    build: ./web
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Server-side Next.js code reaches Django over the compose network...
+      BACKEND_INTERNAL_URL: http://backend:8000
+      # ...while the browser (laptop or phone) uses a host-reachable URL.
+      NEXT_PUBLIC_BACKEND_URL: ${NEXT_PUBLIC_BACKEND_URL:-http://localhost:8000}
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+
+volumes:
+  pgdata:
