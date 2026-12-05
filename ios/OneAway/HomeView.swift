@@ -27,39 +27,49 @@ struct HomeView: View {
             List {
                 if let problem {
                     Section {
-                        Label(problem, systemImage: "wifi.exclamationmark").foregroundStyle(.secondary)
-                        Button("Try again") { Task { await load() } }
+                        VStack(alignment: .leading, spacing: 12) {
+                            Label(problem, systemImage: "wifi.exclamationmark").font(.oaSM).foregroundStyle(OA.muted)
+                            Button("Try again") { Task { await load() } }
+                                .buttonStyle(.oa(.secondary, arrow: false, fullWidth: false, compact: true))
+                        }
+                        .oaBareRow(EdgeInsets(top: 8, leading: OA.gutter, bottom: 8, trailing: OA.gutter))
                     }
                 }
                 if loaded && quests.isEmpty && problem == nil {
-                    ContentUnavailableView {
-                        Label("No quests yet", systemImage: "point.3.connected.trianglepath.dotted")
-                    } description: {
-                        Text("Ask for one small favor and OneAway finds the friend who knows the right person.")
-                    } actions: {
-                        Button("New quest") { composing = true }.buttonStyle(.borderedProminent)
+                    OAEmptyState(
+                        title: "No quests yet",
+                        message: "Ask for one small favor and OneAway finds the friend who knows the right person."
+                    ) {
+                        Button("New quest") { composing = true }.buttonStyle(.oaPrimary)
                     }
+                    .oaBareRow(EdgeInsets(top: 24, leading: OA.gutter, bottom: 8, trailing: OA.gutter))
                 }
                 ForEach(quests) { quest in
                     NavigationLink(value: Opened(quest: quest)) { QuestRow(quest: quest) }
+                        .listRowBackground(Color.clear)
+                        .listRowSeparatorTint(OA.rule)
+                        .listRowInsets(EdgeInsets(top: 18, leading: OA.gutter, bottom: 18, trailing: OA.gutter))
                 }
             }
+            .listStyle(.plain)
+            .oaList(glow: true)
             .navigationDestination(isPresented: $showingFriends) { FriendsView() }
             .navigationDestination(for: Opened.self) { opened in
                 QuestView(model: QuestModel(quest: opened.quest, session: session, startProblem: opened.startProblem))
             }
-            .overlay { if !loaded { ProgressView() } }
+            .overlay { if !loaded { ProgressView().tint(OA.muted) } }
             .navigationTitle("Hi, \(me.displayName.split(separator: " ").first.map(String.init) ?? "there")")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button { composing = true } label: { Label("New quest", systemImage: "plus") }
+                        .foregroundStyle(OA.foreground)
                 }
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
                         Button("Friends", systemImage: "person.2") { showingFriends = true }
                         Button("Sign out", role: .destructive) { Task { await session.signOut() } }
                     } label: {
-                        Image(systemName: "person.crop.circle")
+                        Image(systemName: "person.crop.circle").foregroundStyle(OA.foreground)
                     }
                     .accessibilityLabel("Account")
                 }
@@ -117,27 +127,36 @@ struct QuestRow: View {
     let quest: Quest
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(quest.ask).font(.body).lineLimit(2)
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(quest.ask)
+                .oaDisplay(21, relativeTo: .title3)
+                .foregroundStyle(OA.foreground)
+                .lineLimit(3)
+            HStack(spacing: 10) {
                 StatusPill(status: quest.status)
                 RewardLabel(quest: quest)
             }
         }
-        .padding(.vertical, 4)
     }
 }
 
+/// Where a quest stands. Only "a person said yes" states use the accent; waiting is quiet, ended is quieter.
 struct StatusPill: View {
     let status: QuestStatus
 
     var body: some View {
-        Text(status.label)
-            .font(.caption.weight(.semibold))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(status.tint.opacity(0.15), in: Capsule())
-            .foregroundStyle(status.tint)
+        HStack(spacing: 6) {
+            if status.tone == .waiting {
+                Circle().fill(OA.muted).frame(width: 5, height: 5).accessibilityHidden(true)
+            }
+            Text(status.label)
+        }
+        .font(.oaUI(12, .semibold, relativeTo: .caption))
+        .padding(.horizontal, 9)
+        .padding(.vertical, 4)
+        .foregroundStyle(status.tone.ink)
+        .background(status.tone.fill, in: Capsule())
+        .overlay(Capsule().strokeBorder(status.tone.edge, lineWidth: 1))
     }
 }
 
@@ -146,16 +165,18 @@ struct RewardLabel: View {
     let quest: Quest
 
     var body: some View {
-        switch quest.rewardType {
-        case .cash:
-            Text("\(quest.split.total.text) · \(quest.payment.required ? "Stripe test mode" : "simulated")")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        case .perk:
-            Text(quest.perk).font(.caption).foregroundStyle(.secondary)
-        default:
-            Text("Free").font(.caption).foregroundStyle(.secondary)
+        Group {
+            switch quest.rewardType {
+            case .cash:
+                Text("\(quest.split.total.text) · \(quest.payment.required ? "Stripe test mode" : "simulated")")
+            case .perk:
+                Text(quest.perk)
+            default:
+                Text("Free")
+            }
         }
+        .font(.oaXS)
+        .foregroundStyle(OA.quiet)
     }
 }
 
@@ -174,12 +195,39 @@ extension QuestStatus {
         }
     }
 
-    var tint: Color {
+    enum Tone {
+        case waiting, yes, ended
+
+        var ink: Color {
+            switch self {
+            case .waiting: OA.foreground
+            case .yes: OA.accent
+            case .ended: OA.quiet
+            }
+        }
+
+        var fill: Color {
+            switch self {
+            case .waiting: OA.surfaceRaised
+            case .yes: OA.accentWash
+            case .ended: .clear
+            }
+        }
+
+        var edge: Color {
+            switch self {
+            case .waiting: OA.rule
+            case .yes: OA.accent.opacity(0.35)
+            case .ended: OA.rule
+            }
+        }
+    }
+
+    var tone: Tone {
         switch self {
-        case .completed: .green
-        case .cancelled, .expired: .secondary
-        case .accepted, .checkedIn: .blue
-        default: .orange
+        case .accepted, .checkedIn, .completed: .yes
+        case .cancelled, .expired: .ended
+        default: .waiting
         }
     }
 }

@@ -26,11 +26,18 @@ struct NewQuestView: View {
                 Section {
                     TextField("What do you need? e.g. a 5-minute intro chat with a VC who backs consumer apps, at Stan HQ today", text: $draft.ask, axis: .vertical)
                         .lineLimit(4...10)
-                        .font(.title3)
+                        .font(.oaDisplay(24, relativeTo: .title2))
+                        .foregroundStyle(OA.foreground)
                     problems(for: "ask")
+                } header: {
+                    Text("You’re closer \(Text("than you think.").foregroundStyle(OA.accent))")
+                        .font(.oaSM)
+                        .foregroundStyle(OA.muted)
+                        .textCase(nil)
                 }
+                .oaRow()
 
-                Section("Reward") {
+                Section {
                     Picker("Reward", selection: $draft.rewardType) {
                         Text("Cash").tag(RewardType.cash)
                         Text("Free").tag(RewardType.free)
@@ -56,7 +63,10 @@ struct NewQuestView: View {
                         EmptyView()
                     }
                     SplitPreview(rewardType: draft.rewardType, split: split)
+                } header: {
+                    OAHeader("Reward")
                 }
+                .oaRow()
 
                 Section {
                     DisclosureGroup("More details") {
@@ -83,36 +93,45 @@ struct NewQuestView: View {
                             problems(for: "window_end")
                         }
                     }
+                    .font(.oaBase)
                 }
+                .oaRow()
 
                 if let problem {
-                    Section { Text(problem).foregroundStyle(.red) }
+                    Section { Text(problem).font(.oaSM).foregroundStyle(OA.warn) }.oaRow()
                 }
 
                 Section {
                     Button {
                         Task { await send() }
                     } label: {
-                        HStack {
-                            Spacer()
-                            if working { ProgressView().padding(.trailing, 6) }
-                            Text(working ? "Sending…" : "Find my person").bold()
-                            Spacer()
+                        HStack(spacing: 8) {
+                            if working { ProgressView().tint(OA.onAccent) }
+                            Text(working ? "Sending…" : "Find my person")
                         }
                     }
+                    .buttonStyle(.oa(.primary, arrow: !working))
                     .disabled(working || !canSend)
+                    .oaBareRow()
                 } footer: {
                     Text("One tap. OneAway picks the friend most likely to know the right person; their vouch is the only approval.")
+                        .font(.oaXS)
+                        .foregroundStyle(OA.quiet)
+                        .padding(.top, 4)
                 }
             }
+            .oaList()
             .navigationTitle("New quest")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(working) }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }.foregroundStyle(OA.muted).disabled(working)
+                }
             }
             .task(id: previewKey) { await refreshSplit() }
             .interactiveDismissDisabled(working)
         }
+        .oaChrome()
     }
 
     private var cents: Int? { Money.cents(fromTyped: amount) }
@@ -137,7 +156,7 @@ struct NewQuestView: View {
     @ViewBuilder
     private func problems(for field: String) -> some View {
         if let messages = fieldProblems[field] {
-            Text(messages.joined(separator: " ")).font(.footnote).foregroundStyle(.red)
+            Text(messages.joined(separator: " ")).font(.oaXS).foregroundStyle(OA.warn)
         }
     }
 
@@ -190,19 +209,21 @@ struct SplitPreview: View {
         switch rewardType {
         case .cash:
             if let split {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text("\(split.total.text) → \(split.helper.text) Helper / \(split.scout.text) Scout")
+                        .font(.oaUI(15, .medium, relativeTo: .subheadline))
+                        .foregroundStyle(OA.foreground)
                     Text("Stripe test mode. Not real money. Released only when you both confirm it happened.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .font(.oaXS)
+                        .foregroundStyle(OA.quiet)
                 }
             } else {
-                Text("Enter an amount to see the split.").font(.footnote).foregroundStyle(.secondary)
+                Text("Enter an amount to see the split.").font(.oaXS).foregroundStyle(OA.quiet)
             }
         case .perk:
-            Text("No cash to split.").font(.footnote).foregroundStyle(.secondary)
+            Text("No cash to split.").font(.oaXS).foregroundStyle(OA.quiet)
         default:
-            Text("Free quest").font(.footnote).foregroundStyle(.secondary)
+            Text("Free quest").font(.oaXS).foregroundStyle(OA.quiet)
         }
     }
 }

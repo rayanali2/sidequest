@@ -14,15 +14,15 @@ struct ReceiptView: View {
         List {
             if let receipt {
                 Section {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 12) {
                         StatusPill(status: receipt.outcome.status)
-                        Text(receipt.ask).font(.headline)
-                        Text(receipt.summary.text).font(.subheadline).foregroundStyle(.secondary)
+                        Text(receipt.ask).oaDisplay(28, relativeTo: .title).foregroundStyle(OA.foreground)
+                        Text(receipt.summary.text).font(.oaBase).foregroundStyle(OA.muted)
                     }
-                    .padding(.vertical, 4)
+                    .oaBareRow(EdgeInsets(top: 4, leading: 2, bottom: 8, trailing: 0))  // 2: room for the pill's edge
                 }
 
-                Section("Path") {
+                Section {
                     PathRow(role: "Requester", name: receipt.path.requester.displayName, step: nil)
                     if let scout = receipt.path.scout {
                         PathRow(role: "Scout", name: scout.displayName, step: scout)
@@ -31,20 +31,27 @@ struct ReceiptView: View {
                         PathRow(role: "Helper", name: helper.displayName, step: helper)
                     }
                     if let note = receipt.path.note {
-                        Text(note).font(.footnote).foregroundStyle(.secondary)
+                        Text(note).font(.oaXS).foregroundStyle(OA.quiet)
                     }
+                } header: {
+                    OAHeader("Path")
                 }
+                .oaRow()
 
                 if let vouch = receipt.vouch {
-                    Section("Vouch") {
+                    Section {
                         HStack(alignment: .top) {
-                            Text("“\(vouch.text)”")
+                            Text("“\(vouch.text)”").font(.oaQuote(22)).foregroundStyle(OA.foreground)
                             if vouch.byStandIn { StandInBadge() }
                         }
+                        .padding(.vertical, 4)
+                    } header: {
+                        OAHeader("Vouch")
                     }
+                    .oaRow()
                 }
 
-                Section("What happened") {
+                Section {
                     if let at = receipt.evidence.checkedInAt {
                         LabeledContent("Checked in" + (receipt.evidence.checkinMethod.map { " (\($0))" } ?? ""), value: at, format: .dateTime.hour().minute())
                     }
@@ -54,35 +61,39 @@ struct ReceiptView: View {
                     if let at = receipt.evidence.helperConfirmedAt {
                         LabeledContent("Helper confirmed", value: at, format: .dateTime.hour().minute())
                     }
-                    if let note = receipt.evidence.requesterNote { Text("You: \(note)").font(.footnote) }
-                    if let note = receipt.evidence.helperNote { Text("Helper: \(note)").font(.footnote) }
+                    if let note = receipt.evidence.requesterNote { Text("You: \(note)").font(.oaSM).foregroundStyle(OA.muted) }
+                    if let note = receipt.evidence.helperNote { Text("Helper: \(note)").font(.oaSM).foregroundStyle(OA.muted) }
                     if let seconds = receipt.outcome.secondsToEnd {
                         LabeledContent(receipt.outcome.label, value: "\(max(seconds / 60, 1)) min after the ask")
                     } else {
-                        Text(receipt.outcome.label)
+                        Text(receipt.outcome.label).font(.oaSM)
                     }
+                } header: {
+                    OAHeader("What happened")
                 }
+                .oaRow()
 
-                Section("Reward") {
+                Section {
                     if receipt.reward.type == .cash {
-                        Text(receipt.reward.label).font(.headline)
+                        Text(receipt.reward.label).font(.oaUI(17, .semibold)).foregroundStyle(OA.accent)
                         ForEach(receipt.reward.shares, id: \.role) { share in
-                            Text(share.label).font(.subheadline)
+                            Text(share.label).font(.oaSM).foregroundStyle(OA.foreground)
                         }
                     }
-                    Text(receipt.reward.message).font(.footnote).foregroundStyle(.secondary)
+                    Text(receipt.reward.message).font(.oaXS).foregroundStyle(OA.quiet)
+                } header: {
+                    OAHeader("Reward")
                 }
+                .oaRow()
             } else if let problem {
-                ContentUnavailableView {
-                    Label("Couldn't load the receipt", systemImage: "doc.text")
-                } description: {
-                    Text(problem)
-                } actions: {
-                    Button("Try again") { Task { await load() } }
+                OAEmptyState(title: "Couldn't load the receipt", message: problem) {
+                    Button("Try again") { Task { await load() } }.buttonStyle(.oaPrimary)
                 }
+                .oaBareRow(EdgeInsets(top: 16, leading: 0, bottom: 8, trailing: 0))
             }
         }
-        .overlay { if receipt == nil && problem == nil { ProgressView() } }
+        .oaList()
+        .overlay { if receipt == nil && problem == nil { ProgressView().tint(OA.muted) } }
         .navigationTitle("Receipt")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
@@ -107,13 +118,13 @@ private struct PathRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 6) {
-                Text(role).font(.caption).foregroundStyle(.secondary).frame(width: 74, alignment: .leading)
-                Text(name).font(.body.weight(.medium))
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(role).font(.oaXS).foregroundStyle(OA.quiet).frame(width: 74, alignment: .leading)
+                Text(name).oaDisplay(19, relativeTo: .headline).foregroundStyle(OA.foreground)
                 if step?.byStandIn == true { StandInBadge() }
             }
             if let detail {
-                Text(detail).font(.footnote).foregroundStyle(.secondary).padding(.leading, 80)
+                Text(detail).font(.oaXS).foregroundStyle(OA.muted).padding(.leading, 80)
             }
         }
     }

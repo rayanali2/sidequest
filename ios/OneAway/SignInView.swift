@@ -16,29 +16,41 @@ struct SignInView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 24) {
-                VStack(spacing: 8) {
-                    Text("OneAway").font(.largeTitle.bold())
-                    Text("You're closer than you think.").foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 0) {
+                Wordmark().padding(.top, 8)
+
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("You’re closer \(Text("than you think.").foregroundStyle(OA.accent))")
+                        .oaDisplay(46, relativeTo: .largeTitle)
+                        .foregroundStyle(OA.foreground)
+                    Text("One ask, routed through a friend to the person who can help.")
+                        .font(.oaLG)
+                        .foregroundStyle(OA.muted)
                 }
-                .padding(.top, 48)
+                .padding(.top, 72)
+                .padding(.bottom, 40)
 
                 if session.usesSupabase {
-                    providers
-                    divider
-                    emailCode
+                    VStack(spacing: 12) {
+                        providers
+                        divider.padding(.vertical, 10)
+                        emailCode
+                    }
                 } else {
                     notConfigured
                 }
 
                 if let problem {
-                    Text(problem).font(.callout).foregroundStyle(.red).multilineTextAlignment(.center)
+                    Text(problem).font(.oaSM).foregroundStyle(OA.warn).padding(.top, 16)
                 }
             }
-            .padding(24)
+            .padding(.horizontal, OA.gutter)
+            .padding(.bottom, 32)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .background(OABackdrop())
         .disabled(working)
-        .overlay { if working { ProgressView() } }
+        .overlay { if working { ProgressView().tint(OA.muted) } }
     }
 
     private var providers: some View {
@@ -62,51 +74,57 @@ struct SignInView: View {
                     if (error as? ASAuthorizationError)?.code != .canceled { problem = error.localizedDescription }
                 }
             }
-            .signInWithAppleButtonStyle(.black)
-            .frame(height: 50)
+            .signInWithAppleButtonStyle(.white)
+            .frame(height: OA.controlHeight)
+            .clipShape(Capsule())
 
-            Button {
+            Button("Continue with Google") {
                 attempt { try await session.signInWithGoogle() }
-            } label: {
-                Text("Continue with Google").frame(maxWidth: .infinity, minHeight: 34)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.oaSecondary)
         }
     }
 
     private var divider: some View {
-        HStack {
-            Rectangle().frame(height: 1).foregroundStyle(.quaternary)
-            Text("or").font(.footnote).foregroundStyle(.secondary)
-            Rectangle().frame(height: 1).foregroundStyle(.quaternary)
+        HStack(spacing: 12) {
+            Rectangle().frame(height: 1).foregroundStyle(OA.rule)
+            Text("or").font(.oaXS).foregroundStyle(OA.quiet)
+            Rectangle().frame(height: 1).foregroundStyle(OA.rule)
         }
     }
 
     private var emailCode: some View {
-        VStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 12) {
             TextField("Email", text: $email)
                 .textContentType(.emailAddress)
                 .keyboardType(.emailAddress)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.oa)
                 .disabled(codeSent)
+                .opacity(codeSent ? 0.6 : 1)
 
             if codeSent {
+                Text("We sent a 6-digit code to \(email.trimmed).")
+                    .font(.oaSM)
+                    .foregroundStyle(OA.muted)
+                    .padding(.top, 4)
                 TextField("6-digit code", text: $code)
                     .textContentType(.oneTimeCode)
                     .keyboardType(.numberPad)
-                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 22, weight: .medium, design: .monospaced))
+                    .textFieldStyle(.oa)
                 Button("Sign in") {
                     attempt { try await session.verify(code: code.trimmed, for: email.trimmed) }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.oaPrimary)
                 .disabled(code.trimmed.count < 6)
                 Button("Use a different email") {
                     codeSent = false
                     code = ""
                 }
-                .font(.footnote)
+                .buttonStyle(.oaLink)
+                .frame(maxWidth: .infinity)
             } else {
                 Button("Email me a code") {
                     attempt {
@@ -114,7 +132,7 @@ struct SignInView: View {
                         codeSent = true
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.oaPrimary)
                 .disabled(!email.trimmed.contains("@"))
             }
         }
@@ -123,22 +141,17 @@ struct SignInView: View {
     @ViewBuilder
     private var notConfigured: some View {
         if let persona = session.config.devUser {
-            VStack(spacing: 12) {
-                Text("Sign-in isn't set up in this build (no Supabase project in Config/Local.xcconfig).")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+            VStack(alignment: .leading, spacing: 14) {
                 Button("Continue as test persona “\(persona)”") {
                     attempt { await session.signInAsTestPersona() }
                 }
-                .buttonStyle(.borderedProminent)
-                Text("Debug builds only. Works only against a local backend with seeded test data.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+                .buttonStyle(.oaPrimary)
+                Text("Test persona: a seeded account for trying this out, in Debug builds against a local backend. Real sign-in isn't set up in this build (no Supabase project in Config/Local.xcconfig).")
+                    .font(.oaXS)
+                    .foregroundStyle(OA.quiet)
             }
         } else {
-            Text("Sign-in isn't set up in this build.").foregroundStyle(.secondary)
+            Text("Sign-in isn't set up in this build.").font(.oaSM).foregroundStyle(OA.muted)
         }
     }
 

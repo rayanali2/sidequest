@@ -19,55 +19,59 @@ struct CheckinView: View {
         NavigationStack {
             VStack(spacing: 20) {
                 if let code {
-                    Text(code.message).font(.headline).multilineTextAlignment(.center)
+                    Text(code.message).oaDisplay(24, relativeTo: .title2).foregroundStyle(OA.foreground).multilineTextAlignment(.center)
                     if let image = QRCode.image(for: code.url.absoluteString) {
                         Image(uiImage: image)
                             .interpolation(.none)  // sharp squares scan; smoothed ones don't
                             .resizable()
                             .scaledToFit()
                             .frame(maxWidth: 280)
-                            .padding(12)
-                            .background(.white, in: RoundedRectangle(cornerRadius: 16))
+                            .padding(14)
+                            .background(.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))  // QR stays black on white to scan
                             .accessibilityLabel("Check-in QR code")
                     }
                     VStack(spacing: 4) {
-                        Text("or enter this PIN").font(.footnote).foregroundStyle(.secondary)
+                        Text("or enter this PIN").font(.oaXS).foregroundStyle(OA.quiet)
                         Text(code.pin)
-                            .font(.system(size: 52, weight: .bold, design: .monospaced))
+                            .font(.system(size: 52, weight: .semibold, design: .monospaced))
                             .tracking(6)
+                            .foregroundStyle(OA.foreground)
                             .accessibilityIdentifier("checkin-pin")
                     }
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         let left = max(Int(code.expiresAt.timeIntervalSince(context.date).rounded(.up)), 0)
                         Text(left > 0 ? "New code in \(left) s" : "Getting a new code…")
-                            .font(.footnote.monospacedDigit())
-                            .foregroundStyle(.secondary)
+                            .font(.oaXS.monospacedDigit())
+                            .foregroundStyle(OA.quiet)
                     }
                 } else if let problem {
-                    ContentUnavailableView {
-                        Label("No code to show", systemImage: "qrcode")
-                    } description: {
-                        Text(problem)
-                    } actions: {
-                        Button("Try again") { Task { await fetch() } }.buttonStyle(.borderedProminent)
+                    OAEmptyState(title: "No code to show", message: problem) {
+                        Button("Try again") { Task { await fetch() } }.buttonStyle(.oaPrimary)
                     }
+                    .padding(.top, 24)
                 } else {
-                    ProgressView()
+                    ProgressView().tint(OA.muted)
                 }
                 Spacer()
                 if code != nil {
                     Button("New code") { Task { await fetch() } }
+                        .buttonStyle(.oa(.secondary, arrow: false, fullWidth: false, compact: true))
                     Text("If the PIN was entered wrong too many times, a new code starts fresh.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .font(.oaXS)
+                        .foregroundStyle(OA.quiet)
                         .multilineTextAlignment(.center)
                 }
             }
             .padding(24)
+            .frame(maxWidth: .infinity)
+            .background(OABackdrop())
             .navigationTitle("Check in")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() }.foregroundStyle(OA.muted) }
+            }
         }
+        .oaChrome()
         .task { await keepFresh() }
         .onAppear { stayAwake(true) }
         .onDisappear { stayAwake(false) }

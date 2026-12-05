@@ -21,39 +21,47 @@ struct FriendsView: View {
     var body: some View {
         List {
             Section {
-                if let invite {
-                    ShareLink(item: invite.url, message: Text("Be my friend on OneAway, so we can help each other reach the right people.")) {
-                        Label("Invite a friend", systemImage: "person.badge.plus")
+                Group {
+                    if let invite {
+                        ShareLink(item: invite.url, message: Text("Be my friend on OneAway, so we can help each other reach the right people.")) {
+                            Text("Invite a friend")
+                        }
+                    } else {
+                        Button("Invite a friend") {}.disabled(true)
                     }
-                } else {
-                    Label("Invite a friend", systemImage: "person.badge.plus").foregroundStyle(.secondary)
                 }
+                .buttonStyle(.oaPrimary)
+                .oaBareRow()
             } footer: {
                 Text("They open your link, say you're friends and sign in. Then you confirm them here.")
+                    .font(.oaXS).foregroundStyle(OA.quiet)
             }
 
             if let problem {
-                Section { Text(problem).foregroundStyle(.red) }
+                Section { Text(problem).font(.oaSM).foregroundStyle(OA.warn) }.oaRow()
             }
 
             if !waitingOnMe.isEmpty {
-                Section("Waiting for you") {
+                Section {
                     ForEach(waitingOnMe) { friendship in
-                        HStack {
+                        HStack(spacing: 8) {
                             PersonLabel(person: friendship.friend, detail: "Says you're friends")
                             Spacer()
                             Button("Ignore") { Task { await ignore(friendship) } }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.oa(.secondary, arrow: false, fullWidth: false, compact: true))
                             Button("Confirm") { Task { await confirm(friendship) } }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.oa(.primary, arrow: false, fullWidth: false, compact: true))
                         }
                         .disabled(busy.contains(friendship.id))
                     }
+                } header: {
+                    OAHeader("Waiting for you")
                 }
+                .oaRow()
             }
 
             if !confirmed.isEmpty {
-                Section("Friends") {
+                Section {
                     ForEach(confirmed) { friendship in
                         PersonLabel(
                             person: friendship.friend,
@@ -61,25 +69,30 @@ struct FriendsView: View {
                             ready: friendship.canScoutForMe
                         )
                     }
+                } header: {
+                    OAHeader("Friends")
                 }
+                .oaRow()
             }
 
             if !waitingOnThem.isEmpty {
-                Section("Waiting for them") {
+                Section {
                     ForEach(waitingOnThem) { friendship in
                         PersonLabel(person: friendship.friend, detail: "Hasn't confirmed yet")
                     }
+                } header: {
+                    OAHeader("Waiting for them")
                 }
+                .oaRow()
             }
 
             if loaded && friends.isEmpty && problem == nil {
-                ContentUnavailableView(
-                    "No friends yet", systemImage: "person.2",
-                    description: Text("OneAway only asks people your friends know. Invite one to get started.")
-                )
+                OAEmptyState(title: "No friends yet", message: "OneAway only asks people your friends know. Invite one to get started.")
+                    .oaBareRow(EdgeInsets(top: 16, leading: 0, bottom: 8, trailing: 0))
             }
         }
-        .overlay { if !loaded { ProgressView() } }
+        .oaList()
+        .overlay { if !loaded { ProgressView().tint(OA.muted) } }
         .navigationTitle("Friends")
         .refreshable { await load() }
         .task { await load() }
@@ -128,19 +141,16 @@ private struct PersonLabel: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            AsyncImage(url: person.photoUrl.flatMap(URL.init(string:))) { image in
-                image.resizable().scaledToFill()
-            } placeholder: {
-                Image(systemName: "person.crop.circle.fill").resizable().foregroundStyle(.quaternary)
-            }
-            .frame(width: 36, height: 36)
-            .clipShape(Circle())
+            OAFace(name: person.displayName, photo: person.photoUrl, size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(person.displayName.isEmpty ? "Someone" : person.displayName)
+                    .oaDisplay(19, relativeTo: .headline)
+                    .foregroundStyle(OA.foreground)
                 Text(detail)
-                    .font(.footnote)
-                    .foregroundStyle(ready == true ? Color.green : Color.secondary)
+                    .font(.oaXS)
+                    .foregroundStyle(ready == true ? OA.accent : OA.quiet)
             }
         }
+        .padding(.vertical, 2)
     }
 }

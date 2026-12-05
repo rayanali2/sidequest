@@ -128,7 +128,9 @@ final class RequesterFlowTests: XCTestCase {
 /// The Scout's and Helper's side of the loop, over the local API. The Requester persona's dev header
 /// is only needed for the Requester's own endpoints; Scout and Helper links carry their own token.
 enum Backend {
-    static let base = URL(string: "http://localhost:8000/api/")!
+    /// The same server the app was built against: `make ios-ui API=http://localhost:8010` points both at a
+    /// second, key-free backend, so the test can run next to a dev server that has real keys.
+    static let base = URL(string: (ProcessInfo.processInfo.environment["API_BASE_URL"] ?? "http://localhost:8000") + "/api/")!
 
     static func get(_ path: String) throws -> Any { try send(path, method: "GET", body: nil) }
     static func post(_ path: String, _ body: [String: Any] = [:]) throws -> Any { try send(path, method: "POST", body: body) }
