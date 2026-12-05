@@ -73,9 +73,12 @@ export function grokCliRunner(env: Env): GrokRunner {
         "--always-approve",
         "--cwd",
         tmpdir(),
+        // Low effort answers in 10-15s with web search on; the default takes 35s to 2 minutes for the same lookup.
+        "--reasoning-effort",
+        "low",
       ];
       if (!request.webSearch) {
-        args.push("--disable-web-search", "--reasoning-effort", "low");
+        args.push("--disable-web-search");
       }
       // A private leader socket keeps this subprocess off the interactive grok session.
       args.push("--leader-socket", path.join(tmpdir(), `oneaway-grok-${randomUUID()}.sock`), "--no-alt-screen");
