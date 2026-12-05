@@ -53,6 +53,14 @@ jobs:
       - name: Typecheck
         run: npx tsc --noEmit
 
+  compose:
+    # A fresh copy + .env.example + `docker compose up`: everything healthy, seeded, and a quest runs (SID-127).
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/compose-smoke.sh
+
   secrets:
     runs-on: ubuntu-latest
     steps:

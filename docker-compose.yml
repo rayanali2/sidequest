@@ -60,6 +60,8 @@ services:
       - path: .env
         required: false
     environment:
+      # This stack has no agent/ service, so the web talks to Django unless .env says otherwise.
+      ONEAWAY_BACKEND: ${ONEAWAY_BACKEND:-django}
       # Server-side Next.js code reaches Django over the compose network...
       BACKEND_INTERNAL_URL: http://backend:8000
       # ...while the browser (laptop or phone) uses a host-reachable URL.
