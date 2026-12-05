@@ -359,6 +359,9 @@ body > .masthead { position: relative; inset: auto; }
    and its line are each fixed in place, so this is too: in the slot the quoted line uses, which is empty by then. */
 .verdict-note { position: fixed; z-index: 4; bottom: clamp(7.25rem, 15vh, 9rem); left: 0; right: 0; margin: 0 auto; width: min(40rem, calc(100% - 2 * var(--space-page))); text-align: center; text-wrap: balance; color: var(--muted-foreground); font: 500 var(--text-sm)/1.4 var(--font-ui); text-shadow: 0 1px 12px rgb(0 0 0 / 0.9); animation: reveal-rise var(--dur-4) 250ms var(--ease) both; }
 .verdict:not([data-show="true"]) .verdict-note { display: none; }
+/* What the agent found about the Helper, one line at body size under the headline. */
+.verdict-found { position: fixed; z-index: 4; left: 0; right: 0; margin: 0 auto; top: calc(clamp(5rem, 11vh, 7.5rem) + var(--text-2xl) + var(--space-4)); width: min(40rem, calc(100% - 2 * var(--space-page))); text-align: center; text-wrap: balance; color: var(--foreground); font: 400 var(--text-lg)/1.4 var(--font-ui); text-shadow: 0 1px 12px rgb(0 0 0 / 0.9); animation: reveal-rise var(--dur-4) var(--ease) both; }
+.verdict-found cite { display: block; margin-top: 0.25rem; color: var(--muted-foreground); font-style: normal; font-size: var(--text-base); }
 .verdict-note[data-reason] { color: var(--foreground); font-size: var(--text-lg); }
 .helper-text[role="alert"] { color: var(--warn); }
 .receipt-ask { margin-top: calc(var(--space-3) * -1); color: var(--muted-foreground); font-size: var(--text-lg); line-height: 1.35; overflow-wrap: anywhere; }
@@ -484,6 +487,9 @@ body > .masthead { position: relative; inset: auto; }
 .invite-qr figcaption { color: var(--muted-foreground); font: 500 var(--text-sm)/1.3 var(--font-ui); }
 
 @keyframes reveal-name { from { opacity: 0; transform: translateY(0.14em); filter: blur(0.16em); } to { opacity: 1; transform: none; filter: none; } }
+/* A yes that went through: the screen floods with the accent, then lifts to the PIN step. Under a second. */
+.yes-flood { position: fixed; inset: 0; z-index: 100; pointer-events: none; background: var(--accent); animation: yes-flood 800ms var(--ease-in-out) both; }
+@keyframes yes-flood { 0% { opacity: 0; } 18% { opacity: 1; } 45% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes reveal-rise { from { opacity: 0; transform: translateY(0.75rem); } to { opacity: 1; transform: none; } }
 @keyframes pop { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
 @keyframes nudge { 0%, 100% { transform: none; } 30% { transform: translateX(-5px); } 65% { transform: translateX(4px); } }
@@ -771,7 +777,7 @@ body > .masthead { position: relative; inset: auto; }
   text-wrap: balance;
   animation: reveal-rise var(--dur-4) 250ms var(--ease) both;
 }
-.verdict:not([data-show="true"]) .verdict-line { display: none; }
+.verdict:not([data-show="true"]) .verdict-line, .verdict:not([data-show="true"]) .verdict-found { display: none; }
 /* While the PIN is on screen the stand-in's line moves up into the gap under the names, so the two never overlap. */
 .experience:has(.pin-dock) .verdict-line { bottom: calc(clamp(4.5rem, 11vh, 6.5rem) + 7.5rem); font-size: var(--text-lg); line-height: 1.2; white-space: nowrap; }
 @media (max-width: 47.99rem) { .experience:has(.pin-dock) .verdict-line { bottom: calc(clamp(4.5rem, 11vh, 6.5rem) + 8rem); font-size: var(--text-base); white-space: normal; } }
@@ -825,6 +831,8 @@ body > .masthead { position: relative; inset: auto; }
   .actor-amount { font-size: 1.875rem; }
   .verdict-title { top: 4.25rem; font-size: clamp(2.125rem, 10vw, 2.875rem); }
   .verdict-line { font-size: 1.25rem; }
+  /* On a phone the faces stand in a column under the headline, so the line sits in the gap below them. */
+  .verdict-found { top: 72dvh; font-size: var(--text-base); }
   .ask-echo { display: none; }
 }
 
@@ -867,6 +875,7 @@ body > .masthead { position: relative; inset: auto; }
 .ds-sample .focus-name, .ds-sample .verdict-title, .ds-sample .verdict-line { position: static; opacity: 1; width: auto; text-align: left; padding: 0; margin: 0; }
 
 @media (prefers-reduced-motion: reduce) {
+  .yes-flood { animation: none !important; opacity: 1; }
   :root { --dur-1: 0ms; --dur-2: 0ms; --dur-3: 0ms; --dur-4: 0ms; }
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; transition-delay: 0ms !important; }
   .rail li[data-current="true"]::after { transform: scaleX(0.5); }

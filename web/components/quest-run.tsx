@@ -18,7 +18,8 @@ import { StandIn } from "@/components/stand-in";
 import { HumanRunStopped, PaymentNeeded, RunRefused, onQuestId, onReroute, setConnectPatience, streamAgent, streamQuest } from "@/lib/agent-stream";
 import type { Beat, FieldInput } from "@/lib/field";
 import type { FacePerson } from "@/lib/people";
-import { createVoice, lines, readMuted, type Voice } from "@/lib/voice";
+import { armSound, holdWhileSpeaking, play as playCue, readMode, setSoundMode, type Cue, type SoundMode } from "@/lib/sound";
+import { createVoice, lines, type Voice } from "@/lib/voice";
 import {
   type Candidate,
   cleanAsk,
@@ -76,7 +77,7 @@ export function QuestRun() {
   const [reroute, setReroute] = useState({ times: 0, scout: "" });
   // The ranking on screen while the field chooses between people.
   const [listing, setListing] = useState<{ who: "scout" | "helper"; candidates: Candidate[] } | null>(null);
-  const [muted, setMuted] = useState(false);
+  const [sound, setSound] = useState<SoundMode>("tones");
   const [loopOpen, setLoopOpen] = useState(false);
   useLoopKey(() => setLoopOpen((open) => !open));
   const voice = useRef<Voice | null>(null);
@@ -106,10 +107,17 @@ export function QuestRun() {
       setQuestId(questRef.current);
     });
     onReroute((name) => setReroute((before) => ({ times: before.times + 1, scout: name })));
-    const speaker = createVoice(readMuted());
+    // Sound starts at the first key press or tap, and the agent only speaks when the person has asked it to.
+    const disarm = armSound();
+    const chosen = readMode();
+    setSoundMode(chosen);
+    setSound(chosen);
+    const speaker = createVoice(chosen !== "voice");
     voice.current = speaker;
-    setMuted(speaker.muted);
+    holdWhileSpeaking(() => speaker.speaking);
     return () => {
+      disarm();
+      holdWhileSpeaking(() => false);
       speaker.stop();
       voice.current = null;
       onQuestId(undefined);
@@ -131,6 +139,8 @@ export function QuestRun() {
   const scout = scoutEvent?.candidates[0];
   const helper = helperEvent?.candidates[0];
   latest.current = { scout, helper };
+  // What a live lookup found about the Helper: one line, shown only while they are being asked.
+  const found = events.flatMap((event) => (event.kind === "agent_act" && event.found ? [event.found] : []))[0];
   const requester = sent?.requester || "Rayan";
   const invite = sent?.invite;
   // Human mode: only a real phone accepts and checks in, so the requester reads the PIN out.
@@ -175,8 +185,23 @@ export function QuestRun() {
     );
   }, [status, submittedAsk]);
 
+  function chooseSound(next: SoundMode) {
+    setSoundMode(next);
+    setSound(next);
+    voice.current?.setMuted(next !== "voice");
+  }
+
+  // The room hears the same moments the screen shows. A cue never waits and never throws.
+  function cueFor(next: QuestEvent) {
+    const cue: Cue | "" = next.kind === "scouts_ranked" || next.kind === "helpers_ranked" ? "resolve"
+      : next.kind === "helper_accepted" ? "yes"
+      : next.kind === "reward_split" ? "split" : "";
+    if (cue) playCue(cue);
+  }
+
   function beat(next: Beat) {
     if (next.kind === "locked") {
+      playCue("lock");
       const candidate = next.who === "scout" ? latest.current.scout : latest.current.helper;
       if (candidate) setFocus({ who: next.who, candidate });
     } else {
@@ -246,6 +271,7 @@ export function QuestRun() {
         if (isNote(next)) {
           // The agent's own notes ride beside the six hops and never move the step order.
           setEvents((previous) => [...previous, next]);
+          cueFor(next);
           speakFor(next, progress);
           continue;
         }
@@ -262,6 +288,7 @@ export function QuestRun() {
         if (next.kind === "scouts_ranked") setListing({ who: "scout", candidates: next.candidates });
         if (next.kind === "helpers_ranked") setListing({ who: "helper", candidates: next.candidates });
         setEvents((previous) => [...previous, next]);
+        cueFor(next);
         speakFor(next, progress);
         progress.cursor++;
         lastShown = performance.now();
@@ -347,6 +374,13 @@ export function QuestRun() {
   }
 
   const running = status !== "ready";
+  // A soft tick while the field is searching, five a second at most. It stops when someone is found and starts again for the next search.
+  const searching = status === "running" && !focus && !revealing && !hold && (active?.kind === "scouts_ranked" || active?.kind === "helpers_ranked");
+  useEffect(() => {
+    if (!searching) return;
+    const timer = setInterval(() => playCue("tick"), 200);
+    return () => clearInterval(timer);
+  }, [searching]);
   const finale = Boolean(sent) && !focus;
   // The headline speaks once the Helper is reached, so the caption only narrates the two searches.
   const caption = !running || focus || revealing || finale || hold ? "" : active?.kind === "helpers_ranked" || (scout && !helper && active)
@@ -383,7 +417,7 @@ export function QuestRun() {
             </Link>
           )}
           <LoopToggle open={loopOpen} onClick={() => setLoopOpen((open) => !open)} />
-          <VoiceToggle muted={muted} onChange={(next) => { voice.current?.setMuted(next); setMuted(next); }} />
+          <VoiceToggle mode={sound} onChange={chooseSound} />
           {running && invite && (
             <Link className="icon-link" href={helperHref} target="_blank" rel="noreferrer" prefetch={false} aria-label="Helper link" title="Helper link">
               <Phone />
@@ -416,6 +450,9 @@ export function QuestRun() {
 
         <section className="verdict" data-show={(finale || status === "error") && Boolean(headline)} aria-live="polite">
           {headline && <h2 className="verdict-title" key={headline}>{headline}</h2>}
+          {found && sent && !accepted && !reward && status === "running" && (
+            <p className="verdict-found" key={found.text}>{found.text}<cite>{found.host}</cite></p>
+          )}
           {line && <p className="verdict-line" key={line}>“{line.replace(/^["“]|["”]$/g, "")}” {lineByAi && <StandIn />}</p>}
           {/* The agent's closing sentence is spoken and kept for screen readers; the faces and the split already show it. */}
           {closing && <p className="sr-only" key={closing}>{closing} AI-written.</p>}

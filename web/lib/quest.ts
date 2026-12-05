@@ -100,9 +100,14 @@ export type QuestEvent =
  */
 export type AgentNote =
   | { kind: "ask_understood"; summary: string; acts: Act[] }
-  | { kind: "agent_act"; acts: Act[] }
+  | { kind: "agent_act"; acts: Act[]; /** A live lookup's one-line finding and the host it came from. Absent when recorded or failed. */ found?: Found }
   | { kind: "outcome"; text: string; acts: Act[] }
   | { kind: "payment"; paymentIntent: string; helperTransfer: string; scoutTransfer: string };
+
+export interface Found {
+  text: string;
+  host: string;
+}
 
 export function isNote(event: QuestEvent): event is AgentNote {
   return event.kind === "ask_understood" || event.kind === "agent_act" || event.kind === "outcome" || event.kind === "payment";

@@ -4,6 +4,7 @@
  * delivery logs stay on the agent.
  */
 
+import { foundFact } from "@/lib/found";
 import { validPhoto } from "@/lib/people";
 
 function record(value: unknown): Record<string, unknown> {
@@ -25,6 +26,11 @@ function acts(value: unknown) {
     const ms = typeof row.ms === "number" && Number.isFinite(row.ms) ? Math.max(0, Math.min(600000, Math.round(row.ms))) : 0;
     return [{ id, tool: str(row.tool, 24), model: str(row.model, 60), ms, live: row.live === true }];
   });
+}
+
+function foundWith(evidence: Record<string, unknown>) {
+  const found = foundFact(evidence.enrichment, acts(evidence.acts));
+  return found ? { found } : {};
 }
 
 function person(value: unknown) {
@@ -59,8 +65,9 @@ export function redactStep(raw: unknown): unknown | null {
     case "structure":
       return { ...base, evidence: { summary: str(record(evidence.structured).summary, 200), acts: acts(evidence.acts) } };
     case "discover":
-      // Only the fact that a lookup ran. The people and profile text it found stay on the agent.
-      return Array.isArray(evidence.acts) && evidence.acts.length > 0 ? { ...base, evidence: { acts: acts(evidence.acts) } } : null;
+      // That a lookup ran, and when it was live the one short line it found with its source. The rest of the profile stays on the agent.
+      if (!Array.isArray(evidence.acts) || evidence.acts.length === 0) return null;
+      return { ...base, evidence: { acts: acts(evidence.acts), ...foundWith(evidence) } };
     case "summary":
       return { ...base, summary: str(event.summary, 300), evidence: { acts: acts(evidence.acts) } };
     case "invite": {

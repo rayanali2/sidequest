@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { leaveForStripe } from "@/lib/stripe-host";
 import { ArrowRight, ArrowUpRight, Check } from "@/components/icons";
-import { type CheckInStatus, Closed, InviteCard, Opening, PinStep, Thanks } from "@/components/invite-card";
+import { celebrateYes, type CheckInStatus, Closed, InviteCard, Opening, PinStep, Thanks } from "@/components/invite-card";
 import { useKeepAwake } from "@/lib/wake-lock";
 
 type Card = {
@@ -168,6 +168,7 @@ export function HelperLink({ token }: { token: string }) {
       if (status === 409 || status === 410) { setStep("idle"); return setGone(true); }
       if (status >= 400) return setStep("error");
       setStep("idle");
+      celebrateYes();
       await load();
     } catch {
       setStep("error");

@@ -1,6 +1,6 @@
 import { readEventStream } from "@/lib/event-stream";
 import { validPhoto } from "@/lib/people";
-import { type Act, type Candidate, type DemoMode, type QuestEvent, type QuestEventSource, type Via, validInviteToken } from "@/lib/quest";
+import { type Act, type Candidate, type DemoMode, type Found, type QuestEvent, type QuestEventSource, type Via, validInviteToken } from "@/lib/quest";
 import { onWake } from "@/lib/wake-lock";
 
 // The agent answers the request headers almost at once.
@@ -102,6 +102,15 @@ function reasonFor(person: Record<string, unknown>): string {
   return tidyReason(text(person.name), firstSentence(bookkeeping ? text(person.notes) : reason));
 }
 
+/** The redacted one-line finding of a live lookup, checked again here: short, with a host, and nothing that looks like contact details. */
+function foundOf(value: unknown): { found?: Found } {
+  const row = record(value);
+  const line = text(row.text);
+  const host = text(row.host);
+  if (!line || line.length > 90 || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) || /@|https?:|www\./i.test(line) || /\d[\d\s().-]{6,}\d/.test(line)) return {};
+  return { found: { text: line, host } };
+}
+
 function acts(value: unknown): Act[] {
   if (!Array.isArray(value)) return [];
   return value.map(record).flatMap((row) => {
@@ -197,7 +206,7 @@ export function createFrameMapper(): FrameMapper {
         return summary ? { event: { kind: "ask_understood", summary, acts: acts(evidence.acts) } } : {};
       }
       case "discover":
-        return { event: { kind: "agent_act", acts: acts(evidence.acts) } };
+        return { event: { kind: "agent_act", acts: acts(evidence.acts), ...foundOf(evidence.found) } };
       case "summary": {
         const sentence = text(payload.summary);
         return sentence ? { event: { kind: "outcome", text: sentence, acts: acts(evidence.acts) } } : {};
