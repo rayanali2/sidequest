@@ -90,6 +90,26 @@ Rules the code enforces:
 - **Visibility.** The Scout sees the profile and its sources for their own contacts. A Requester only sees the agent's short reason.
 - **Cleanup.** Turning the setting off deletes the profiles.
 
+## Ranking eval
+
+`make eval` scores QuestMaster's ranking against 12 labeled asks (`backend/questmaster/evals/`) over three fake Scouts with about 50 contacts each. The asks include near-miss traps:
+
+- an investor-relations manager next to a VC partner;
+- two people named Alex Chen;
+- a former VC;
+- a paralegal at the lawyer's firm;
+- a do-not-contact VC who fits best on paper but must never be ranked.
+
+It prints top-1 and top-3 hit rates, tool calls, latency, and any broken rule: a do-not-contact person ranked, a Helper from the wrong Scout's contacts, or evidence citing a field value the contact doesn't have.
+
+| Mode | What runs | Where |
+| -- | -- | -- |
+| `MODE=fallback` (default) | The keyword ranking used when the model is down | CI |
+| `MODE=scripted` | The real agent loop (tools, validation, merge), driven by a literal stand-in for the model. It checks the plumbing and the rules, not model quality | CI |
+| `MODE=live` | The real model, plus web search if a search key is set | By hand before the demo |
+
+The eval data is created inside a transaction that is always rolled back, so nothing stays in the database.
+
 ## Stripe test mode
 
 Stripe runs in **test mode only**: the backend refuses to start with a live key (`sk_live_…`, `pk_live_…`) and refuses live-mode webhook events. Without `STRIPE_SECRET_KEY`, cash quests use the simulated ledger and nobody is asked for a card.
