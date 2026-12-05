@@ -18,7 +18,7 @@ from core.messaging import send_email, send_sms
 from questmaster.fallbacks import vouch_check_fallback, with_fallback
 from questmaster.llm import data_block
 from quests.event_types import EventType
-from quests.events import record_event
+from quests.events import record_event, sanitize_text
 from quests.models import Invite, Quest, Route
 from quests.state import transition, transition_route
 from quests.tokens import invite_url, mint_invite
@@ -98,6 +98,11 @@ def allowed_helper(route: Route, contact: Contact) -> bool:
     blocked = set(identity.identifier_hashes(quest.requester.email, None)) | set(
         identity.identifier_hashes(route.scout.email, None)
     )
+    # Anyone already invited on another route of this quest isn't asked twice.
+    for other in Route.objects.filter(quest=quest, helper_contact__isnull=False).exclude(pk=route.pk):
+        if contact.pk and other.helper_contact_id == contact.pk:
+            return False
+        blocked.update(other.helper_contact.identifier_hashes())
     if hashes & blocked:
         return False
     return not Suppression.is_suppressed(list(hashes))
@@ -138,15 +143,21 @@ def _resolve_helper(route: Route, contact_id: int | None, new_person: dict | Non
         email, phone = (person.get("email") or "").strip(), (person.get("phone") or "").strip()
         if not person.get("name") or not (identity.normalize_email(email) or identity.normalize_phone(phone)):
             raise ValidationError({"new_person": ["Give a name and a valid email or phone."]})
-        contact = Contact(
-            owner=route.scout,
-            source=Contact.Source.MANUAL,
-            display_name=person["name"][:200],
-            email=email,
-            phone=phone,
-            provenance={"email": "MANUAL", "phone": "MANUAL"},
-        )
-        choice = Route.HelperChoice.NEW_PERSON
+        existing = Contact.objects.filter(
+            owner=route.scout, contact_hash__in=identity.identifier_hashes(email, phone)
+        ).first()
+        if existing is not None:  # already in their contacts: reuse, don't duplicate
+            contact, choice = existing, Route.HelperChoice.SCOUT_CHOSEN
+        else:
+            contact = Contact(
+                owner=route.scout,
+                source=Contact.Source.MANUAL,
+                display_name=person["name"][:200],
+                email=email,
+                phone=phone,
+                provenance={"email": "MANUAL", "phone": "MANUAL", "added_on_quest": str(route.quest_id)},
+            )
+            choice = Route.HelperChoice.NEW_PERSON
     if contact.pk in (route.declined_helpers or []):
         raise ValidationError({"contact_id": ["That person already passed on this quest."]})
     if not allowed_helper(route, contact):
@@ -167,6 +178,9 @@ def vouch(
     text = " ".join((text or "").split())
     if not text:
         raise ValidationError({"vouch": ["Write one line about why they fit."]})
+    if sanitize_text(text) != text:
+        # The vouch is shown to the Helper and on the receipt; contact details must never ride along.
+        raise ValidationError({"vouch": ["Leave out emails and phone numbers."]})
     contact, choice = _resolve_helper(route, contact_id, new_person)
     already_clarified = bool((route.vouch_check or {}).get("clarification"))
 
@@ -282,6 +296,8 @@ def decline(route: Route, *, reason: str) -> dict:
     route = Route.objects.select_related("quest").get(pk=route.pk)
     if route.status not in OPEN_FOR_SCOUT:
         raise InvalidTransition("This quest has moved on.")
-    label = "No one in their contacts fits." if reason == "no_fit" else "The Scout can't help this time."
-    move_to_next_scout(route.quest, reason=label, declined=True)
+    route.decline_reason = "NO_FIT" if reason == "no_fit" else "CANT_HELP"
+    route.save(update_fields=["decline_reason", "updated_at"])
+    # The Requester only ever sees a neutral line, never the reason (protects the friendship).
+    move_to_next_scout(route.quest, reason="Trying someone else.", declined=True)
     return {"status": "DECLINED", "message": "Thanks for letting us know."}

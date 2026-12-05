@@ -126,6 +126,8 @@ class Route(models.Model):
     vouch_check = models.JSONField(null=True, blank=True)
     # Helpers who declined (or were replaced) on this route, so the Scout isn't offered them again.
     declined_helpers = models.JSONField(default=list, blank=True)
+    # Why the Scout declined (CANT_HELP / NO_FIT). Kept off the Requester's timeline; feeds ranking history.
+    decline_reason = models.CharField(max_length=16, blank=True)
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
     actor = models.CharField(max_length=8, choices=Actor.choices, default=Actor.HUMAN)
     created_at = models.DateTimeField(auto_now_add=True)

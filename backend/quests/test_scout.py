@@ -174,3 +174,63 @@ class ScoutFlowTests(TestCase):
     def test_bad_token_and_helper_token_rejected(self) -> None:
         self.assertEqual(self.client.get("/api/scout/not-a-token").status_code, 404)
         self.assertFalse(Invite.objects.filter(role="HELPER").exists())
+
+    def test_vouch_with_contact_details_rejected(self) -> None:
+        for text in ("Email her at runbo@example.com", "Call 416 555 0101 first"):
+            response = self.client.post(
+                self.url("/vouch"), {"contact_id": self.runbo.pk, "vouch": text}, content_type="application/json"
+            )
+            self.assertEqual(response.status_code, 400, text)
+        self.route.refresh_from_db()
+        self.assertEqual(self.route.status, Route.Status.PENDING)
+
+    def test_new_person_with_known_email_reuses_contact(self) -> None:
+        before = Contact.objects.filter(owner=self.rythm).count()
+        self.client.post(
+            self.url("/vouch"),
+            {"new_person": {"name": "Runbo", "email": "RUNBO@example.com"}, "vouch": "Founder I trust"},
+            content_type="application/json",
+        )
+        self.assertEqual(Contact.objects.filter(owner=self.rythm).count(), before)
+        self.route.refresh_from_db()
+        self.assertEqual((self.route.helper_contact, self.route.helper_choice), (self.runbo, "SCOUT_CHOSEN"))
+
+    def test_new_person_saved_with_quest_provenance(self) -> None:
+        self.client.post(
+            self.url("/vouch"),
+            {"new_person": {"name": "Kai", "email": "kai@example.com"}, "vouch": "Built two apps"},
+            content_type="application/json",
+        )
+        kai = Contact.objects.get(owner=self.rythm, display_name="Kai")
+        self.assertEqual((kai.source, kai.provenance["added_on_quest"]), ("MANUAL", str(self.quest.pk)))
+        self.route.refresh_from_db()
+        self.assertEqual(self.route.helper_choice, Route.HelperChoice.NEW_PERSON)
+
+    def test_person_invited_on_another_route_is_blocked(self) -> None:
+        other = Contact.objects.create(
+            owner=self.jimmy, source="MANUAL", display_name="Runbo", email="runbo@example.com"
+        )
+        Route.objects.create(quest=self.quest, scout=self.jimmy, helper_contact=other, status=Route.Status.DECLINED)
+        response = self.client.post(
+            self.url("/vouch"), {"contact_id": self.runbo.pk, "vouch": "Great founder"}, content_type="application/json"
+        )
+        self.assertEqual(response.status_code, 400)
+        names = {c["display_name"] for c in self.client.get(self.url("/contacts")).json()}
+        self.assertNotIn("Runbo Li", names)
+
+    def test_decline_reason_kept_off_requester_timeline(self) -> None:
+        self.client.post(self.url("/decline"), {"reason": "no_fit"}, content_type="application/json")
+        self.route.refresh_from_db()
+        self.assertEqual(self.route.decline_reason, "NO_FIT")
+        self.client.force_login(self.rayan)
+        events = str(self.client.get(f"/api/quests/{self.quest.pk}/events").json())
+        self.assertIn("Trying someone else.", events)
+        self.assertNotIn("contacts fits", events)
+        self.assertNotIn("can't help", events)
+        self.assertNotIn("NO_FIT", events)
+
+    def test_second_decline_is_rejected_once_moved_on(self) -> None:
+        self.client.post(self.url("/decline"), {"reason": "cant_help"}, content_type="application/json")
+        again = self.client.post(self.url("/decline"), {"reason": "cant_help"}, content_type="application/json")
+        self.assertEqual(again.status_code, 409)
+        self.assertEqual(Route.objects.filter(quest=self.quest).count(), 2)
