@@ -8,6 +8,7 @@
  */
 
 import { gsap } from "gsap";
+import { motion } from "@/lib/motion";
 import { type FacePerson, glow, portrait, seeded, silhouetteSprite } from "@/lib/people";
 
 export type FieldMode = "idle" | "running" | "complete" | "error";
@@ -387,13 +388,13 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
     const dz = target.z - to.z;
     const yaw = Math.atan2(dx, dz);
     const pitch = Math.atan2(dy, Math.hypot(dx, dz));
-    timeline.to(cam, { ...to, yaw, pitch, duration: D(seconds), ease: "power3.inOut" }, at);
+    timeline.to(cam, { ...to, yaw, pitch, duration: D(seconds), ease: motion.inOut.gsap }, at);
   }
 
   function hero(timeline: gsap.core.Timeline, at: number, seconds: number, on: boolean) {
     const x = on && !portraitMode ? w * 0.19 : 0;
     const y = on && portraitMode ? -h * 0.13 : 0;
-    timeline.to(shift, { x, y, duration: D(seconds), ease: "power3.inOut" }, at);
+    timeline.to(shift, { x, y, duration: D(seconds), ease: motion.inOut.gsap }, at);
   }
 
   function reveal(who: "scout" | "helper", list: FacePerson[]) {
@@ -411,7 +412,7 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
       timeline.to(state, { scan: 0, duration: D(0.5), ease: "power2.out" }, 0);
       // 1. The candidates light up, best first.
       slots.forEach((face, i) => {
-        timeline.to(face, { lit: 1, size: face.size * 1.25, duration: D(0.55), ease: "power3.out" }, D(0.15 + i * 0.17));
+        timeline.to(face, { lit: 1, size: face.size * 1.25, duration: D(0.55), ease: motion.out.gsap }, D(0.15 + i * 0.17));
       });
       // 2. Everyone else falls away, then the near misses.
       const fall = faces.filter((face) => !face.cand && !face.tag && face.z >= zone[0] - 60 && face.z <= zone[1] + 120);
@@ -423,7 +424,7 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
       });
       // 3. The chosen one locks in, the camera flies into their network, the route draws.
       const lock = D(1.75);
-      timeline.to(chosen, { x: target.x, y: target.y, z: target.z, size: 290, duration: D(2.3), ease: "power3.inOut" }, lock);
+      timeline.to(chosen, { x: target.x, y: target.y, z: target.z, size: 290, duration: D(2.3), ease: motion.inOut.gsap }, lock);
       timeline.add(() => { chosen.tag = who; actors[who] = chosen; }, lock);
       timeline.to(state, { ...(who === "scout" ? { routeA: 1 } : { routeB: 1 }), duration: D(2.1), ease: "power2.inOut" }, lock + D(0.1));
       fly(timeline, target, lock, 2.3, who === "scout" ? 1 : -1);
@@ -456,7 +457,7 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
       const timeline = gsap.timeline();
       timeline.add(() => { pulses.push({ x: "helper", t0: clock, dur: 1.1, max: 1.8, strong: false }); }, 0);
       hero(timeline, 0, 1.2, false);
-      timeline.to(state, { form: 1, youIn: 1, duration: D(1.9), ease: "power3.inOut" }, 0);
+      timeline.to(state, { form: 1, youIn: 1, duration: D(1.9), ease: motion.inOut.gsap }, 0);
       timeline.to(state, { bright: 0.42, duration: D(1.6), ease: "power2.out" }, 0.2);
       timeline.to(state, { waiting: 1, duration: D(0.6) }, D(1.4));
       return timeline;
@@ -467,7 +468,7 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
     enqueue(() => {
       const timeline = gsap.timeline();
       timeline.to(state, { waiting: 0, duration: D(0.4) }, 0);
-      timeline.to(state, { accept: 1, duration: D(1.1), ease: "power3.out" }, 0);
+      timeline.to(state, { accept: 1, duration: D(1.1), ease: motion.out.gsap }, 0);
       timeline.add(() => pulses.push({ x: "helper", t0: clock, dur: 1.4, max: 2.2, strong: true }), D(0.2));
       return timeline;
     });
@@ -476,7 +477,7 @@ export function createField(canvas: HTMLCanvasElement, options: FieldOptions): F
   function checkIn() {
     enqueue(() => {
       const timeline = gsap.timeline();
-      timeline.to(state, { meet: 1, duration: D(1.5), ease: "power3.inOut" }, 0);
+      timeline.to(state, { meet: 1, duration: D(1.5), ease: motion.inOut.gsap }, 0);
       return timeline;
     });
   }

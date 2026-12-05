@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { StandIn } from "@/components/stand-in";
-import { useHydrated } from "@/lib/hydrated";
+import { ArrowRight, ArrowUpRight, Check } from "@/components/icons";
+import { type CheckInStatus, Closed, InviteCard, Opening, PinStep, Thanks } from "@/components/invite-card";
 import { useKeepAwake } from "@/lib/wake-lock";
 
 type Card = {
@@ -28,7 +28,7 @@ type Card = {
   progress?: { checked_in?: boolean; helper_confirmed?: boolean; requester_confirmed?: boolean };
 };
 type Step = "idle" | "pending" | "declined" | "error";
-type PinState = "idle" | "pending" | "wrong" | "locked" | "expired" | "error";
+type PinState = Exclude<CheckInStatus, "done">;
 
 const cad = (cents: number, currency = "CAD") => new Intl.NumberFormat("en-CA", { style: "currency", currency }).format(cents / 100);
 const closedStates = new Set(["FILLED", "CLOSED", "CANCELLED", "EXPIRED"]);
@@ -170,118 +170,79 @@ export function HelperLink({ token }: { token: string }) {
     }
   }
 
-  if (gone) return <article className="stub"><h1 className="display stub-title">Already taken or expired.</h1></article>;
-  if (!card) return <p className="helper-text" role="status">{failed ? "Couldn’t open this link. Reload to try again." : "Opening"}</p>;
+  if (gone) return <Closed title="Already taken or expired." hint="Ask whoever sent this for a new link." />;
+  if (!card) return failed ? <Closed title="Couldn’t open this link." hint="Reload to try again." /> : <Opening />;
   if (closedStates.has(card.status)) {
-    return (
-      <article className="stub">
-        <h1 className="display stub-title">{card.status === "CANCELLED" ? "This was cancelled." : "Already taken or expired."}</h1>
-        {card.message && <p className="helper-text">{card.message}</p>}
-      </article>
-    );
-  }
-  if (step === "declined") {
-    return (
-      <article className="stub">
-        <h1 className="display stub-title">No problem.</h1>
-        <p className="helper-text">{optedOut ? "We won’t ask again." : `We’ll let ${card.scout?.display_name ?? "them"} know.`}</p>
-        {!optedOut && <button className="quiet-link" type="button" onClick={optOut}>Don’t ask me again</button>}
-      </article>
-    );
+    return <Closed title={card.status === "CANCELLED" ? "This was cancelled." : "Already taken or expired."} hint={card.message ?? undefined} />;
   }
 
   const scout = card.scout?.display_name;
-  const requester = card.requester?.display_name ?? "They";
+  const requester = card.requester?.display_name;
+  const them = requester ?? "They";
   const share = card.reward?.share_cents !== undefined ? cad(card.reward.share_cents, card.reward.currency) : "";
+
+  if (step === "declined") {
+    return (
+      <Closed title="No problem." hint={optedOut ? "We won’t ask again." : `We’ll let ${scout ?? "them"} know.`}>
+        {!optedOut && <button className="quiet-link" type="button" onClick={optOut}>Don’t ask me again</button>}
+      </Closed>
+    );
+  }
+  if (card.status === "COMPLETED") return <Thanks requester={requester} scout={scout} share={share} line={`${them} and you both confirmed it.`} />;
+
   const time = when(card.window_start);
   const remote = card.mode === "REMOTE";
+  const open = card.status === "OPEN";
   const checkedIn = card.status === "CHECKED_IN";
   const helperDone = Boolean(card.progress?.helper_confirmed);
   // Once they have checked in they are plainly there; the choice only matters before that.
   const standInYes = Boolean(card.accepted_by_stand_in) && !checkedIn;
+  // The yes is still theirs to give: an open invite, or one a stand-in answered for them.
+  const asking = open || standInYes;
+  const fits = card.qualifications?.length ? `Saying yes confirms you fit (${card.qualifications.join(", ")})${time ? " and are free then" : ""}.` : "";
 
-  if (card.status === "COMPLETED") {
-    return (
-      <>
-        <p className="kicker"><span className="signal" aria-hidden="true" /> Done</p>
-        <article className="stub">
-          <h1 className="display stub-title">Thank you.</h1>
-          <p className="helper-text">{requester} and you both confirmed it.</p>
-          {share && <dl className="stub-detail"><div><dt>Your share</dt><dd className="amount">{share}</dd></div></dl>}
-        </article>
-      </>
-    );
-  }
-
-  if (card.status === "OPEN") {
-    return (
-      <>
-        <p className="kicker"><span className="signal" aria-hidden="true" /> {scout ? `${scout} vouched for you` : "Someone vouched for you"}</p>
-        <article className="stub" aria-labelledby="ask-title">
-          <h1 className="display stub-title ask" id="ask-title">{card.ask ?? "A favour, one hop away"}</h1>
-          {card.vouch && <p className="helper-text">“{card.vouch}” {card.vouch_by_stand_in && <StandIn />}</p>}
-          <dl className="stub-detail">
-            {requester && <div><dt>From</dt><dd>{requester}</dd></div>}
-            {card.location && <div><dt>Where</dt><dd>{card.location}</dd></div>}
-            {time && <div><dt>When</dt><dd>{time}</dd></div>}
-            {card.duration_minutes ? <div><dt>Time</dt><dd>{card.duration_minutes} min</dd></div> : null}
-            {share && <div><dt>Your share</dt><dd className="amount">{share}</dd></div>}
-          </dl>
-          {card.qualifications && card.qualifications.length > 0 && (
-            <p className="helper-text">By saying yes you confirm you fit ({card.qualifications.join(", ")}){time ? " and are free then" : ""}.</p>
-          )}
-          <button className="button" type="button" onClick={accept} disabled={step === "pending"}>
-            {step === "pending" ? "Saying yes" : "Yes, I’ll help"}<span aria-hidden="true">↗</span>
-          </button>
-          <button className="quiet-link" type="button" onClick={decline} disabled={step === "pending"}>Not this time</button>
-          {step === "error" && <p className="helper-text" role="status">Didn’t go through. Tap again.</p>}
-        </article>
-      </>
-    );
-  }
-
-  // ACCEPTED or CHECKED_IN
   return (
-    <>
-      <p className="kicker"><span className="signal" aria-hidden="true" /> {checkedIn ? "Checked in" : "You’re in"}</p>
-      <article className="stub" aria-labelledby="ask-title">
-        <h1 className="display stub-title ask" id="ask-title">{card.ask ?? "A favour, one hop away"}</h1>
-        {card.brief?.brief && !checkedIn && <p className="helper-text">{card.brief.brief}</p>}
-        {standInYes && (
-          <>
-            <p className="helper-text" role="status">An AI stand-in <StandIn /> said yes for you, because you hadn’t answered. Is that right?</p>
-            <button className="button" type="button" onClick={accept} disabled={step === "pending"}>
-              {step === "pending" ? "Saying yes" : "Yes, I’ll help"}<span aria-hidden="true">↗</span>
-            </button>
-            <button className="quiet-link" type="button" onClick={decline} disabled={step === "pending"}>Not this time</button>
-            {step === "error" && <p className="helper-text" role="status">Didn’t go through. Tap again.</p>}
-          </>
-        )}
-        {remote && card.call_link && <p className="helper-text"><a className="quiet-link" href={card.call_link} target="_blank" rel="noreferrer">Open the call</a></p>}
-        {!remote && !checkedIn && !standInYes && (
-          <form className="pin-form" data-checkin={pinState} onSubmit={(event) => { event.preventDefault(); void sendPin(); }}>
-            <label className="sr-only" htmlFor="pin">PIN from {requester}</label>
-            <input id="pin" className="pin-input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="PIN" value={pin} disabled={pinState === "pending"} onChange={(event) => { setPin(event.target.value.replace(/\D/g, "").slice(0, 6)); if (pinState !== "pending") setPinState("idle"); }} />
-            <button className="button" type="submit" disabled={pin.length !== 6 || pinState === "pending"}>
-              {pinState === "pending" ? "Checking" : "Check in"}<span aria-hidden="true">↗</span>
-            </button>
-            {pinState === "wrong" && <p className="helper-text" role="alert">That PIN is wrong.</p>}
-            {pinState === "locked" && <p className="helper-text" role="alert">Too many tries. Ask {requester} for a new code.</p>}
-            {pinState === "expired" && <p className="helper-text" role="alert">That code expired. Ask {requester} for a new one.</p>}
-            {pinState === "error" && <p className="helper-text" role="alert">Didn’t go through. Try again.</p>}
-          </form>
-        )}
-        {(checkedIn || remote) && !standInYes && (helperDone ? (
-          <p className="helper-text" role="status">Waiting for {requester} to confirm.</p>
-        ) : (
-          <>
-            <button className="button" type="button" onClick={confirm} disabled={confirmStep === "pending"}>
-              {confirmStep === "pending" ? "Confirming" : "It happened"}<span aria-hidden="true">✓</span>
-            </button>
-            {confirmStep === "error" && <p className="helper-text" role="alert">Didn’t go through. Tap again.</p>}
-          </>
-        ))}
-      </article>
-    </>
+    <InviteCard
+      ask={card.ask ?? "A favour, one hop away"}
+      line={standInYes ? "An AI stand-in said yes for you, because you hadn’t answered. Is that right?" : !open && !checkedIn && card.brief?.brief ? card.brief.brief : scout ? `${scout} vouched for you.` : "Someone vouched for you."}
+      quote={asking ? card.vouch ?? undefined : undefined}
+      quoteByAi={Boolean(card.vouch_by_stand_in)}
+      requester={requester}
+      scout={scout}
+      where={card.location ?? undefined}
+      when={time}
+      time={card.duration_minutes ? `${card.duration_minutes} min` : ""}
+      share={share}
+      status={!asking ? "accepted" : step === "pending" ? "pending" : step === "error" ? "error" : "ready"}
+      acceptedLabel={checkedIn ? "Checked in" : "You’re in"}
+      note={step === "error" ? "Didn’t go through. Tap again." : ""}
+      fine={open ? fits : ""}
+      onAccept={accept}
+      onDecline={decline}
+      pinStep={(
+        <>
+          {remote && card.call_link && <a className="button quiet-button" href={card.call_link} target="_blank" rel="noreferrer">Open the call <ArrowUpRight /></a>}
+          {!remote && !checkedIn && (
+            <PinStep
+              pin={pin}
+              state={pinState}
+              from={requester}
+              onChange={(value) => { setPin(value); if (pinState !== "pending") setPinState("idle"); }}
+              onSubmit={() => void sendPin()}
+            />
+          )}
+          {(checkedIn || remote) && (helperDone ? (
+            <p className="helper-text" role="status">Waiting for {them} to confirm.</p>
+          ) : (
+            <>
+              <button className="button" type="button" onClick={confirm} disabled={confirmStep === "pending"}>
+                {confirmStep === "pending" ? "Confirming" : "It happened"} {confirmStep === "pending" ? <ArrowRight /> : <Check />}
+              </button>
+              {confirmStep === "error" && <p className="helper-text" role="alert">Didn’t go through. Tap again.</p>}
+            </>
+          ))}
+        </>
+      )}
+    />
   );
 }

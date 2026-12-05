@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, type KeyboardEvent, useEffect, useRef } from "react";
+import { Go, Mic } from "@/components/icons";
 import { maxAskLength, sampleAsk } from "@/lib/quest";
 import { useSpeech } from "@/lib/speech";
 
@@ -90,16 +91,11 @@ export function Composer({ value, onChange, onSubmit, hidden }: {
               tabIndex={hidden ? -1 : 0}
               onClick={() => (listening ? stop() : start())}
             >
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <rect x="9" y="3" width="6" height="11" rx="3" />
-                <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
-              </svg>
+              <Mic />
             </button>
           )}
           <button className="orb" type="submit" data-kind="go" data-ready={typed || !supported} aria-label="Start" tabIndex={hidden || (!typed && supported) ? -1 : 0}>
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M5 12h14M13 6l6 6-6 6" />
-            </svg>
+            <Go />
           </button>
         </div>
       </div>

@@ -2,6 +2,8 @@ import { HelperAccept } from "@/components/helper-accept";
 import { Masthead } from "@/components/masthead";
 import { cleanAsk, demoReward, money, sampleAsk, validInviteToken } from "@/lib/quest";
 
+export const metadata = { title: "OneAway · A favour, one hop away" };
+
 export default async function HelperPage({
   searchParams,
 }: {
@@ -14,17 +16,9 @@ export default async function HelperPage({
   const from = cleanAsk(params.from) || "Rayan";
   return (
     <>
-      <Masthead><span className="meta">{token ? "Demo invite" : "Demo preview"}</span></Masthead>
+      <Masthead><span className="mode">{token ? "Demo invite" : "Demo preview"}</span></Masthead>
       <main className="stub-shell" data-screen="helper">
-        <p className="kicker"><span className="signal" aria-hidden="true" /> {scout} vouched for {from}</p>
-        <article className="stub" aria-labelledby="ask-title">
-          <h1 className="display stub-title" id="ask-title">{ask}</h1>
-                    <dl className="stub-detail">
-            <div><dt>Where</dt><dd>Toronto · this week</dd></div>
-            <div><dt>Your share</dt><dd className="amount">{money(demoReward.helper)} CAD</dd></div>
-          </dl>
-          <HelperAccept token={token} />
-        </article>
+        <HelperAccept token={token} ask={ask} requester={from} scout={scout} where="Toronto · this week" share={`${money(demoReward.helper)} CAD`} />
       </main>
     </>
   );

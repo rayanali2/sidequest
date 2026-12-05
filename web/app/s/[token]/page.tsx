@@ -7,7 +7,7 @@ export default async function ScoutPage({ params }: { params: Promise<{ token: s
   const { token } = await params;
   return (
     <>
-      <Masthead><span className="meta">Scout</span></Masthead>
+      <Masthead />
       <main className="stub-shell" data-screen="scout">
         <ScoutLink token={token} />
       </main>

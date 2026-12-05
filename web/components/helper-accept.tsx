@@ -1,12 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { type CheckInStatus as CheckIn, InviteCard, type InviteStatus as Status, PinStep } from "@/components/invite-card";
 import type { DemoMode } from "@/lib/quest";
 import { useHydrated } from "@/lib/hydrated";
 import { useKeepAwake } from "@/lib/wake-lock";
-
-type Status = "ready" | "pending" | "accepted" | "closed" | "error";
-type CheckIn = "idle" | "pending" | "wrong" | "done" | "error";
 
 /** A reload must not lose a yes that already went through, so the phone remembers it for this invite. */
 function memoryKey(token: string) {
@@ -31,7 +29,14 @@ function remember(token: string, value: DemoMode | "done" | "tapped") {
   try { window.localStorage.setItem(memoryKey(token), value); } catch { /* optional */ }
 }
 
-export function HelperAccept({ token }: { token?: string }) {
+export function HelperAccept({ token, ask, requester, scout, where, share }: {
+  token?: string;
+  ask: string;
+  requester: string;
+  scout: string;
+  where: string;
+  share: string;
+}) {
   const [status, setStatus] = useState<Status>("ready");
   const [mode, setMode] = useState<DemoMode>("simulated");
   const [checkIn, setCheckIn] = useState<CheckIn>("idle");
@@ -105,7 +110,7 @@ export function HelperAccept({ token }: { token?: string }) {
     }
   }
 
-  const labels = {
+  const notes: Record<Status, string> = {
     ready: "",
     pending: "",
     accepted: "",
@@ -115,39 +120,26 @@ export function HelperAccept({ token }: { token?: string }) {
   const needsPin = status === "accepted" && mode === "human" && Boolean(token);
 
   return (
-    <>
-      <button className="button" data-accepted={status === "accepted"} type="button" onClick={accept} disabled={!ready || ["pending", "accepted", "closed"].includes(status)}>
-        {status === "accepted" ? "You’re in" : status === "pending" ? "Saying yes" : "Yes, I’ll help"}
-        <span aria-hidden="true">{status === "accepted" ? "✓" : "↗"}</span>
-      </button>
-      {labels[status] && <p className="helper-text" role="status">{labels[status]}</p>}
-      {needsPin && (
-        <form className="pin-form" data-checkin={checkIn} onSubmit={(event) => { event.preventDefault(); void sendPin(); }}>
-          <label className="sr-only" htmlFor="pin">PIN from the requester</label>
-          <input
-            id="pin"
-            className="pin-input"
-            name="pin"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            pattern="[0-9]{6}"
-            maxLength={6}
-            placeholder="PIN"
-            value={pin}
-            disabled={checkIn === "done" || checkIn === "pending"}
-            onChange={(event) => {
-              setPin(event.target.value.replace(/\D/g, "").slice(0, 6));
-              if (checkIn === "wrong" || checkIn === "error") setCheckIn("idle");
-            }}
-          />
-          <button className="button" data-accepted={checkIn === "done"} type="submit" disabled={pin.length !== 6 || checkIn === "pending" || checkIn === "done"}>
-            {checkIn === "done" ? "Checked in" : checkIn === "pending" ? "Checking" : "Check in"}
-            <span aria-hidden="true">{checkIn === "done" ? "✓" : "↗"}</span>
-          </button>
-          {checkIn === "wrong" && <p className="helper-text" role="alert">That PIN is wrong.</p>}
-          {checkIn === "error" && <p className="helper-text" role="alert">Didn’t go through. Try again.</p>}
-        </form>
+    <InviteCard
+      ask={ask}
+      line={`${scout} vouched for ${requester}.`}
+      requester={requester}
+      scout={scout}
+      where={where}
+      share={share}
+      status={status}
+      ready={ready}
+      note={notes[status]}
+      onAccept={accept}
+      pinStep={needsPin && (
+        <PinStep
+          pin={pin}
+          state={checkIn}
+          from={requester}
+          onChange={(value) => { setPin(value); if (checkIn === "wrong" || checkIn === "error") setCheckIn("idle"); }}
+          onSubmit={() => void sendPin()}
+        />
       )}
-    </>
+    />
   );
 }

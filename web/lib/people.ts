@@ -1,6 +1,8 @@
 /**
- * Faces for the run screen. A person is a photo when the scenario names one in web/public/people/,
- * otherwise a refined monochrome monogram portrait drawn here. Nobody's photo is fetched from anywhere else.
+ * Faces. A person is a photo when the scenario names one in web/public/people/, otherwise a monogram
+ * portrait drawn here. Both go through the same treatment (square crop, levelled exposure, a two-tone
+ * grade from the palette, grain, a soft edge) so any mix of photos and monograms reads as one set.
+ * Nobody's photo is fetched from anywhere else.
  */
 
 export interface FacePerson {
@@ -13,10 +15,6 @@ export interface FacePerson {
 const photoName = /^[\w.-]{1,80}\.(jpe?g|png|webp|avif)$/i;
 
 /** Only a plain file name under /people/ is accepted, so a scenario cannot point the browser elsewhere. */
-export function photoUrl(photo: string | undefined) {
-  return photo && photoName.test(photo) ? `/people/${photo}` : undefined;
-}
-
 export function validPhoto(photo: unknown): photo is string {
   return typeof photo === "string" && photoName.test(photo);
 }
@@ -49,15 +47,24 @@ export function seeded(seed: number) {
   };
 }
 
-// Cool and warm greys, all low in chroma. A monochrome set reads as one family on the dark field.
-const tones = [
-  ["#4b4f47", "#1b1d19"],
-  ["#4d4a44", "#1d1b18"],
-  ["#434a4c", "#171b1c"],
-  ["#4a4650", "#1b191e"],
-  ["#4c4e41", "#1c1d16"],
-  ["#454b46", "#161a17"],
-];
+/** The two-tone grade every face shares: palette black, a warm grey-green, and the bone foreground. */
+export const grade = {
+  shadow: [11, 13, 10],
+  mid: [124, 123, 110],
+  light: [246, 247, 240],
+  /** How much of a photo's own colour survives the grade: enough for warmth, never enough to clash. */
+  colour: 0.13,
+  grain: 0.075,
+} as const;
+
+/** Where the face is in a photo, as fractions of its width and height, and how tightly to crop. */
+export interface Crop {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+const defaultCrop: Crop = { x: 0.5, y: 0.4, zoom: 1 };
 
 function circle(ctx: CanvasRenderingContext2D, size: number) {
   ctx.beginPath();
@@ -66,36 +73,51 @@ function circle(ctx: CanvasRenderingContext2D, size: number) {
   ctx.clip();
 }
 
+// Six grounds, all low in chroma, so a row of monograms varies without leaving the family.
+const grounds = [
+  ["#565b4f", "#151812"],
+  ["#5a564d", "#181612"],
+  ["#4d5557", "#121617"],
+  ["#55515a", "#161419"],
+  ["#585b49", "#16180f"],
+  ["#4e5750", "#111512"],
+];
+
 function backdrop(ctx: CanvasRenderingContext2D, size: number, rand: () => number) {
-  const [light, dark] = tones[Math.floor(rand() * tones.length)];
-  const gradient = ctx.createRadialGradient(size * 0.34, size * 0.26, size * 0.04, size * 0.5, size * 0.5, size * 0.78);
+  const [light, dark] = grounds[Math.floor(rand() * grounds.length)];
+  const gradient = ctx.createRadialGradient(size * 0.36, size * 0.24, size * 0.03, size * 0.5, size * 0.52, size * 0.8);
   gradient.addColorStop(0, light);
   gradient.addColorStop(1, dark);
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, size, size);
 }
 
-function hairline(ctx: CanvasRenderingContext2D, size: number, alpha: number) {
-  ctx.save();
-  ctx.strokeStyle = `rgba(244,245,237,${alpha})`;
-  ctx.lineWidth = Math.max(1, size / 220);
+/** The finish every face ends with: a darkened edge, fine grain and one hairline just inside the rim. */
+function finish(ctx: CanvasRenderingContext2D, size: number, edge: number, grainAlpha: number, line: number) {
+  const shade = ctx.createRadialGradient(size / 2, size * 0.46, size * 0.26, size / 2, size / 2, size * 0.54);
+  shade.addColorStop(0, "rgba(0,0,0,0)");
+  shade.addColorStop(1, `rgba(0,0,0,${edge})`);
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, size, size);
+  grain(ctx, size, grainAlpha);
+  ctx.strokeStyle = `rgba(244,245,237,${line})`;
+  ctx.lineWidth = Math.max(1, size / 240);
   ctx.beginPath();
-  ctx.arc(size / 2, size / 2, size * 0.455, 0, Math.PI * 2);
+  ctx.arc(size / 2, size / 2, size * 0.468, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.restore();
 }
 
-let grainPattern: CanvasPattern | null | undefined;
+let grainTile: HTMLCanvasElement | null | undefined;
 
-/** Fine film grain, tiled over every portrait so the flat gradients read as photographed. */
+/** Fine film grain, tiled over every face so gradients and photos share one surface. */
 function grain(ctx: CanvasRenderingContext2D, size: number, alpha: number) {
-  if (grainPattern === undefined) {
+  if (grainTile === undefined) {
     const tile = document.createElement("canvas");
-    tile.width = 96;
-    tile.height = 96;
+    tile.width = 128;
+    tile.height = 128;
     const tctx = tile.getContext("2d");
     if (tctx) {
-      const image = tctx.createImageData(96, 96);
+      const image = tctx.createImageData(128, 128);
       const noise = seeded(7);
       for (let i = 0; i < image.data.length; i += 4) {
         const v = noise() > 0.5 ? 255 : 0;
@@ -103,50 +125,56 @@ function grain(ctx: CanvasRenderingContext2D, size: number, alpha: number) {
         image.data[i + 3] = Math.floor(noise() * 255);
       }
       tctx.putImageData(image, 0, 0);
-      grainPattern = ctx.createPattern(tile, "repeat");
-    } else grainPattern = null;
+      grainTile = tile;
+    } else grainTile = null;
   }
-  if (!grainPattern) return;
+  if (!grainTile) return;
+  const pattern = ctx.createPattern(grainTile, "repeat");
+  if (!pattern) return;
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.fillStyle = grainPattern;
+  ctx.globalCompositeOperation = "overlay";
+  ctx.fillStyle = pattern;
   ctx.fillRect(0, 0, size, size);
   ctx.restore();
 }
 
 /**
- * A head-and-shoulders figure painted small and scaled up, so it falls softly out of focus.
+ * A head and shoulders painted very small and scaled up, so it falls out of focus.
  * The field is a crowd you cannot yet tell apart; the people the agent picks are the ones that come into focus.
  */
 function softFigure(ctx: CanvasRenderingContext2D, size: number, rand: () => number, strength: number) {
-  const n = 44;
+  const n = 30;
   const tiny = document.createElement("canvas");
   tiny.width = n;
   tiny.height = n;
   const t = tiny.getContext("2d");
   if (!t) return;
-  const headW = n * (0.15 + rand() * 0.05);
-  const headH = n * (0.18 + rand() * 0.05);
+  const headW = n * (0.15 + rand() * 0.04);
+  const headH = n * (0.185 + rand() * 0.04);
   const headY = n * (0.4 + rand() * 0.05);
-  const shoulder = n * (0.34 + rand() * 0.1);
-  const lean = (rand() - 0.5) * n * 0.1;
+  const shoulder = n * (0.33 + rand() * 0.1);
+  const lean = (rand() - 0.5) * n * 0.12;
   const warm = rand() > 0.5;
-  const body = t.createLinearGradient(0, n * 0.55, 0, n);
-  body.addColorStop(0, warm ? "rgba(236,226,208,0.78)" : "rgba(214,226,232,0.78)");
-  body.addColorStop(1, "rgba(200,206,196,0.18)");
+  const body = t.createLinearGradient(0, n * 0.56, 0, n);
+  body.addColorStop(0, warm ? "rgba(226,220,204,0.7)" : "rgba(208,220,222,0.7)");
+  body.addColorStop(1, "rgba(190,198,184,0.12)");
   t.fillStyle = body;
   t.beginPath();
-  t.ellipse(n / 2 + lean * 0.4, n * 1.05, shoulder, n * 0.34, 0, 0, Math.PI * 2);
+  t.ellipse(n / 2 + lean * 0.4, n * 1.06, shoulder, n * 0.36, 0, 0, Math.PI * 2);
   t.fill();
-  t.fillRect(n / 2 - headW * 0.36 + lean * 0.6, headY + headH * 0.6, headW * 0.72, n * 0.2);
-  t.fillStyle = warm ? "rgba(246,238,224,0.95)" : "rgba(232,240,244,0.95)";
+  t.fillRect(n / 2 - headW * 0.34 + lean * 0.6, headY + headH * 0.6, headW * 0.68, n * 0.2);
+  const skin = t.createRadialGradient(n / 2 + lean - headW * 0.3, headY - headH * 0.3, 0, n / 2 + lean, headY, headH * 1.2);
+  skin.addColorStop(0, warm ? "rgba(250,244,230,0.96)" : "rgba(236,244,246,0.96)");
+  skin.addColorStop(1, warm ? "rgba(196,186,166,0.8)" : "rgba(176,190,192,0.8)");
+  t.fillStyle = skin;
   t.beginPath();
   t.ellipse(n / 2 + lean, headY, headW, headH, 0, 0, Math.PI * 2);
   t.fill();
-  if (rand() > 0.4) {
-    t.fillStyle = "rgba(14,15,13,0.55)";
+  if (rand() > 0.35) {
+    t.fillStyle = `rgba(12,14,11,${0.35 + rand() * 0.3})`;
     t.beginPath();
-    t.ellipse(n / 2 + lean, headY - headH * 0.38, headW * 1.08, headH * 0.78, 0, Math.PI, Math.PI * 2);
+    t.ellipse(n / 2 + lean, headY - headH * 0.34, headW * 1.1, headH * 0.8, 0, Math.PI, Math.PI * 2);
     t.fill();
   }
   ctx.save();
@@ -165,40 +193,49 @@ function softFigure(ctx: CanvasRenderingContext2D, size: number, rand: () => num
   ctx.restore();
 }
 
-function lighting(ctx: CanvasRenderingContext2D, size: number, rand: () => number) {
-  const side = rand() > 0.5 ? 0.2 : 0.8;
-  const light = ctx.createRadialGradient(size * side, size * 0.18, 0, size * side, size * 0.18, size * 0.8);
-  light.addColorStop(0, "rgba(244,245,237,0.13)");
+function keyLight(ctx: CanvasRenderingContext2D, size: number, rand: () => number) {
+  const side = rand() > 0.5 ? 0.22 : 0.78;
+  const light = ctx.createRadialGradient(size * side, size * 0.16, 0, size * side, size * 0.16, size * 0.82);
+  light.addColorStop(0, "rgba(244,245,237,0.14)");
   light.addColorStop(1, "rgba(244,245,237,0)");
   ctx.fillStyle = light;
   ctx.fillRect(0, 0, size, size);
-  const shade = ctx.createRadialGradient(size / 2, size / 2, size * 0.3, size / 2, size / 2, size * 0.56);
-  shade.addColorStop(0, "rgba(0,0,0,0)");
-  shade.addColorStop(1, "rgba(0,0,0,0.5)");
-  ctx.fillStyle = shade;
-  ctx.fillRect(0, 0, size, size);
 }
 
-/** A monogram portrait: a soft figure under studio light, and the person's initials in a serif. */
+const serifFallback = `"Iowan Old Style", "Palatino Linotype", Georgia, serif`;
+let serif: string | undefined;
+
+/** The display serif, read from the page's own token so the canvas and the type agree. */
+export function monogramFont() {
+  if (serif === undefined) {
+    const token = typeof document === "undefined" ? "" : getComputedStyle(document.documentElement).getPropertyValue("--font-display").trim();
+    serif = token || serifFallback;
+  }
+  return serif;
+}
+
+/** A monogram portrait: the person's initials set in the display serif on a lit, grained ground. */
 export function drawMonogram(ctx: CanvasRenderingContext2D, size: number, name: string) {
   const rand = seeded(hash(name));
   ctx.save();
   circle(ctx, size);
   backdrop(ctx, size, rand);
-  softFigure(ctx, size, rand, 0.3);
-  lighting(ctx, size, rand);
+  keyLight(ctx, size, rand);
   const letters = initials(name);
-  ctx.fillStyle = "rgba(244,245,237,0.94)";
+  const fontSize = size * (letters.length > 1 ? 0.38 : 0.48);
+  ctx.font = `400 ${fontSize}px ${monogramFont()}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
-  const fontSize = size * (letters.length > 1 ? 0.36 : 0.46);
-  ctx.font = `400 ${fontSize}px "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif`;
-  ctx.shadowColor = "rgba(0,0,0,0.35)";
-  ctx.shadowBlur = size * 0.04;
-  ctx.fillText(letters, size / 2, size * 0.5 + fontSize * 0.33);
-  ctx.shadowBlur = 0;
-  grain(ctx, size, 0.07);
-  hairline(ctx, size, 0.16);
+  // Optical centre: capitals sit on the baseline with no descender, so the baseline goes a little below centre.
+  const metrics = ctx.measureText(letters);
+  const capHeight = metrics.actualBoundingBoxAscent || fontSize * 0.68;
+  ctx.fillStyle = "rgba(246,247,240,0.94)";
+  ctx.shadowColor = "rgba(0,0,0,0.4)";
+  ctx.shadowBlur = size * 0.05;
+  ctx.shadowOffsetY = size * 0.012;
+  ctx.fillText(letters, size / 2, size / 2 + capHeight / 2);
+  ctx.shadowColor = "transparent";
+  finish(ctx, size, 0.46, grade.grain, 0.18);
   ctx.restore();
 }
 
@@ -208,27 +245,85 @@ export function drawSilhouette(ctx: CanvasRenderingContext2D, size: number, seed
   ctx.save();
   circle(ctx, size);
   backdrop(ctx, size, rand);
-  softFigure(ctx, size, rand, 0.62 + rand() * 0.3);
-  lighting(ctx, size, rand);
-  grain(ctx, size, 0.1);
-  hairline(ctx, size, 0.09);
+  softFigure(ctx, size, rand, 0.5 + rand() * 0.32);
+  keyLight(ctx, size, rand);
+  finish(ctx, size, 0.52, grade.grain + 0.03, 0.08);
   ctx.restore();
 }
 
-export function drawPhoto(ctx: CanvasRenderingContext2D, size: number, image: HTMLImageElement) {
+/**
+ * A photo, treated. The crop is a square around the face; the exposure is levelled from the photo's
+ * own histogram so a dim phone shot and a bright studio shot land at the same brightness; the tones
+ * are mapped onto the palette with a little of the original colour left in.
+ */
+export function drawPhoto(
+  ctx: CanvasRenderingContext2D,
+  size: number,
+  image: CanvasImageSource,
+  width: number,
+  height: number,
+  crop: Crop = defaultCrop,
+) {
+  const side = Math.min(width, height) / Math.max(1, crop.zoom);
+  const sx = Math.min(width - side, Math.max(0, width * crop.x - side / 2));
+  const sy = Math.min(height - side, Math.max(0, height * crop.y - side * 0.46));
   ctx.save();
   circle(ctx, size);
-  const side = Math.min(image.naturalWidth, image.naturalHeight);
-  const sx = (image.naturalWidth - side) / 2;
-  // Favour the upper part of a portrait, where the face is.
-  const sy = (image.naturalHeight - side) * 0.3;
+  ctx.imageSmoothingQuality = "high";
   ctx.drawImage(image, sx, sy, side, side, 0, 0, size, size);
-  const edge = ctx.createRadialGradient(size / 2, size / 2, size * 0.36, size / 2, size / 2, size * 0.52);
-  edge.addColorStop(0, "rgba(0,0,0,0)");
-  edge.addColorStop(1, "rgba(0,0,0,0.34)");
-  ctx.fillStyle = edge;
-  ctx.fillRect(0, 0, size, size);
-  hairline(ctx, size, 0.16);
+  ctx.restore();
+
+  let pixels: ImageData | undefined;
+  try { pixels = ctx.getImageData(0, 0, size, size); } catch { /* a tainted canvas keeps the plain crop */ }
+  if (pixels) {
+    const data = pixels.data;
+    const histogram = new Uint32Array(256);
+    let counted = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 200) continue;
+      histogram[Math.round(0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2])]++;
+      counted++;
+    }
+    // Black and white points at the 1.5th and 98.5th percentiles, then a gamma that puts the mean near the middle.
+    let low = 0;
+    let high = 255;
+    let seen = 0;
+    for (let v = 0; v < 256; v++) { seen += histogram[v]; if (seen >= counted * 0.015) { low = v; break; } }
+    seen = 0;
+    for (let v = 255; v >= 0; v--) { seen += histogram[v]; if (seen >= counted * 0.015) { high = v; break; } }
+    const span = Math.max(40, high - low);
+    let mean = 0;
+    for (let v = 0; v < 256; v++) mean += histogram[v] * Math.min(1, Math.max(0, (v - low) / span));
+    mean = counted ? mean / counted : 0.5;
+    const gamma = Math.min(1.7, Math.max(0.6, Math.log(0.44) / Math.log(Math.min(0.95, Math.max(0.05, mean)))));
+    const curve = new Float32Array(256);
+    for (let v = 0; v < 256; v++) {
+      const t = Math.pow(Math.min(1, Math.max(0, (v - low) / span)), gamma);
+      // A gentle S, so faces keep their shape after the levels move.
+      curve[v] = t * t * (3 - 2 * t) * 0.35 + t * 0.65;
+    }
+    const { shadow, mid, light, colour } = grade;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] === 0) continue;
+      const r = curve[data[i]];
+      const g = curve[data[i + 1]];
+      const b = curve[data[i + 2]];
+      const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      const upper = l > 0.5;
+      const k = upper ? (l - 0.5) * 2 : l * 2;
+      const from = upper ? mid : shadow;
+      const to = upper ? light : mid;
+      for (let c = 0; c < 3; c++) {
+        const duo = from[c] + (to[c] - from[c]) * k;
+        const own = (l + ((c === 0 ? r : c === 1 ? g : b) - l) * 0.6) * 255;
+        data[i + c] = duo + (own - duo) * colour;
+      }
+    }
+    ctx.putImageData(pixels, 0, 0);
+  }
+  ctx.save();
+  circle(ctx, size);
+  finish(ctx, size, 0.4, grade.grain, 0.18);
   ctx.restore();
 }
 
@@ -263,23 +358,93 @@ function loadPhoto(url: string) {
   return pending;
 }
 
+interface Roster {
+  photos: string[];
+  crops: Record<string, Crop>;
+}
+
+let roster: Promise<Roster> | undefined;
+
+/** The photos in /people/ and their optional crop hints, asked for once (app/api/people). */
+function loadRoster() {
+  roster ??= fetch("/api/people", { cache: "no-store" })
+    .then((response) => (response.ok ? response.json() : {}))
+    .then((body: { photos?: unknown; crops?: unknown }) => {
+      const photos = Array.isArray(body.photos) ? body.photos.filter(validPhoto) : [];
+      const crops: Record<string, Crop> = {};
+      if (body.crops && typeof body.crops === "object") {
+        for (const [name, value] of Object.entries(body.crops as Record<string, unknown>)) {
+          if (!photoName.test(name) || !value || typeof value !== "object") continue;
+          const row = value as Record<string, unknown>;
+          const num = (v: unknown, fallback: number, min: number, max: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback);
+          crops[name] = { x: num(row.x, defaultCrop.x, 0, 1), y: num(row.y, defaultCrop.y, 0, 1), zoom: num(row.zoom, 1, 1, 4) };
+        }
+      }
+      return { photos, crops };
+    })
+    .catch(() => ({ photos: [], crops: {} }));
+  return roster;
+}
+
+const slug = (value: string) => value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
 /**
- * A portrait sprite for one person. It is a monogram at once; when a photo is named and loads,
- * `onPhoto` receives the replacement so the screen can swap it in.
+ * The photo for a person: the file the scenario names, else a file named after them
+ * ("rythm-panchal.jpg", then "rythm.jpg"). So dropping a photo in the folder is enough.
  */
-export function portrait(person: FacePerson, size: number, onPhoto?: (sprite: HTMLCanvasElement) => void) {
+export function photoFor(person: FacePerson, photos: string[]) {
+  if (validPhoto(person.photo) && photos.includes(person.photo)) return person.photo;
+  const full = slug(person.name);
+  const first = slug(person.name.trim().split(/\s+/)[0] ?? "");
+  const stem = (file: string) => file.replace(/\.[^.]+$/, "").toLowerCase();
+  return photos.find((file) => full && stem(file) === full) ?? photos.find((file) => first && stem(file) === first);
+}
+
+let fonts: Promise<unknown> | undefined;
+let fontsReady = false;
+
+/** The monogram is set in the display serif, so wait for it once and redraw. */
+function loadFonts() {
+  fonts ??= (typeof document !== "undefined" && document.fonts ? document.fonts.load(`400 64px ${monogramFont()}`, "RP") : Promise.resolve())
+    .catch(() => undefined)
+    .then(() => { fontsReady = true; });
+  return fonts;
+}
+
+/**
+ * A portrait sprite for one person. It is a monogram at once; `onUpdate` receives a replacement when
+ * the display font arrives, and again when a named photo loads, so the screen can swap it in.
+ */
+export function portrait(person: FacePerson, size: number, onUpdate?: (sprite: HTMLCanvasElement) => void) {
   const canvas = blank(size);
   const ctx = canvas.getContext("2d");
   if (ctx) drawMonogram(ctx, size, person.name);
-  const url = photoUrl(person.photo);
-  if (url && onPhoto) {
-    void loadPhoto(url).then((image) => {
-      if (!image) return;
+  let photographed = false;
+  if (!fontsReady && onUpdate) {
+    void loadFonts().then(() => {
+      if (photographed) return;
       const next = blank(size);
       const nextCtx = next.getContext("2d");
       if (!nextCtx) return;
-      drawPhoto(nextCtx, size, image);
-      onPhoto(next);
+      drawMonogram(nextCtx, size, person.name);
+      onUpdate(next);
+    });
+  }
+  if (onUpdate) {
+    void loadRoster().then(async ({ photos, crops }) => {
+      const file = photoFor(person, photos);
+      const image = file ? await loadPhoto(`/people/${file}`) : null;
+      if (!file || !image) return;
+      // Graded on a readable canvas, then copied to a plain one so the field draws it from the GPU.
+      const work = blank(size);
+      const workCtx = work.getContext("2d", { willReadFrequently: true });
+      const next = blank(size);
+      const nextCtx = next.getContext("2d");
+      if (!workCtx || !nextCtx) return;
+      photographed = true;
+      drawPhoto(workCtx, size, image, image.naturalWidth, image.naturalHeight, crops[file]);
+      nextCtx.drawImage(work, 0, 0);
+      onUpdate(next);
     });
   }
   return canvas;

@@ -58,6 +58,12 @@ function acts(value: unknown): Act[] {
   });
 }
 
+/** The scenario names a photo by its public path (/people/x.jpg); the screens know it by file name. */
+function photoFile(value: unknown): string | undefined {
+  const file = text(value).replace(/^\/?people\//, "");
+  return validPhoto(file) ? file : undefined;
+}
+
 function candidates(evidence: Record<string, unknown>, role: Candidate["role"]): Candidate[] {
   const chosen = text(record(evidence.chosen).name);
   const ranked = Array.isArray(evidence.ranked) ? evidence.ranked.map(record) : [];
@@ -70,9 +76,15 @@ function candidates(evidence: Record<string, unknown>, role: Candidate["role"]):
     rank: index + 1,
     evidence: reasonFor(person),
     detail: [text(person.role), text(person.company)].filter(Boolean).map((part) => part.replace(/^./, (letter) => letter.toUpperCase())).join(" · "),
-    photo: validPhoto(person.photo) ? person.photo : undefined,
+    photo: photoFile(person.photo),
     score: typeof person.score === "number" ? person.score : undefined,
   }));
+}
+
+/** The agent writes a drafted line as "Name: words". On screen the face already says who is speaking. */
+function spoken(line: string, speaker: string): string {
+  const prefix = speaker.trim().toLowerCase() + ":";
+  return speaker && line.trim().toLowerCase().startsWith(prefix) ? line.trim().slice(prefix.length).trim() : line;
 }
 
 function cents(value: unknown): number {
@@ -168,7 +180,7 @@ export function createFrameMapper(): FrameMapper {
             invite: token,
             via: via(evidence.via),
             requester,
-            vouch: text(evidence.vouch) || undefined,
+            vouch: spoken(text(evidence.vouch), scout) || undefined,
             message: text(evidence.message) || undefined,
             acts: acts(evidence.acts),
             mode,
@@ -178,7 +190,7 @@ export function createFrameMapper(): FrameMapper {
       }
       case "accept": {
         const model = evidence.actor === "model";
-        return { event: { kind: "helper_accepted", helper, by: model ? "demo" : "phone", line: model ? text(payload.summary) || undefined : undefined } };
+        return { event: { kind: "helper_accepted", helper, by: model ? "demo" : "phone", line: model ? spoken(text(payload.summary), helper) || undefined : undefined } };
       }
       case "checkin":
         return { event: { kind: "check_in_confirmed", method: evidence.method === "QR" ? "QR" : "PIN" } };
