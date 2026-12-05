@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { loadStripe, type Elements, type PaymentElement, type Stripe } from "@/lib/stripe-js";
 import { InviteQr } from "@/components/invite-qr";
 import "./requester-actions.css";
 
@@ -237,6 +238,7 @@ export function HoldReward({ questId, split, onHeld, onDropped }: {
 }) {
   const [step, setStep] = useState<"idle" | "busy">("idle");
   const [note, setNote] = useState("");
+  const [paying, setPaying] = useState(false);
   const busy = useRef(false);
   const total = `${cad(split.total_cents, split.currency)} ${split.currency}`;
 
@@ -274,21 +276,119 @@ export function HoldReward({ questId, split, onHeld, onDropped }: {
   }
 
   return (
-    <aside className="handoff hold" aria-label="Hold the reward">
+    <aside className="handoff hold" aria-label="Hold the reward" data-paying={paying}>
       <p className="handoff-title">Hold {total} for this quest</p>
       <p className="checkin-note">
         {cad(split.helper_cents, split.currency)} to your Helper and {cad(split.scout_cents, split.currency)} to your Scout, only if you both confirm it happened.
         Released if it’s cancelled or expires.
       </p>
-      <button className="checkin-confirm" type="button" disabled={step === "busy"} onClick={() => void hold("pm_card_visa")}>
-        {step === "busy" ? "Holding" : "Hold the reward"}
-      </button>
+      {!paying && (
+        <>
+          <button className="checkin-confirm" type="button" disabled={step === "busy"} onClick={() => void hold("pm_card_visa")}>
+            {step === "busy" ? "Holding" : "Hold the reward"}
+          </button>
+          <p className="checkin-note django-only">Stripe test mode: a test card, not a real payment.</p>
+        </>
+      )}
       {note && <p className="checkin-note" role="alert">{note}</p>}
-      <p className="checkin-note django-only">Stripe test mode: a test card, not a real payment.</p>
+      {paying ? (
+        <CardForm questId={questId} total={total} onHeld={async () => {
+          const started = await ask(questId, "run").catch(() => ({ status: 0, data: null }));
+          if (started.data) onHeld();
+          else setNote("The hold is in, but the quest didn’t start. Try again.");
+        }} onClose={() => setPaying(false)} />
+      ) : null}
       <div className="hold-row">
-        <button type="button" disabled={step === "busy"} onClick={() => void hold("pm_card_chargeDeclined")}>Try a declined card</button>
+        {!paying && <button type="button" disabled={step === "busy"} onClick={() => { setNote(""); setPaying(true); }}>Enter a card</button>}
+        {!paying && <button type="button" disabled={step === "busy"} onClick={() => void hold("pm_card_chargeDeclined")}>Try a declined card</button>}
         <button type="button" disabled={step === "busy"} onClick={() => void drop()}>Not now</button>
       </div>
     </aside>
+  );
+}
+
+/**
+ * Stripe's own card form (Payment Element, test mode), for holding the reward on a card someone types in:
+ * 4242 4242 4242 4242, or 4000 0025 0000 3155 to see the bank's check. Card details go straight to
+ * Stripe; this page never sees them. The hold is confirmed here, and the backend reads it back from
+ * Stripe before anyone is asked.
+ */
+function CardForm({ questId, total, onHeld, onClose }: { questId: string; total: string; onHeld: () => Promise<void>; onClose: () => void }) {
+  const mount = useRef<HTMLDivElement>(null);
+  const form = useRef<{ stripe: Stripe; elements: Elements } | null>(null);
+  const [state, setState] = useState<"loading" | "ready" | "busy" | "unavailable">("loading");
+  const [note, setNote] = useState("");
+
+  useEffect(() => {
+    let live = true;
+    let element: PaymentElement | undefined;
+    (async () => {
+      const started = await ask(questId, "card").catch(() => ({ status: 0, data: null }));
+      const secret = typeof started.data?.client_secret === "string" ? started.data.client_secret : "";
+      const key = typeof started.data?.publishable_key === "string" ? started.data.publishable_key : "";
+      if (!live) return;
+      if (!secret || !key) {
+        setState("unavailable");
+        return setNote(key ? "Couldn’t start the card form. Try again." : "The card form isn’t set up here (no Stripe publishable key). Use the test card above.");
+      }
+      try {
+        const stripe = await loadStripe(key);
+        if (!live || !mount.current) return;
+        const style = getComputedStyle(document.documentElement);
+        const color = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
+        const elements = stripe.elements({
+          clientSecret: secret,
+          appearance: {
+            theme: "night",
+            variables: {
+              colorPrimary: color("--accent", "#d4f28c"),
+              colorBackground: color("--surface", "#141512"),
+              colorText: color("--foreground", "#f4f5ed"),
+              borderRadius: "12px",
+            },
+          },
+        });
+        // Card only, and no offer to save details with Stripe's Link: one short form.
+        element = elements.create("payment", { layout: "tabs", wallets: { link: "never", applePay: "never", googlePay: "never" } });
+        element.on("ready", () => live && setState("ready"));
+        element.mount(mount.current);
+        form.current = { stripe, elements };
+      } catch (error) {
+        if (live) { setState("unavailable"); setNote(error instanceof Error ? error.message : "Stripe couldn’t be loaded."); }
+      }
+    })();
+    return () => { live = false; element?.destroy(); };
+  }, [questId]);
+
+  async function submit() {
+    const current = form.current;
+    if (!current || state !== "ready") return;
+    setState("busy");
+    setNote("");
+    const checked = await current.elements.submit();
+    if (checked.error) { setState("ready"); return setNote(checked.error.message ?? "Check the card details."); }
+    // A bank check (3-D Secure) opens over this page; nothing navigates away unless the card needs it.
+    const result = await current.stripe.confirmPayment({
+      elements: current.elements,
+      redirect: "if_required",
+      confirmParams: { return_url: window.location.href },
+    });
+    if (result.error) { setState("ready"); return setNote(`${result.error.message ?? "The card was declined."} Nothing was held.`); }
+    if (result.paymentIntent?.status !== "requires_capture") { setState("ready"); return setNote("The card wasn’t held. Try again."); }
+    await onHeld();
+    setState("ready");
+  }
+
+  return (
+    <form className="card-form" aria-label="Card" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+      <div ref={mount} className="card-element" data-state={state} />
+      {state === "loading" && <p className="checkin-note" role="status">Opening Stripe…</p>}
+      {state !== "unavailable" && (
+        <button className="checkin-confirm" type="submit" disabled={state !== "ready"}>{state === "busy" ? "Holding" : `Hold ${total}`}</button>
+      )}
+      {note && <p className="checkin-note" role="alert">{note}</p>}
+      <p className="checkin-note">Card details go to Stripe, not to OneAway. Test mode: use 4242 4242 4242 4242.</p>
+      <div className="hold-row"><button type="button" onClick={onClose} disabled={state === "busy"}>Back</button></div>
+    </form>
   );
 }
