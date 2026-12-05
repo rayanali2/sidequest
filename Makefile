@@ -1,6 +1,6 @@
 # Same commands for everyone. Run `make help` for the list.
 .DEFAULT_GOAL := help
-.PHONY: help install backend timeouts web migrate test ios contract up down reset logs check-secrets lint fmt seed reseed
+.PHONY: help install backend timeouts web migrate test ios contract up down reset logs check-secrets lint fmt seed reseed smoke
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -16,6 +16,9 @@ reset: ## Wipe the database and start fresh (between rehearsals)
 
 logs: ## Follow logs from the Docker stack
 	docker compose logs -f
+
+smoke: ## Headless human-mode run on the agent stack: requester, Helper and Scout contexts, real clicks (needs Chrome; builds web once)
+	cd web && npm run smoke
 
 check-secrets: ## Fail if backend-only keys leak into web/ or ios/
 	./scripts/check-secrets.sh

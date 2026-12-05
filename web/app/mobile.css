@@ -19,9 +19,8 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .pin-dock { bottom: calc(clamp(5rem, 14vh, 8rem) + env(safe-area-inset-bottom, 0px)); }
 .rail { bottom: calc(clamp(1.25rem, 4vh, 2.25rem) + env(safe-area-inset-bottom, 0px)); }
 
-/* The two header toggles draw 32px; their touch area is 44px. */
-.loop-toggle, .voice-toggle { position: relative; }
-.loop-toggle::before, .voice-toggle::before { content: ""; position: absolute; inset: -0.375rem; }
+/* The two header toggles draw 32px with a mouse; a finger gets 44px. */
+@media (pointer: coarse), (max-width: 47.99rem) { .masthead .loop-toggle, .masthead .voice-toggle { width: 2.75rem; height: 2.75rem; } }
 
 /* A touch screen has no hover: the last tapped control must not stay lit. */
 @media (hover: none) {

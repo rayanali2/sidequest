@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { DemoMode } from "@/lib/quest";
+import { useHydrated } from "@/lib/hydrated";
 import { useKeepAwake } from "@/lib/wake-lock";
 
 type Status = "ready" | "pending" | "accepted" | "closed" | "error";
@@ -37,6 +38,7 @@ export function HelperAccept({ token }: { token?: string }) {
   const [pin, setPin] = useState("");
   // A fast double tap lands before React has drawn the disabled button, so the guard is a ref.
   const sending = useRef(false);
+  const ready = useHydrated();
   useKeepAwake(status === "accepted" && checkIn !== "done");
 
   useEffect(() => {
@@ -114,7 +116,7 @@ export function HelperAccept({ token }: { token?: string }) {
 
   return (
     <>
-      <button className="button" data-accepted={status === "accepted"} type="button" onClick={accept} disabled={["pending", "accepted", "closed"].includes(status)}>
+      <button className="button" data-accepted={status === "accepted"} type="button" onClick={accept} disabled={!ready || ["pending", "accepted", "closed"].includes(status)}>
         {status === "accepted" ? "You’re in" : status === "pending" ? "Saying yes" : "Yes, I’ll help"}
         <span aria-hidden="true">{status === "accepted" ? "✓" : "↗"}</span>
       </button>

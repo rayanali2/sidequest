@@ -146,3 +146,70 @@ export function stopwatch() {
 export function table(laps) {
   return laps.map(({ name, ms }) => `  ${(ms / 1000).toFixed(1).padStart(6)} s  ${name}`).join("\n");
 }
+
+/** Requester types the ask and sends it; resolves with the Helper link the invite produced (agent stack). */
+export async function startAgentQuest(requester, origin, ask = "Need a camera operator for Saturday") {
+  await requester.goto(origin + "/", { waitUntil: "domcontentloaded" });
+  await requester.locator("#ask").fill(ask);
+  await requester.getByRole("button", { name: "Start" }).click();
+  const link = requester.getByRole("link", { name: /Helper link/ });
+  await link.waitFor({ timeout: 120000 });
+  return new URL(await link.getAttribute("href"), origin).toString();
+}
+
+/** What an iPhone Safari user would trip on, measured in the page: sideways scroll, small tap targets, inputs that make iOS zoom. */
+export async function phoneAudit(page) {
+  return page.evaluate(() => {
+    const small = [];
+    const zoomy = [];
+    for (const el of document.querySelectorAll("a, button, input, textarea, select, [role=button]")) {
+      const box = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      if (box.width === 0 || box.height === 0 || style.visibility === "hidden" || el.closest("[inert]")) continue;
+      const label = `${el.tagName.toLowerCase()} "${(el.textContent || el.getAttribute("aria-label") || el.id || "").trim().slice(0, 24)}"`;
+      // Inline links inside a sentence are exempt, as in WCAG 2.5.8; stand-alone controls need 44px.
+      const inline = el.tagName === "A" && el.closest("p, li") && getComputedStyle(el).display === "inline";
+      if (!inline && (box.height < 44 || box.width < 44)) small.push(`${label} ${Math.round(box.width)}x${Math.round(box.height)}`);
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && parseFloat(style.fontSize) < 16) zoomy.push(`${label} ${style.fontSize}`);
+    }
+    return {
+      sideways: document.documentElement.scrollWidth - window.innerWidth,
+      small,
+      zoomy,
+      viewportFit: /viewport-fit=cover/.test(document.querySelector("meta[name=viewport]")?.content ?? ""),
+    };
+  });
+}
+
+/** Chrome DevTools Protocol network throttling for one page: "slow-3g" is 400 kbit/s down and up with 400 ms of latency. */
+export async function throttle(page, preset) {
+  const client = await page.context().newCDPSession(page);
+  const presets = { "slow-3g": { latency: 400, downloadThroughput: (400 * 1024) / 8, uploadThroughput: (400 * 1024) / 8 }, none: { latency: 0, downloadThroughput: -1, uploadThroughput: -1 } };
+  await client.send("Network.enable");
+  await client.send("Network.emulateNetworkConditions", { offline: false, ...presets[preset] });
+  return client;
+}
+
+/**
+ * Django stack: the requester sends the ask, the Scout vouches and copies the Helper link. Resolves with the pages and the Helper link.
+ * `scout` and `helper` are phone pages already created by the caller.
+ */
+export async function startDjangoQuest(requester, scout, origin, { scoutOnly = false } = {}) {
+  await requester.goto(origin + "/", { waitUntil: "domcontentloaded" });
+  await requester.locator("#ask").fill("Need a camera operator for Saturday");
+  await requester.getByRole("button", { name: "Start" }).click();
+  const handoff = requester.locator('aside[aria-label="Scout link"] a.handoff-link');
+  await handoff.waitFor({ timeout: 120000 });
+  const scoutHref = new URL(await handoff.getAttribute("href"), origin).toString();
+  await scout.goto(scoutHref, { waitUntil: "domcontentloaded" });
+  await scout.locator("#vouch").waitFor({ timeout: 30000 });
+  if (scoutOnly) return { scoutHref };
+  await scout.locator("#vouch").fill("Great at this, and he owes me one.");
+  await scout.getByRole("button", { name: /^Vouch/ }).tap();
+  await scout.getByRole("button", { name: /Copy the link/ }).waitFor({ timeout: 30000 });
+  await scout.getByRole("button", { name: /Copy the link/ }).tap();
+  await scout.getByRole("button", { name: /Link copied|Sent/ }).waitFor({ timeout: 15000 });
+  let helperHref = await scout.evaluate(() => navigator.clipboard.readText()).catch(() => "");
+  if (!helperHref) helperHref = await scout.getByRole("link", { name: "Helper link" }).getAttribute("href");
+  return { scoutHref, helperHref: origin + new URL(helperHref, origin).pathname };
+}

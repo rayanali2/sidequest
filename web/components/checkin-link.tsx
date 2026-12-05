@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useHydrated } from "@/lib/hydrated";
 import { useKeepAwake } from "@/lib/wake-lock";
 
 type State = "idle" | "pending" | "done" | "invalid" | "expired" | "notnow" | "error";
@@ -13,6 +14,7 @@ type State = "idle" | "pending" | "done" | "invalid" | "expired" | "notnow" | "e
 export function CheckinLink({ code }: { code: string }) {
   const [state, setState] = useState<State>("idle");
   const sending = useRef(false);
+  const ready = useHydrated();
   useKeepAwake(state === "idle" || state === "pending" || state === "error");
 
   async function checkIn() {
@@ -61,7 +63,7 @@ export function CheckinLink({ code }: { code: string }) {
       <article className="stub" data-checkin={state}>
         <h1 className="display stub-title ask">Check in</h1>
         <p className="helper-text">Tap once you’re with them. This confirms you showed up.</p>
-        <button className="button" type="button" onClick={checkIn} disabled={state === "pending"}>
+        <button className="button" type="button" onClick={checkIn} disabled={!ready || state === "pending"}>
           {state === "pending" ? "Checking in" : "Check in"}<span aria-hidden="true">↗</span>
         </button>
         {state === "error" && <p className="helper-text" role="alert">Didn’t go through. Tap again.</p>}

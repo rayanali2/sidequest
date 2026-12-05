@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { StandIn } from "@/components/stand-in";
+import { useHydrated } from "@/lib/hydrated";
 import { useKeepAwake } from "@/lib/wake-lock";
 
 type Card = {
