@@ -33,4 +33,43 @@ def add_error_envelope(result: dict, generator, request, public) -> dict:
         },
         "description": "Shape of every non-2xx API response.",
     }
+    _add_event_stream(result)
     return result
+
+
+def _add_event_stream(result: dict) -> None:
+    """The SSE endpoint is a plain async Django view; describe it by hand (text/event-stream)."""
+    schemas = result["components"]["schemas"]
+    if "QuestEvent" not in schemas:
+        return
+    result.setdefault("paths", {})["/api/quests/{quest_id}/events/stream"] = {
+        "get": {
+            "operationId": "quest_event_stream",
+            "description": (
+                "Server-Sent Events for one quest's live timeline. Each message: `id` = event id, "
+                "`event` = EventType, `data` = QuestEvent JSON. Ends with `event: end` once the quest is final. "
+                "Resume with the Last-Event-ID header or `after`. Fallback: GET /api/quests/{quest_id}/events."
+            ),
+            "tags": ["api"],
+            "parameters": [
+                {"in": "path", "name": "quest_id", "required": True, "schema": {"type": "string", "format": "uuid"}},
+                {"in": "query", "name": "after", "schema": {"type": "integer"}},
+                {"in": "query", "name": "token", "schema": {"type": "string"}, "description": "Signed viewer token"},
+                {"in": "header", "name": "Last-Event-ID", "schema": {"type": "integer"}},
+            ],
+            "responses": {
+                "200": {
+                    "description": "Event stream",
+                    "content": {"text/event-stream": {"schema": {"$ref": "#/components/schemas/QuestEvent"}}},
+                },
+                "403": {
+                    "description": "Not allowed",
+                    "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorEnvelope"}}},
+                },
+                "404": {
+                    "description": "Unknown quest",
+                    "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorEnvelope"}}},
+                },
+            },
+        }
+    }

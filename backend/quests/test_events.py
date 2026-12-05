@@ -47,6 +47,10 @@ class RecordEventTests(TestCase):
         self.assertNotIn("example.com", stored.summary)
         self.assertEqual(stored.data, {"reason": "knows founders"})
 
+    def test_unknown_type_rejected(self) -> None:
+        with self.assertRaises(ValueError):
+            record_event(type="quest_teleported", actor_kind="SYSTEM")
+
     def test_summary_truncated(self) -> None:
-        event = record_event(type="t", actor_kind="SYSTEM", summary="x" * 900)
+        event = record_event(type="ai_call", actor_kind="SYSTEM", summary="x" * 900)
         self.assertEqual(len(event.summary), 500)

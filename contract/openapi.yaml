@@ -25,8 +25,127 @@ paths:
               schema:
                 $ref: '#/components/schemas/Health'
           description: ''
+  /api/metrics:
+    get:
+      operationId: metrics
+      description: Time to Scout / accept / complete, completion rate and stand-in
+        rate, from real events only.
+      parameters:
+      - in: query
+        name: include_test
+        schema:
+          type: boolean
+        description: Include seeded/rehearsal quests
+      tags:
+      - system
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Metrics'
+          description: ''
+  /api/quests/{quest_id}/events:
+    get:
+      operationId: quest_events
+      description: 'Polling fallback for the live timeline: the same payloads the
+        SSE stream sends.'
+      parameters:
+      - in: query
+        name: after
+        schema:
+          type: integer
+        description: Only events with id > after
+      - in: path
+        name: quest_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: token
+        schema:
+          type: string
+        description: Signed viewer token (if not the Requester)
+      tags:
+      - quests
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestEventPage'
+          description: ''
+  /api/quests/{quest_id}/events/stream:
+    get:
+      operationId: quest_event_stream
+      description: 'Server-Sent Events for one quest''s live timeline. Each message:
+        `id` = event id, `event` = EventType, `data` = QuestEvent JSON. Ends with
+        `event: end` once the quest is final. Resume with the Last-Event-ID header
+        or `after`. Fallback: GET /api/quests/{quest_id}/events.'
+      tags:
+      - api
+      parameters:
+      - in: path
+        name: quest_id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: after
+        schema:
+          type: integer
+      - in: query
+        name: token
+        schema:
+          type: string
+        description: Signed viewer token
+      - in: header
+        name: Last-Event-ID
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: Event stream
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/QuestEvent'
+        '403':
+          description: Not allowed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Unknown quest
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
 components:
   schemas:
+    ActorKindEnum:
+      enum:
+      - HUMAN
+      - AI
+      - STAND_IN
+      - SYSTEM
+      type: string
+      description: |-
+        * `HUMAN` - Human
+        * `AI` - Ai
+        * `STAND_IN` - Stand In
+        * `SYSTEM` - System
     DatabaseEnum:
       enum:
       - ok
@@ -35,6 +154,86 @@ components:
       description: |-
         * `ok` - ok
         * `unreachable` - unreachable
+    EventTypeEnum:
+      enum:
+      - quest_created
+      - quest_scouting
+      - quest_vouched
+      - quest_accepted
+      - quest_checked_in
+      - quest_completed
+      - quest_cancelled
+      - quest_expired
+      - route_pending
+      - route_vouched
+      - route_forwarded
+      - route_accepted
+      - route_declined
+      - route_escalated
+      - route_expired
+      - screened
+      - scout_picked
+      - dispatched
+      - invite_sent
+      - scout_opened
+      - helper_opened
+      - vouch_checked
+      - checked_in
+      - confirmed
+      - stand_in_reply
+      - takeover
+      - no_fit
+      - payment_authorized
+      - payment_captured
+      - payment_released
+      - payment_failed
+      - reward_allocated
+      - reward_voided
+      - reward_transferred
+      - ai_call
+      - ai_fallback_used
+      - agent_step
+      - enrichment_batch
+      type: string
+      description: |-
+        * `quest_created` - Quest Created
+        * `quest_scouting` - Quest Scouting
+        * `quest_vouched` - Quest Vouched
+        * `quest_accepted` - Quest Accepted
+        * `quest_checked_in` - Quest Checked In
+        * `quest_completed` - Quest Completed
+        * `quest_cancelled` - Quest Cancelled
+        * `quest_expired` - Quest Expired
+        * `route_pending` - Route Pending
+        * `route_vouched` - Route Vouched
+        * `route_forwarded` - Route Forwarded
+        * `route_accepted` - Route Accepted
+        * `route_declined` - Route Declined
+        * `route_escalated` - Route Escalated
+        * `route_expired` - Route Expired
+        * `screened` - Screened
+        * `scout_picked` - Scout Picked
+        * `dispatched` - Dispatched
+        * `invite_sent` - Invite Sent
+        * `scout_opened` - Scout Opened
+        * `helper_opened` - Helper Opened
+        * `vouch_checked` - Vouch Checked
+        * `checked_in` - Checked In
+        * `confirmed` - Confirmed
+        * `stand_in_reply` - Stand In Reply
+        * `takeover` - Takeover
+        * `no_fit` - No Fit
+        * `payment_authorized` - Payment Authorized
+        * `payment_captured` - Payment Captured
+        * `payment_released` - Payment Released
+        * `payment_failed` - Payment Failed
+        * `reward_allocated` - Reward Allocated
+        * `reward_voided` - Reward Voided
+        * `reward_transferred` - Reward Transferred
+        * `ai_call` - Ai Call
+        * `ai_fallback_used` - Ai Fallback Used
+        * `agent_step` - Agent Step
+        * `enrichment_batch` - Enrichment Batch
     Health:
       type: object
       properties:
@@ -45,6 +244,137 @@ components:
       required:
       - database
       - status
+    Metrics:
+      type: object
+      properties:
+        quests:
+          type: integer
+        finished:
+          type: integer
+        completed:
+          type: integer
+        completion_rate:
+          type: number
+          format: double
+          nullable: true
+        stand_in_rate:
+          type: number
+          format: double
+          nullable: true
+        median:
+          type: object
+          additionalProperties:
+            type: number
+            format: double
+            nullable: true
+        per_quest:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        includes_test_data:
+          type: boolean
+      required:
+      - completed
+      - completion_rate
+      - finished
+      - includes_test_data
+      - median
+      - per_quest
+      - quests
+      - stand_in_rate
+    QuestEvent:
+      type: object
+      description: |-
+        One timeline event, as sent over SSE and the polling fallback (SID-39).
+
+        Sanitized at write time (quests.events.record_event): no emails, phones or contact lists.
+        `id` is monotonic; use it as SSE Last-Event-ID / polling `after`.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        timestamp:
+          type: string
+          format: date-time
+          readOnly: true
+        quest:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        actor:
+          type: string
+          readOnly: true
+          description: Display name or role, e.g. 'Rayan', 'QuestMaster'
+        actor_kind:
+          allOf:
+          - $ref: '#/components/schemas/ActorKindEnum'
+          readOnly: true
+        type:
+          $ref: '#/components/schemas/EventTypeEnum'
+        reference:
+          type: string
+          readOnly: true
+          description: e.g. a route or invite id
+        summary:
+          type: string
+          readOnly: true
+        data:
+          type: object
+          additionalProperties: {}
+          description: 'Sanitized structured detail, e.g. {''from'': ''SCOUTING'',
+            ''to'': ''VOUCHED''}'
+      required:
+      - actor
+      - actor_kind
+      - data
+      - id
+      - quest
+      - reference
+      - summary
+      - timestamp
+      - type
+    QuestEventPage:
+      type: object
+      properties:
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuestEvent'
+        last_id:
+          type: integer
+          description: Pass back as `after` to get only newer events
+        quest_status:
+          $ref: '#/components/schemas/QuestStatusEnum'
+        done:
+          type: boolean
+          description: Quest is in a final state; no more events will come
+      required:
+      - done
+      - events
+      - last_id
+      - quest_status
+    QuestStatusEnum:
+      enum:
+      - CREATED
+      - SCOUTING
+      - VOUCHED
+      - ACCEPTED
+      - CHECKED_IN
+      - COMPLETED
+      - CANCELLED
+      - EXPIRED
+      type: string
+      description: |-
+        * `CREATED` - Created
+        * `SCOUTING` - Scouting
+        * `VOUCHED` - Vouched
+        * `ACCEPTED` - Accepted
+        * `CHECKED_IN` - Checked In
+        * `COMPLETED` - Completed
+        * `CANCELLED` - Cancelled
+        * `EXPIRED` - Expired
     StatusEnum:
       enum:
       - ok
@@ -95,3 +425,11 @@ components:
                   type: string
               description: Per-field validation messages (VALIDATION_ERROR only).
       description: Shape of every non-2xx API response.
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid

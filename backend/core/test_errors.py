@@ -1,3 +1,4 @@
+from django.http import Http404
 from django.test import SimpleTestCase, override_settings
 from django.urls import path
 from rest_framework import serializers
@@ -23,6 +24,11 @@ def _expired(request):
 
 
 @api_view(["GET"])
+def _django_404(request):
+    raise Http404("nope")
+
+
+@api_view(["GET"])
 def _boom(request):
     raise RuntimeError("unexpected")
 
@@ -31,6 +37,7 @@ urlpatterns = [
     path("validate", _validate),
     path("expired", _expired),
     path("boom", _boom),
+    path("django-404", _django_404),
 ]
 
 
@@ -57,6 +64,9 @@ class ErrorEnvelopeTests(SimpleTestCase):
     def test_domain_error_uses_its_code_and_status(self) -> None:
         error = self.assertEnvelope(self.client.get("/expired"), 410, ErrorCode.LINK_EXPIRED)
         self.assertEqual(error["fields"], {})
+
+    def test_django_http404_maps_to_not_found(self) -> None:
+        self.assertEnvelope(self.client.get("/django-404"), 404, ErrorCode.NOT_FOUND)
 
     def test_method_not_allowed(self) -> None:
         self.assertEnvelope(self.client.post("/expired"), 405, ErrorCode.METHOD_NOT_ALLOWED)
