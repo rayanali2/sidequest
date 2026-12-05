@@ -22,7 +22,7 @@ export function HelperAccept({ token }: { token?: string }) {
   const labels = {
     ready: "This acceptance is a simulation.",
     pending: "Confirming with OneAway…",
-    accepted: token ? "You accepted the demo quest. OneAway will simulate check-in." : "You accepted the sample quest. Meet at Demo Hall to help.",
+    accepted: token ? "You accepted the demo quest. OneAway will simulate check-in." : "You accepted the sample quest. Meet in Toronto to help.",
     closed: "This invite was already accepted or has expired.",
     error: "OneAway couldn’t accept the invite. Try again.",
   };

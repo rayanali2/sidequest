@@ -27,7 +27,7 @@ These stages have an 8 second budget (`STAGE_TIMEOUT_MS`):
 The helper link uses the LAN address, and the terminal prints that URL as a QR code.
 Then the process waits `SIM_DELAY_MS` (default 3 seconds).
 If the quest is still `NOMINATED`, the model accepts as the VC and, after another wait, checks in with the PIN.
-A phone that accepts during the first wait keeps the quest. The model does not check in after that.
+A phone that accepts during the first wait keeps the quest. The model still checks in with the PIN after the second wait, unless the phone has done it first, so the requester always reaches the receipt.
 `npm start` serves the same API and does not auto-run the scenario.
 `POST /quests/run` on either server still plays the scenario cast.
 

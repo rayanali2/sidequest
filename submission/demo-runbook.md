@@ -4,13 +4,9 @@ Goal: prove the full trusted two-hop loop live inside the pitch's 105-second dem
 
 ## Current implementation references
 
-Checked in this repository on Sat Dec 5:
-
-- `agent/README.md`: **not present** on `fm/sq-agent-loop`; exact service commands are TODO.
-- `web/`: **not present** on the checked branches; exact UI commands are TODO.
-- `design/`: static prototype exists on `fm/sq-ticket-design` with `design/index.html`; it uses prior branding and fictional sample data, so it is a visual fallback only, not the final live demo.
-
-When implementation branches land, replace every TODO command with the exact command from `agent/README.md` or `web/README.md` and test it from a clean shell.
+- `agent/README.md` and `agent/DEMO.md`: the agent service and the preset cast (Rayan → Nitya → Alicia Romero, edit `agent/demo/scenario.json`).
+- `web/README.md`: the requester UI, Helper accept page, and receipt.
+- Both run on Node 22.13 or newer. Neither needs a database server; the agent uses a SQLite file.
 
 ## Hardware checklist
 
@@ -27,25 +23,55 @@ When implementation branches land, replace every TODO command with the exact com
 
 ## Software/service start
 
-Run these only after replacing TODOs with verified commands:
+Find the laptop's LAN address first (`ipconfig getifaddr en0`, called `LAN_IP` below). Use the hotspot's address if the venue Wi-Fi blocks device-to-device traffic.
+`OPENROUTER_API_KEY` comes from the shell environment. Never write it into a file in the repo. The `grok` CLI must already be logged in.
+
+One-time install, from the repository root:
 
 ```sh
-# TODO: exact install/bootstrap command from agent/README.md
-# TODO: exact backend/service start command from agent/README.md
-# TODO: exact web/UI install command from web/README.md or web/package documentation
-# TODO: exact web/UI start command from web/README.md or web/package documentation
-# TODO: exact seed/reset command for the demo scenario
-# TODO: exact health-check command or URL
+(cd agent && npm install)
+(cd web && npm install && npm run build)
 ```
 
-Static visual fallback if `design/` has landed locally:
+Terminal 1, agent (listens on 0.0.0.0:8787, prints the Helper link and a QR code, then plays the preset cast):
 
 ```sh
-# From the repository root, open the static prototype in a browser.
+cd agent
+export OPENROUTER_API_KEY=...   # from your password manager, not from git
+PUBLIC_BASE_URL=http://LAN_IP:8787 SIM_DELAY_MS=15000 npm run demo
+```
+
+`SIM_DELAY_MS=15000` gives a real phone 15 seconds to open the Helper link and tap Accept before the model plays the Helper. After a phone accept the model still simulates the PIN check-in, so the run always ends at the receipt.
+
+Terminal 2, web UI (production build, reachable from phones):
+
+```sh
+cd web
+ONEAWAY_AGENT_URL=http://127.0.0.1:8787 npm run start -- --hostname 0.0.0.0
+```
+
+Requester screen: `http://LAN_IP:3000`. Helper link opened by the phone is the one shown in the run's "Helper invite" row (it already points at `http://LAN_IP:3000/helper?...&token=...`), so open the requester on the LAN origin, not on `localhost`.
+
+Seed/reset: there is no separate seed step. The scenario is `agent/demo/scenario.json`; every press of **Run quest** creates a fresh quest. To wipe state, stop the agent and delete `agent/data/oneaway.sqlite`, then restart it.
+
+Health check: `curl http://LAN_IP:8787/health` returns `{"ok":true}`. `curl http://LAN_IP:8787/metrics` lists per-quest timings. `agent/data/demo.log` records every stage that fell back to the recorded fixture (for example `reason=grok timed out after 8000ms`).
+
+Rehearsal-only checks:
+
+```sh
+(cd agent && npm test)            # 20 tests
+(cd agent && npm run dry-run)     # replay of the recorded fixture, every event marked replay
+```
+
+What falls back, and what the UI shows: if the agent is stopped or does not open the event stream within 3 seconds, the web UI plays its bundled sample run (same Nitya → Alicia Romero cast). If a live OpenRouter or Grok stage takes more than 8 seconds, the agent uses `agent/fixtures/discovery.json` or the scenario script and carries on. Say so honestly if asked; `GET /quests/:id` and `data/demo.log` show it.
+
+Static visual fallback:
+
+```sh
 open design/index.html
 ```
 
-Do not use the static prototype as the primary live proof; it has fictional sample content and no real backend state.
+Only if `design/` exists locally. Do not use it as the primary live proof; it has fictional sample content and no real backend state.
 
 ## Network checklist
 
@@ -60,29 +86,23 @@ Do not use the static prototype as the primary live proof; it has fictional samp
 
 ## Preset live scenario
 
-Use real people and update names before rehearsal. Do not use fictional sample contacts in the judged run.
+The scenario file is `agent/demo/scenario.json`. Its names are examples. Before judging, set them to the real, consenting people on stage and re-run `npm run record-demo` if you want the fallback fixture to match. Do not use fictional sample contacts in the judged run.
 
 - Requester: Rayan
 - Demo operator/backup narrator: Jimmy
-- Scout: `[[FILL: real first-degree Scout name]]`
-- Helper: `[[FILL: real referred Helper name]]`
-- Location: Stan HQ demo room / agreed nearby landmark
-- Quest ask:
-
-> Need someone who has shipped a consumer product to test my onboarding for five minutes at Stan HQ today. Reward is $20 CAD simulated.
-
-- Duration: 5 minutes
-- Reward: `$20 CAD simulated` unless real payment settlement is explicitly verified
-- Split: `$16 Helper / $4 Scout` illustrative 80/20 split
-- Success criterion: Helper gives at least one concrete piece of onboarding feedback
-- Backup ask if the primary cannot be fulfilled in the room: `[[FILL: a real small favor that the confirmed Helper can complete on-site]]`
+- Scout (first degree): Nitya (example)
+- Helper (second degree, from Nitya's own contacts): Alicia Romero (example VC; email on file)
+- Quest ask: `I want an intro to a VC` (Toronto, this week)
+- Reward: `$20 CAD` test reward. Every ledger row is marked simulated, and no card is charged.
+- Split: `$16 Helper / $4 Scout` (80/20)
+- Success criterion: the receipt shows the Rayan → Nitya → Alicia Romero path and the split.
 
 Tell judges when a participant is pre-arranged: “We pre-arranged willing participants for a live room demo, but the routing, link acceptance, check-in, and receipt are happening live.”
 
 ## Stage setup — 30 minutes before judging
 
-- [ ] Run the reset/seed command.
-- [ ] Start backend/service and web/UI using the verified TODO replacements.
+- [ ] Delete `agent/data/oneaway.sqlite` if you want a clean state, then start both services as above.
+- [ ] Start the agent and web UI with the commands above.
 - [ ] Open requester home in the primary browser window; zoom so text is readable from 2 meters.
 - [ ] Open health-check or hidden evidence view on Jimmy's device.
 - [ ] Scout phone on home screen with messages/share channel ready.
@@ -149,15 +169,15 @@ Tell judges when a participant is pre-arranged: “We pre-arranged willing parti
 
 Target: one person can reset in under a minute.
 
-1. Cancel/archive the prior demo quest or run the seed/reset command: `[[TODO: exact command]]`.
+1. Stop the agent (Ctrl-C in terminal 1) and delete `agent/data/oneaway.sqlite`.
 2. Confirm no duplicate active acceptance or pending settlement remains.
-3. Restart service only if state is corrupted: `[[TODO: exact command]]`.
+3. Start the agent again with the Terminal 1 command. The web server does not need a restart.
 4. Hard-refresh requester UI; close extra tabs.
 5. Clear Scout and Helper browsers/messages back to their home screens.
 6. Confirm new signed links/tokens are generated, not reused expired ones.
 7. Confirm sandbox reward ledger is empty or reset for the new quest.
 8. Confirm the preset ask and participants are correct.
-9. Run health-check: `[[TODO: exact URL/command]]`.
+9. Run health-check: `curl http://LAN_IP:8787/health`.
 10. Start the next rehearsal from the requester home screen.
 
 ## Rehearsal pass/fail gate

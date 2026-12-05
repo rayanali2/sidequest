@@ -12,7 +12,9 @@ export function delay(ms: number): Promise<void> {
 
 /**
  * Plays Nitya's vouch and the helper's accept when nobody has taken the link.
- * A real accept during the wait leaves the quest for that person.
+ * A real accept during the wait keeps the quest for that person.
+ * The in-person PIN check-in is still simulated after the second wait,
+ * unless the phone has already checked in, so the requester's run always ends at the receipt.
  */
 export async function playCast(
   db: DatabaseSync,
@@ -24,10 +26,14 @@ export async function playCast(
 ): Promise<void> {
   await sleep(env.simDelayMs);
   const waiting = getQuest(db, questId);
-  if (!waiting || waiting.status !== "NOMINATED" || !waiting.invite_token) return;
-  const accepted = acceptByToken(db, waiting.invite_token, secret, Date.now());
-  if (!accepted.ok) return;
-  appendEvent(db, accepted.quest, "accept", lines.accept, { actor: "model", simulated: true }, Date.now());
+  if (!waiting) return;
+  if (waiting.status === "NOMINATED" && waiting.invite_token) {
+    const accepted = acceptByToken(db, waiting.invite_token, secret, Date.now());
+    if (!accepted.ok) return;
+    appendEvent(db, accepted.quest, "accept", lines.accept, { actor: "model", simulated: true }, Date.now());
+  } else if (waiting.status !== "ACCEPTED") {
+    return;
+  }
   await sleep(env.simDelayMs);
   const locked = getQuest(db, questId);
   if (!locked || locked.status !== "ACCEPTED" || !locked.pin) return;

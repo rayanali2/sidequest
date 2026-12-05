@@ -1,4 +1,4 @@
-export const sampleAsk = "Test my onboarding at Demo Hall";
+export const sampleAsk = "I want an intro to a VC";
 export const maxAskLength = 120;
 
 export function cleanAsk(value: string | string[] | undefined) {
@@ -27,13 +27,13 @@ export interface Candidate {
 }
 
 const scouts: Candidate[] = [
-  { id: "maya", name: "Maya", role: "Scout", rank: 1, evidence: "Knows the requester and has hosted a demo test.", colour: "#cced95" },
-  { id: "jules", name: "Jules", role: "Scout", rank: 2, evidence: "Knows the requester from a sample workshop.", colour: "#adb6f1" },
+  { id: "nitya", name: "Nitya", role: "Scout", rank: 1, evidence: "Rayan's friend. Knows investors and can introduce a VC.", colour: "#cced95" },
+  { id: "samir", name: "Samir Adeyemi", role: "Scout", rank: 2, evidence: "Builds hardware and does not keep an investor network.", colour: "#adb6f1" },
 ];
 
 const helpers: Candidate[] = [
-  { id: "ari", name: "Ari", role: "Helper", rank: 1, evidence: "Connected to Maya and free for the sample meet-up.", colour: "#efac92" },
-  { id: "noor", name: "Noor", role: "Helper", rank: 2, evidence: "Connected to Maya and has tried a demo task.", colour: "#e9d8ad" },
+  { id: "alicia", name: "Alicia Romero", role: "Helper", rank: 1, evidence: "A VC in Nitya's own contacts.", colour: "#efac92" },
+  { id: "helen", name: "Helen Ward", role: "Helper", rank: 2, evidence: "Ships product design and has no investor intros.", colour: "#e9d8ad" },
 ];
 
 export const demoCandidates = [...scouts, ...helpers];
@@ -65,9 +65,9 @@ export type QuestEventSource = (ask: string, signal: AbortSignal) => AsyncIterab
 
 const fixture: QuestEvent[] = [
   { kind: "scouts_ranked", candidates: scouts },
-  { kind: "helpers_ranked", candidates: helpers, via: "Maya" },
-  { kind: "ask_sent", scout: "Maya", helper: "Ari" },
-  { kind: "helper_accepted", helper: "Ari" },
+  { kind: "helpers_ranked", candidates: helpers, via: "Nitya" },
+  { kind: "ask_sent", scout: "Nitya", helper: "Alicia Romero" },
+  { kind: "helper_accepted", helper: "Alicia Romero" },
   { kind: "check_in_confirmed", method: "PIN" },
   { kind: "reward_split", ...demoReward },
 ];

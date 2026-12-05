@@ -95,7 +95,7 @@ test("the model cast accepts once, then a second accept loses", async () => {
   }
 });
 
-test("a real accept takes over and the model does not check in", async () => {
+test("a real accept keeps the quest and the model still simulates the check-in", async () => {
   const dir = mkdtempSync(path.join(tmpdir(), "sq-takeover-"));
   const scenario = loadScenario(path.join(agentRoot, "demo", "scenario.json"));
   const env = loadEnv({
@@ -134,5 +134,7 @@ test("a real accept takes over and the model does not check in", async () => {
   const human = acceptByToken(db, nominated.invite_token ?? "", "cast-secret", Date.now());
   assert.equal(human.ok, true);
   await playCast(db, env, "cast-secret", quest.id, scenario.script, async () => {});
-  assert.equal(getQuest(db, quest.id)?.status, "ACCEPTED");
+  assert.equal(getQuest(db, quest.id)?.status, "COMPLETED");
+  const events = db.prepare("SELECT stage FROM events WHERE quest_id = ? AND stage = 'accept'").all(quest.id);
+  assert.equal(events.length, 0);
 });

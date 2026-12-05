@@ -9,8 +9,8 @@ export default async function ReceiptPage({
 }) {
   const params = await searchParams;
   const ask = cleanAsk(params.ask) || sampleAsk;
-  const helper = cleanAsk(params.helper) || "Ari";
-  const scout = cleanAsk(params.scout) || "Maya";
+  const helper = cleanAsk(params.helper) || "Alicia Romero";
+  const scout = cleanAsk(params.scout) || "Nitya";
   const helperPay = queryCents(params.helperPay, demoReward.helper);
   const scoutPay = queryCents(params.scoutPay, demoReward.scout);
   return (
