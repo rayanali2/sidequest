@@ -132,32 +132,54 @@ def score_contact(contact: Contact, terms: set[str]) -> ScoredContact:
     return ScoredContact(contact, score, evidence)
 
 
+def _with_history(reason: str, past) -> str:
+    said = past.text()
+    return f"{reason}. {said}." if said else f"{reason}."
+
+
 def fallback_ranking(quest: Quest, pool: dict[int, list[Contact]] | None = None) -> dict:
     """Deterministic ranking in the same shape as the agent's `Ranking` output (SID-62 fallback)."""
+    from quests import history
+
     pool = pool if pool is not None else candidate_pool(quest)
     terms = ask_terms(quest)
+    # SID-103: past results nudge the order (always less than one keyword match), from real people only.
+    scout_past = history.scout_history(pool)
+    past = history.contact_history(c.contact_hash for contacts in pool.values() for c in contacts)
+    nobody = history.History()
+
+    def nudge(contact: Contact) -> float:
+        return past.get(contact.contact_hash or "", nobody).bonus(history.CONTACT_CAP)
+
     scouts = []
     for scout_id, contacts in pool.items():
-        scored = sorted((score_contact(c, terms) for c in contacts), key=lambda s: (-s.score, s.contact.pk))
+        scored = sorted(
+            (score_contact(c, terms) for c in contacts), key=lambda s: (-(s.score + nudge(s.contact)), s.contact.pk)
+        )
         helpers = [
             {
                 "contact_id": s.contact.pk,
-                "reason": "Matches the ask on " + ", ".join(e["field"] for e in s.evidence) + ".",
+                "reason": _with_history(
+                    "Matches the ask on " + ", ".join(e["field"] for e in s.evidence),
+                    past.get(s.contact.contact_hash or "", nobody),
+                ),
                 "evidence": s.evidence,
                 "confidence": "medium" if s.score >= 3 else "low",
             }
             for s in scored[:3]
-            if s.score > 0
+            if s.score > 0  # history never makes a non-match a match
         ]
-        best = scored[0].score if scored else 0
+        best = scored[0].score + nudge(scored[0].contact) if scored and scored[0].score > 0 else 0
+        scout_was = scout_past.get(scout_id, nobody)
         scouts.append(
             {
                 "scout_id": scout_id,
-                "reason": f"{len(helpers)} contact(s) match the ask."
-                if helpers
-                else "No clear match in their contacts.",
+                "reason": _with_history(
+                    f"{len(helpers)} contact(s) match the ask" if helpers else "No clear match in their contacts",
+                    scout_was,
+                ),
                 "helpers": helpers,
-                "_score": best,
+                "_score": best + (scout_was.bonus(history.SCOUT_CAP) if helpers else 0),
             }
         )
     scouts.sort(key=lambda s: (-s["_score"], s["scout_id"]))

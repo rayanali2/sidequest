@@ -26,6 +26,7 @@ from contacts.models import Contact
 from questmaster import web
 from questmaster.llm import CallSpec, LLMError, LLMUnavailable, Tier, arun_agent, data_block, load_prompt, resolve_model
 from questmaster.schemas import Ranking
+from quests.history import scout_history
 from quests.models import Quest
 from quests.routing import candidate_pool, fallback_ranking
 
@@ -248,6 +249,7 @@ def rank_quest(quest: Quest) -> tuple[dict, bool]:
         soft_limit=settings.RANK_AGENT_TOOL_CALLS - 1,
     )
     structured = quest.structured or {}
+    scout_past = scout_history(scouts)  # real results only: no stand-ins, no test quests (SID-103)
     prompt = "Rank Scouts and Helpers for this ask:\n" + data_block(
         {
             "ask": structured.get("structured_ask") or quest.ask,
@@ -260,6 +262,7 @@ def rank_quest(quest: Quest) -> tuple[dict, bool]:
                     "name": user.display_name,
                     "contacts": len(pool[sid]),
                     "web_lookups": user.enrichment_allowed,
+                    "past_quests": scout_past[sid].as_dict() if sid in scout_past else None,
                 }
                 for sid, user in scouts.items()
             ],
