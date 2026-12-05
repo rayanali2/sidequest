@@ -85,6 +85,27 @@ class ScoutFlowTests(TestCase):
         self.route.refresh_from_db()
         self.assertEqual(self.route.status, Route.Status.FORWARDED)
 
+    def test_route_vouched_names_the_helper_only_with_mention_allowed(self) -> None:
+        def vouched_helper() -> dict:
+            Event.objects.filter(type="route_vouched").delete()
+            Route.objects.filter(pk=self.route.pk).update(status=Route.Status.PENDING)
+            Quest.objects.filter(pk=self.quest.pk).update(status=Quest.Status.SCOUTING)
+            self.client.post(
+                self.url("/vouch"),
+                {"contact_id": self.runbo.pk, "vouch": "Runbo founded two startups"},
+                content_type="application/json",
+            )
+            return Event.objects.get(type="route_vouched").data["helper"]
+
+        with use_model(TestModel(custom_output_args={"fits": True, "clarification": None})):
+            self.assertEqual(vouched_helper(), {"title": self.runbo.title or None})
+            RoutingConsent.objects.filter(scout=self.rythm).update(mention_allowed=True)
+            helper = vouched_helper()
+        self.assertEqual(helper["display_name"], self.runbo.display_name)
+        self.assertEqual(helper["vouch"], "Runbo founded two startups")
+        self.assertNotIn("email", helper)
+        self.assertNotIn("phone", helper)
+
     def test_mention_allowed_names_the_scout(self) -> None:
         RoutingConsent.objects.filter(scout=self.rythm).update(mention_allowed=True)
         self.client.post(

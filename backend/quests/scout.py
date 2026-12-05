@@ -273,7 +273,7 @@ def vouch(
                 if stand_in
                 else f"{scout_name} vouched for a Helper.",
                 # Only the Helper's role until they accept; their name follows on route_accepted.
-                data={"helper": {"title": contact.title or None}, "stand_in": stand_in},
+                data={"helper": _helper_for_requester(route, contact), "stand_in": stand_in},
             )
             transition(route.quest_id, Quest.Status.VOUCHED, actor=actor, actor_kind=actor_kind)
         link = None
@@ -281,6 +281,18 @@ def vouch(
             _, raw = mint_invite(route, Invite.Role.HELPER)
             link = invite_url(Invite.Role.HELPER, raw)
     return {"status": "VOUCHED", "helper_link": link, "share_text": share_text(route), "took_over": takeover}
+
+
+def _helper_for_requester(route: Route, contact: Contact) -> dict:
+    """What the Requester may learn about the Helper before they accept: the role always; the name and
+    the Scout's vouch line only when the Scout allowed being named (mention_allowed). Never email or phone."""
+    from accounts.services import consent_for
+
+    helper = {"title": contact.title or None}
+    if consent_for(route.scout, route.quest.requester).mention_allowed:
+        helper["display_name"] = contact.display_name or None
+        helper["vouch"] = route.vouch or None
+    return helper
 
 
 def first_name(name: str) -> str:

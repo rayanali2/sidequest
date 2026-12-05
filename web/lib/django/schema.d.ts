@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/checkin/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The QR path: the Requester's QR opens PUBLIC_BASE_URL/c/<code>, whose page posts here. */
+        post: operations["checkin_code"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/consents": {
         parameters: {
             query?: never;
@@ -195,6 +212,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/helper/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What the Helper sees. 404 for an unknown link, 410 once it has expired. */
+        get: operations["helper_card"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/helper/{token}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description First eligible accept wins. Filled → 409 ALREADY_FILLED; cancelled/expired/replaced → 410.
+         *     Send `qualified` and `available` as true once the page shows the qualifications and time window;
+         *     false for either is refused (400); omitted is stored as not stated. */
+        post: operations["helper_accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/helper/{token}/checkin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Check in with the Requester's PIN. Wrong PIN → 403 CHECKIN_INVALID; too many → 423 PIN_LOCKED;
+         *     expired code → 410 CHECKIN_EXPIRED. Checking in only shows you met; both still confirm. */
+        post: operations["helper_checkin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/helper/{token}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The Helper confirms the favor happened (or says not yet). */
+        post: operations["helper_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/helper/{token}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["helper_decline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/helper/{token}/opt-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Don't contact me again: works from any link, even an expired or filled one. */
+        post: operations["helper_opt_out"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invites/friend": {
         parameters: {
             query?: never;
@@ -314,6 +435,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/quests/{quest_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Cancel any time before COMPLETED: every open link stops working, check-in codes die, any reward rows are voided, and the Scout and Helper are told. Cancelling twice is a no-op. */
+        post: operations["quest_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/quests/{quest_id}/checkin-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The Requester's check-in QR + PIN (IRL, once a Helper accepted). Each call replaces the previous code and resets the PIN attempts. Remote quests → 409. */
+        post: operations["quest_checkin_code"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/quests/{quest_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The Requester confirms the favor happened (IRL after check-in, remote after accept). The quest completes when the Helper has confirmed too. Confirming twice is a no-op. */
+        post: operations["quest_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/quests/{quest_id}/events": {
         parameters: {
             query?: never;
@@ -325,6 +497,23 @@ export interface paths {
         get: operations["quest_events"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/quests/{quest_id}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description New time window, place or call link, before check-in. If a Helper already accepted, they must accept the new time (the quest goes back to VOUCHED and their link asks again). Scout and Helper are told. */
+        post: operations["quest_reschedule"];
         delete?: never;
         options?: never;
         head?: never;
@@ -359,6 +548,23 @@ export interface paths {
         put?: never;
         /** @description Manual Scout pick (SID-72): the first working path, and the fallback when ranking fails. */
         post: operations["quest_pick_scout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/quests/{quest_id}/scout-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description A fresh link for the Scout currently working on the quest, for the Requester to send them (the one-button run emails it, and keeps only a hash). 409 when no Scout is waiting. */
+        post: operations["quest_scout_link"];
         delete?: never;
         options?: never;
         head?: never;
@@ -488,7 +694,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Server-Sent Events for one quest's live timeline. Each message: `id` = event id, `event` = EventType, `data` = QuestEvent JSON. Ends with `event: end` once the quest is final. Resume with the Last-Event-ID header or `after`. Fallback: GET /api/quests/{quest_id}/events. */
+        /** @description Server-Sent Events for one quest's live timeline. Each message: `id` = event id, `event` = EventType, `data` = QuestEvent JSON. Ends with `event: end` once the quest is final. Resume with the Last-Event-ID header or `after`. Fallback: GET /api/quests/{quest_id}/events. This is a plain Django view (EventSource can't send headers): it ignores `Authorization` and `X-Dev-User` and needs `?token=` set to the quest's `viewer_token`, or a logged-in session; otherwise 403. */
         get: operations["quest_event_stream"];
         put?: never;
         post?: never;
@@ -502,6 +708,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcceptRequestRequest: {
+            /** @description I meet the qualifications listed */
+            qualified?: boolean | null;
+            /** @description I'm free in the time window */
+            available?: boolean | null;
+        };
         /**
          * @description * `HUMAN` - Human
          *     * `AI` - Ai
@@ -517,6 +729,46 @@ export interface components {
          * @enum {string}
          */
         ChannelEnum: "SHARE" | "COPY" | "SEND_FOR_ME";
+        CheckinCode: {
+            /**
+             * Format: uri
+             * @description Deep link for the QR: PUBLIC_BASE_URL/c/<code>
+             */
+            url: string;
+            /** @description Shown under the QR as the fallback */
+            pin: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** @description Fetch a fresh code before this runs out */
+            ttl_seconds: number;
+            message: string;
+        };
+        CheckinRequestRequest: {
+            /** @description The 6-digit PIN under the Requester's QR */
+            pin: string;
+        };
+        CheckinResult: {
+            status: components["schemas"]["CheckinResultStatusEnum"];
+        };
+        /**
+         * @description * `CHECKED_IN` - CHECKED_IN
+         * @enum {string}
+         */
+        CheckinResultStatusEnum: "CHECKED_IN";
+        ConfirmRequestRequest: {
+            /**
+             * @description Did the favor actually happen? false = not yet
+             * @default true
+             */
+            done: boolean;
+            /** @description Optional; emails and phone numbers are removed */
+            note?: string;
+        };
+        ConfirmResult: {
+            status: components["schemas"]["QuestStatusEnum"];
+            requester_confirmed: boolean;
+            helper_confirmed: boolean;
+        };
         Consent: {
             readonly requester: components["schemas"]["PublicUser"];
             /** @description Let the Requester find people in my contacts. */
@@ -560,6 +812,11 @@ export interface components {
          * @enum {string}
          */
         DatabaseEnum: "ok" | "unreachable";
+        Deadline: {
+            step: components["schemas"]["StepEnum"];
+            /** Format: date-time */
+            due_at: string;
+        };
         DeclineRequestRequest: {
             reason: components["schemas"]["ReasonEnum"];
         };
@@ -590,6 +847,11 @@ export interface components {
          *     * `invite_sent` - Invite Sent
          *     * `scout_opened` - Scout Opened
          *     * `helper_opened` - Helper Opened
+         *     * `opted_out` - Opted Out
+         *     * `meetup_brief` - Meetup Brief
+         *     * `rescheduled` - Rescheduled
+         *     * `notified` - Notified
+         *     * `step_timed_out` - Step Timed Out
          *     * `vouch_checked` - Vouch Checked
          *     * `checked_in` - Checked In
          *     * `confirmed` - Confirmed
@@ -609,7 +871,7 @@ export interface components {
          *     * `enrichment_batch` - Enrichment Batch
          * @enum {string}
          */
-        EventTypeEnum: "quest_created" | "quest_scouting" | "quest_vouched" | "quest_accepted" | "quest_checked_in" | "quest_completed" | "quest_cancelled" | "quest_expired" | "route_pending" | "route_vouched" | "route_forwarded" | "route_accepted" | "route_declined" | "route_escalated" | "route_expired" | "screened" | "scout_picked" | "dispatched" | "invite_sent" | "scout_opened" | "helper_opened" | "vouch_checked" | "checked_in" | "confirmed" | "stand_in_reply" | "takeover" | "no_fit" | "payment_authorized" | "payment_captured" | "payment_released" | "payment_failed" | "reward_allocated" | "reward_voided" | "reward_transferred" | "ai_call" | "ai_fallback_used" | "agent_step" | "enrichment_batch";
+        EventTypeEnum: "quest_created" | "quest_scouting" | "quest_vouched" | "quest_accepted" | "quest_checked_in" | "quest_completed" | "quest_cancelled" | "quest_expired" | "route_pending" | "route_vouched" | "route_forwarded" | "route_accepted" | "route_declined" | "route_escalated" | "route_expired" | "screened" | "scout_picked" | "dispatched" | "invite_sent" | "scout_opened" | "helper_opened" | "opted_out" | "meetup_brief" | "rescheduled" | "notified" | "step_timed_out" | "vouch_checked" | "checked_in" | "confirmed" | "stand_in_reply" | "takeover" | "no_fit" | "payment_authorized" | "payment_captured" | "payment_released" | "payment_failed" | "reward_allocated" | "reward_voided" | "reward_transferred" | "ai_call" | "ai_fallback_used" | "agent_step" | "enrichment_batch";
         FileUploadRequest: {
             /** Format: binary */
             file: string;
@@ -658,6 +920,75 @@ export interface components {
          * @enum {string}
          */
         HealthStatusEnum: "ok" | "error";
+        HelperAcceptResult: {
+            brief: components["schemas"]["MeetupBriefView"];
+            status: components["schemas"]["HelperAcceptResultStatusEnum"];
+        };
+        /**
+         * @description * `ACCEPTED` - ACCEPTED
+         * @enum {string}
+         */
+        HelperAcceptResultStatusEnum: "ACCEPTED";
+        HelperActionResult: {
+            status: components["schemas"]["HelperActionResultStatusEnum"];
+            message: string;
+        };
+        /**
+         * @description * `DECLINED` - DECLINED
+         *     * `OPTED_OUT` - OPTED_OUT
+         * @enum {string}
+         */
+        HelperActionResultStatusEnum: "DECLINED" | "OPTED_OUT";
+        HelperCard: {
+            brief: components["schemas"]["MeetupBriefView"];
+            status: components["schemas"]["HelperCardStatusEnum"];
+            message: string | null;
+            ask: string;
+            success_condition: string | null;
+            qualifications: string[];
+            duration_minutes: number;
+            mode: components["schemas"]["ModeEnum"];
+            location: string | null;
+            /** Format: date-time */
+            window_start: string | null;
+            /** Format: date-time */
+            window_end: string | null;
+            /**
+             * Format: uri
+             * @description Remote quests, once this Helper accepted
+             */
+            call_link: string | null;
+            requester: components["schemas"]["PersonName"];
+            /** @description Only if the Scout allowed being named (mention_allowed) */
+            scout: components["schemas"]["PersonName"] | null;
+            referred_by: string;
+            vouch: string | null;
+            vouch_by_stand_in: boolean;
+            /** @description An AI stand-in said yes for you; you can replace it */
+            accepted_by_stand_in: boolean;
+            /** @description The Helper's share: {type, share_cents, currency, simulated} or a perk */
+            reward: {
+                [key: string]: unknown;
+            };
+            progress: components["schemas"]["HelperProgress"];
+        };
+        /**
+         * @description * `OPEN` - OPEN
+         *     * `ACCEPTED` - ACCEPTED
+         *     * `CHECKED_IN` - CHECKED_IN
+         *     * `COMPLETED` - COMPLETED
+         *     * `FILLED` - FILLED
+         *     * `CLOSED` - CLOSED
+         *     * `CANCELLED` - CANCELLED
+         *     * `EXPIRED` - EXPIRED
+         * @enum {string}
+         */
+        HelperCardStatusEnum: "OPEN" | "ACCEPTED" | "CHECKED_IN" | "COMPLETED" | "FILLED" | "CLOSED" | "CANCELLED" | "EXPIRED";
+        HelperProgress: {
+            checked_in: boolean;
+            helper_confirmed: boolean;
+            requester_confirmed: boolean;
+        };
         ImportResult: {
             created: number;
             updated: number;
@@ -684,6 +1015,25 @@ export interface components {
             photo_url?: string;
             enrichment_allowed?: boolean;
             readonly has_payout_account: boolean;
+        };
+        Meetup: {
+            /** @description {display_name} */
+            helper: {
+                [key: string]: unknown;
+            };
+            /** @description {brief, landmark, time, source} */
+            brief: {
+                [key: string]: unknown;
+            } | null;
+            /** Format: date-time */
+            checked_in_at: string | null;
+            requester_confirmed: boolean;
+            helper_confirmed: boolean;
+        };
+        MeetupBriefView: {
+            brief: string;
+            landmark: string;
+            time: string;
         };
         Metrics: {
             quests: number;
@@ -726,6 +1076,9 @@ export interface components {
          * @enum {string}
          */
         PaymentStatusEnum: "NONE" | "REQUIRES_PAYMENT" | "AUTHORIZED" | "CAPTURED" | "RELEASED" | "FAILED";
+        PersonName: {
+            display_name: string;
+        };
         /** @description What other people may see about a user: never email or phone. */
         PublicUser: {
             readonly id: number;
@@ -764,8 +1117,15 @@ export interface components {
             readonly structured: {
                 [key: string]: unknown;
             };
+            /** @description Once a Helper accepts: their name (never contact details), the brief, check-in and confirmations */
+            readonly meetup: components["schemas"]["Meetup"] | null;
+            /** @description The step being waited on and when it times out ({step, due_at}), for a countdown */
+            readonly deadline: components["schemas"]["Deadline"] | null;
+            readonly stand_in_enabled: boolean;
             /** @description Signed token for the live timeline (?token=) */
             readonly viewer_token: string;
+            /** @description Only on the create response, and only when the bounty still needs the client to confirm it (payment_status REQUIRES_PAYMENT). Stripe test mode. Never stored. */
+            readonly payment_client_secret: string | null;
             /** Format: date-time */
             readonly created_at: string;
         };
@@ -793,6 +1153,8 @@ export interface components {
             /** @default CAD */
             currency: string;
             idempotency_key?: string;
+            /** @description AI stand-ins answer if a Scout/Helper times out. Only possible when the server runs with STAND_IN_MODE=demo (then on unless you send false); always off otherwise. */
+            stand_in_enabled?: boolean | null;
         };
         /** @description One timeline event, as sent over SSE and the polling fallback (SID-39).
          *
@@ -842,6 +1204,14 @@ export interface components {
          * @enum {string}
          */
         ReasonEnum: "cant_help" | "no_fit";
+        RescheduleRequestRequest: {
+            /** Format: date-time */
+            window_start?: string | null;
+            /** Format: date-time */
+            window_end?: string | null;
+            location?: string;
+            call_link?: string;
+        };
         /**
          * @description * `CASH` - Cash
          *     * `FREE` - Free
@@ -850,9 +1220,16 @@ export interface components {
          */
         RewardTypeEnum: "CASH" | "FREE" | "PERK";
         ScoutActionResult: {
-            status: string;
+            status: components["schemas"]["ScoutActionResultStatusEnum"];
             message?: string;
         };
+        /**
+         * @description * `FORWARDED` - FORWARDED
+         *     * `NOT_SENT` - NOT_SENT
+         *     * `DECLINED` - DECLINED
+         * @enum {string}
+         */
+        ScoutActionResultStatusEnum: "FORWARDED" | "NOT_SENT" | "DECLINED";
         ScoutCard: {
             status: components["schemas"]["ScoutCardStatusEnum"];
             message: string | null;
@@ -896,6 +1273,16 @@ export interface components {
              */
             scout_link: string;
         };
+        ScoutLinkResult: {
+            /** Format: uuid */
+            route_id: string;
+            /** @description {id, display_name} */
+            scout: {
+                [key: string]: unknown;
+            };
+            /** Format: uri */
+            scout_link: string;
+        };
         /**
          * @description * `GOOGLE` - Google
          *     * `LINKEDIN` - Linkedin
@@ -914,6 +1301,13 @@ export interface components {
             /** @description Always true: Stripe test mode, never real money */
             simulated: boolean;
         };
+        /**
+         * @description * `SCOUT` - SCOUT
+         *     * `HELPER` - HELPER
+         *     * `CHECKIN` - CHECKIN
+         * @enum {string}
+         */
+        StepEnum: "SCOUT" | "HELPER" | "CHECKIN";
         VouchRequestRequest: {
             contact_id?: number | null;
             /** @description {name, email?, phone?} for someone not in your contacts */
@@ -939,7 +1333,7 @@ export interface components {
          * @description Machine-readable error code. See backend/core/errors.py.
          * @enum {string}
          */
-        ErrorCode: "VALIDATION_ERROR" | "UNAUTHENTICATED" | "PERMISSION_DENIED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "RATE_LIMITED" | "SERVER_ERROR" | "INVALID_TRANSITION" | "LINK_EXPIRED" | "ALREADY_FILLED" | "PIN_LOCKED" | "CONSENT_MISSING" | "SCREENING_REJECTED";
+        ErrorCode: "VALIDATION_ERROR" | "UNAUTHENTICATED" | "PERMISSION_DENIED" | "NOT_FOUND" | "METHOD_NOT_ALLOWED" | "RATE_LIMITED" | "SERVER_ERROR" | "INVALID_TRANSITION" | "LINK_EXPIRED" | "ALREADY_FILLED" | "PIN_LOCKED" | "CHECKIN_INVALID" | "CHECKIN_EXPIRED" | "CONSENT_MISSING" | "SCREENING_REJECTED";
         /** @description Shape of every non-2xx API response. */
         ErrorEnvelope: {
             error: {
@@ -961,6 +1355,27 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    checkin_code: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckinResult"];
+                };
+            };
+        };
+    };
     consents_list: {
         parameters: {
             query?: never;
@@ -1250,6 +1665,150 @@ export interface operations {
             };
         };
     };
+    helper_card: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelperCard"];
+                };
+            };
+        };
+    };
+    helper_accept: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AcceptRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["AcceptRequestRequest"];
+                "multipart/form-data": components["schemas"]["AcceptRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelperAcceptResult"];
+                };
+            };
+        };
+    };
+    helper_checkin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckinRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CheckinRequestRequest"];
+                "multipart/form-data": components["schemas"]["CheckinRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckinResult"];
+                };
+            };
+        };
+    };
+    helper_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConfirmRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ConfirmRequestRequest"];
+                "multipart/form-data": components["schemas"]["ConfirmRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfirmResult"];
+                };
+            };
+        };
+    };
+    helper_decline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelperActionResult"];
+                };
+            };
+        };
+    };
+    helper_opt_out: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelperActionResult"];
+                };
+            };
+        };
+    };
     friend_invite_create: {
         parameters: {
             query?: never;
@@ -1450,6 +2009,75 @@ export interface operations {
             };
         };
     };
+    quest_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quest_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Quest"];
+                };
+            };
+        };
+    };
+    quest_checkin_code: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quest_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckinCode"];
+                };
+            };
+        };
+    };
+    quest_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quest_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConfirmRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ConfirmRequestRequest"];
+                "multipart/form-data": components["schemas"]["ConfirmRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfirmResult"];
+                };
+            };
+        };
+    };
     quest_events: {
         parameters: {
             query?: {
@@ -1472,6 +2100,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuestEventPage"];
+                };
+            };
+        };
+    };
+    quest_reschedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quest_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RescheduleRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["RescheduleRequestRequest"];
+                "multipart/form-data": components["schemas"]["RescheduleRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Quest"];
                 };
             };
         };
@@ -1528,6 +2183,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScoutDispatch"];
+                };
+            };
+        };
+    };
+    quest_scout_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quest_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoutLinkResult"];
                 };
             };
         };
@@ -1705,7 +2381,7 @@ export interface operations {
         parameters: {
             query?: {
                 after?: number;
-                /** @description Signed viewer token */
+                /** @description QuestSerializer.viewer_token (required unless a session cookie is sent) */
                 token?: string;
             };
             header?: {

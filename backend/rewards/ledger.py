@@ -117,8 +117,17 @@ def allocate(quest_id) -> list[LedgerEntry]:
 
 def settle(quest_id) -> None:
     """Called right after a quest completes. A refusal is recorded, never raised at the confirmer."""
+    from rewards import payments
+
+    captured = False
+    try:
+        captured = payments.capture(Quest.objects.get(pk=quest_id))
+    except Exception:  # money must never break the quest flow
+        logger.exception("Capturing the bounty failed for quest %s", quest_id)
     try:
         allocate(quest_id)
+        if captured:
+            payments.pay_out(quest_id)
     except InvalidTransition as exc:
         logger.warning("Reward not allocated for quest %s: %s", quest_id, exc.detail)
         record_event(
@@ -141,6 +150,9 @@ def void_rows(quest: Quest) -> int:
         .exclude(status=LedgerEntry.Status.VOID)
         .update(status=LedgerEntry.Status.VOID)
     )
+    from rewards import payments
+
+    payments.release_after_commit(quest)  # the Stripe hold is cancelled once this transition commits
     if quest.reward_type == Quest.RewardType.CASH and quest.reward_cents:
         ending = "cancelled" if quest.status == QS.CANCELLED else "expired"
         record_event(

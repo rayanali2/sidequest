@@ -4,8 +4,8 @@
     python manage.py seed_demo --reset  # delete all test personas first, then seed
 
 Every seeded row is test data: users have is_test=True, contacts carry the "test-data" tag and
-use example.com / 555 details. The cast follows the demo on main: Rayan asks, Rythm Panchal is
-the Scout, Runbo Li (a CEO Rythm knows) is the Helper. Facts about real people stay minimal.
+use placeholder example.com details. The cast follows the demo on main: Rayan asks, Rythm Panchal is
+the Scout, Runbo Li (CEO of Magic Hour) is the Helper. Facts about real people stay minimal.
 """
 
 from __future__ import annotations
@@ -24,43 +24,20 @@ PEOPLE = {
     "demo_jimmy": {"display_name": "Jimmy", "email": "jimmy.demo@example.com"},
 }
 
-# Rythm's address book: the Helper plus near-misses so ranking has something to choose between.
+# Rythm's address book: the Helper plus four friends by first name only, so ranking has something to
+# choose between. Nothing is invented about them: no surnames, titles, companies or contact details.
 RYTHM_CONTACTS = [
     {
         "display_name": "Runbo Li",
         "title": "CEO",
-        "email": "runbo.demo@example.com",
-        "phone": "+1 416 555 0101",
+        "company": "Magic Hour",
+        "email": "runbo.demo@example.com",  # placeholder address: the Helper link needs somewhere to go
         "tags": ["founder", "ceo"],
     },
-    {
-        "display_name": "Avery Chen",
-        "title": "Partner",
-        "company": "Northlake Ventures (fictional)",
-        "email": "avery.demo@example.com",
-        "tags": ["vc", "investor", "consumer"],
-    },
-    {
-        "display_name": "Sam Ortiz",
-        "title": "Investor Relations Manager",
-        "company": "Maple Bank (fictional)",
-        "email": "sam.demo@example.com",
-        "tags": ["finance"],
-    },
-    {
-        "display_name": "Priya Nair",
-        "title": "Product Designer",
-        "company": "Lumen Labs (fictional)",
-        "email": "priya.demo@example.com",
-        "tags": ["design", "prototype-testing"],
-    },
-    {
-        "display_name": "Jordan Blake",
-        "title": "Software Engineer",
-        "company": "Fieldnote (fictional)",
-        "phone": "+1 647 555 0144",
-        "tags": ["engineering"],
-    },
+    {"display_name": "Nitya"},
+    {"display_name": "Jack"},
+    {"display_name": "Jay"},
+    {"display_name": "Sammy"},
 ]
 
 
@@ -102,7 +79,7 @@ class Command(BaseCommand):
         for row in RYTHM_CONTACTS:
             fields = {k: v for k, v in row.items() if k != "display_name"}
             fields["tags"] = sorted(set(fields.get("tags", [])) | {TEST_TAG})
-            fields["provenance"] = {key: "MANUAL" for key in fields if key not in ("tags",)}
+            fields["provenance"] = {key: "MANUAL" for key in fields if key != "tags"}
             Contact.objects.update_or_create(
                 owner=rythm, display_name=row["display_name"], defaults={"source": Contact.Source.MANUAL, **fields}
             )

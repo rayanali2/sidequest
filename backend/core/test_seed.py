@@ -19,6 +19,14 @@ class SeedDemoTests(TestCase):
         self.assertEqual(contacts.count(), 5)
         self.assertTrue(all("test-data" in c.tags for c in contacts))
         self.assertTrue(all(c.email.endswith("@example.com") for c in contacts if c.email))
+        self.assertEqual(
+            sorted(c.display_name for c in contacts), ["Jack", "Jay", "Nitya", "Runbo Li", "Sammy"]
+        )  # the demo cast, first names only for the rest
+        self.assertFalse(Contact.objects.filter(display_name__icontains="Priya").exists())
+        runbo = contacts.get(display_name="Runbo Li")
+        self.assertEqual((runbo.title, runbo.company), ("CEO", "Magic Hour"))
+        for other in contacts.exclude(pk=runbo.pk):  # nothing invented about them
+            self.assertEqual((other.title, other.company, other.email, other.phone), ("", "", "", ""))
         self.assertTrue(RoutingConsent.objects.get(scout=rythm).routing_allowed)
         self.assertFalse(RoutingConsent.objects.get(scout__username="demo_jimmy").routing_allowed)
 

@@ -37,6 +37,8 @@ class LedgerEntry(models.Model):
     simulated = models.BooleanField(default=True)
     idempotency_key = models.CharField(max_length=80, unique=True)
     stripe_transfer_id = models.CharField(max_length=64, blank=True)
+    # Why a row was not paid (no_connected_account, connect_unavailable, stand_in_not_paid, ...).
+    note = models.CharField(max_length=80, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -2128,6 +2128,13 @@ components:
           type: string
           readOnly: true
           description: Signed token for the live timeline (?token=)
+        payment_client_secret:
+          type: string
+          nullable: true
+          readOnly: true
+          description: Only on the create response, and only when the bounty still
+            needs the client to confirm it (payment_status REQUIRES_PAYMENT). Stripe
+            test mode. Never stored.
         created_at:
           type: string
           format: date-time
@@ -2145,6 +2152,7 @@ components:
       - location
       - meetup
       - mode
+      - payment_client_secret
       - payment_status
       - perk
       - reward_cents

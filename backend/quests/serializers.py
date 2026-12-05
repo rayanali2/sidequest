@@ -124,6 +124,10 @@ class QuestSerializer(serializers.ModelSerializer):
     deadline = serializers.SerializerMethodField(
         help_text="The step being waited on and when it times out ({step, due_at}), for a countdown"
     )
+    payment_client_secret = serializers.SerializerMethodField(
+        help_text="Only on the create response, and only when the bounty still needs the client to confirm it "
+        "(payment_status REQUIRES_PAYMENT). Stripe test mode. Never stored."
+    )
 
     class Meta:
         model = Quest
@@ -131,9 +135,13 @@ class QuestSerializer(serializers.ModelSerializer):
             "id", "ask", "criteria", "success_condition", "mode", "location", "call_link", "window_start",
             "window_end", "duration_minutes", "reward_type", "perk", "reward_cents", "currency", "helper_share_pct",
             "status", "payment_status", "split", "structured", "meetup", "deadline", "stand_in_enabled",
-            "viewer_token", "created_at",
+            "viewer_token", "payment_client_secret", "created_at",
         ]  # fmt: skip
         read_only_fields = fields
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_payment_client_secret(self, quest: Quest) -> str | None:
+        return getattr(quest, "client_secret", None)
 
     def get_split(self, quest: Quest) -> SplitSerializer:
         from rewards.split import split_reward

@@ -154,6 +154,11 @@ TIMEOUT_TICK_S = float(os.environ.get("TIMEOUT_TICK_S", "1"))
 STAND_IN_DEMO = os.environ.get("STAND_IN_MODE", "off").strip().lower() in {"demo", "true", "on", "1"}
 
 # Messaging (SID-116/117). Without keys nothing is sent; the copy link is always the fallback.
+# Stripe, TEST MODE ONLY (SID-137, SID-141): only sk_test_ keys are used; with none, the ledger runs alone.
+STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "").strip()
+# Confirms the bounty server-side so the one-button run needs no card form. Empty: the client confirms.
+STRIPE_TEST_PAYMENT_METHOD = os.environ.get("STRIPE_TEST_PAYMENT_METHOD", "pm_card_visa").strip()
+
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
 RESEND_FROM = os.environ.get("RESEND_FROM", "")
 TWILIO_ACCOUNT_SID = os.environ.get("TWILIO_ACCOUNT_SID", "")

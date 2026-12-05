@@ -21,6 +21,8 @@ class Contact(models.Model):
     display_name = models.CharField(max_length=200)
     # Unknown stays empty: never fill in guesses.
     email = models.EmailField(blank=True)
+    # Stripe Connect test-mode account that receives this person's Helper share (SID-141).
+    stripe_account_id = models.CharField(max_length=64, blank=True)
     phone = models.CharField(max_length=32, blank=True, help_text="E.164 when known")
     title = models.CharField(max_length=200, blank=True)
     company = models.CharField(max_length=200, blank=True)

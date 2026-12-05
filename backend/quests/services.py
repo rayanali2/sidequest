@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 from django.db import IntegrityError, transaction
 
 from accounts.models import User
@@ -11,6 +13,8 @@ from questmaster.llm import data_block
 from quests.event_types import EventType
 from quests.events import record_event
 from quests.models import Event, Quest
+
+logger = logging.getLogger(__name__)
 
 
 def screen_ask(fields: dict):
@@ -59,4 +63,15 @@ def create_quest(requester: User, fields: dict) -> tuple[Quest, bool]:
             )
     except IntegrityError:  # a double-tap with the same key raced us
         return Quest.objects.get(requester=requester, idempotency_key=key), False
+    _hold_bounty(quest)
     return quest, True
+
+
+def _hold_bounty(quest: Quest) -> None:
+    """Put a cash bounty on a Stripe test-mode hold. Never blocks or fails the quest (SID-137)."""
+    from rewards import payments
+
+    try:
+        payments.authorize(quest)
+    except Exception:
+        logger.exception("Could not put the bounty on hold for quest %s", quest.pk)
