@@ -13,7 +13,10 @@
 		175B74FED032F0836AAC72E3 /* NewQuestView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F131D87CDE741A7EC16B2D94 /* NewQuestView.swift */; };
 		1AAB936EF01402C4342074B9 /* RequesterFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 197607821F36CC133F297F5F /* RequesterFlowTests.swift */; };
 		35B5BDEC3ED77F7BD281048B /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56369B7C360DA5A96ACD2C24 /* ContentView.swift */; };
+		4485996A91968B3A458C28BC /* StripePaymentSheet in Frameworks */ = {isa = PBXBuildFile; productRef = 243EE53D3F1B84181D8FB97E /* StripePaymentSheet */; };
 		49A6614C12C56A81E512182F /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = DFD2465F323620F5F76B72B5 /* Supabase */; };
+		4E38E02EFE7393B92793173E /* CardSheetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE98BD68045D0BFC12775FAA /* CardSheetTests.swift */; };
+		61F4F70B4A9EBE77631F363B /* CardSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 354E5CB90B2B9E87DC192076 /* CardSheet.swift */; };
 		63CD7C5B7533C3993CDBA252 /* InstrumentSans-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 895971A5F1A12BC52C7CE6C9 /* InstrumentSans-Medium.ttf */; };
 		7E9DD991B8C011258DF149AC /* CheckinView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A0B72B5C5D2126839F28887 /* CheckinView.swift */; };
 		803B23302DB5756C38FBB5B4 /* OneAwayApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 820AA2A43B1E079038013538 /* OneAwayApp.swift */; };
@@ -51,6 +54,7 @@
 		197607821F36CC133F297F5F /* RequesterFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RequesterFlowTests.swift; sourceTree = "<group>"; };
 		1A0B72B5C5D2126839F28887 /* CheckinView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckinView.swift; sourceTree = "<group>"; };
 		33FBED8B30E2AFD5247188C7 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		354E5CB90B2B9E87DC192076 /* CardSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardSheet.swift; sourceTree = "<group>"; };
 		377B7D68AB52FFD825FE46F7 /* OneAwayKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = OneAwayKit; path = OneAwayKit; sourceTree = SOURCE_ROOT; };
 		3DBC5BCBEB5BB19630F7F625 /* OneAway.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OneAway.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		422391CF20BA57F7928ED5D7 /* Newsreader-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Newsreader-Regular.ttf"; sourceTree = "<group>"; };
@@ -70,6 +74,7 @@
 		C86408887E1264A1C900F871 /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
 		C87616E8819ADB4CC084E052 /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
 		EA39BBE9F5002EEBB9684E57 /* OneAwayUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = OneAwayUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		EE98BD68045D0BFC12775FAA /* CardSheetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardSheetTests.swift; sourceTree = "<group>"; };
 		F131D87CDE741A7EC16B2D94 /* NewQuestView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewQuestView.swift; sourceTree = "<group>"; };
 		FF73FA044AFE284D6EFC865B /* InstrumentSans-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "InstrumentSans-SemiBold.ttf"; sourceTree = "<group>"; };
 		FFFC1EEF9A74C6F9517676EF /* OFL-Newsreader.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "OFL-Newsreader.txt"; sourceTree = "<group>"; };
@@ -82,6 +87,7 @@
 			files = (
 				DD609631D01640074550FBF7 /* OneAwayKit in Frameworks */,
 				49A6614C12C56A81E512182F /* Supabase in Frameworks */,
+				4485996A91968B3A458C28BC /* StripePaymentSheet in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -102,6 +108,7 @@
 		2571E14928C7B4AA004D5346 /* OneAwayUITests */ = {
 			isa = PBXGroup;
 			children = (
+				EE98BD68045D0BFC12775FAA /* CardSheetTests.swift */,
 				197607821F36CC133F297F5F /* RequesterFlowTests.swift */,
 				5F2B6B6799D3A517360656B9 /* SignInFlowTests.swift */,
 			);
@@ -142,6 +149,7 @@
 			isa = PBXGroup;
 			children = (
 				C87616E8819ADB4CC084E052 /* AppConfig.swift */,
+				354E5CB90B2B9E87DC192076 /* CardSheet.swift */,
 				1A0B72B5C5D2126839F28887 /* CheckinView.swift */,
 				56369B7C360DA5A96ACD2C24 /* ContentView.swift */,
 				899723263C342C5492903179 /* FriendsView.swift */,
@@ -207,6 +215,7 @@
 			packageProductDependencies = (
 				46334BA15B8532B30494C2E3 /* OneAwayKit */,
 				DFD2465F323620F5F76B72B5 /* Supabase */,
+				243EE53D3F1B84181D8FB97E /* StripePaymentSheet */,
 			);
 			productName = OneAway;
 			productReference = 3DBC5BCBEB5BB19630F7F625 /* OneAway.app */;
@@ -236,6 +245,7 @@
 			mainGroup = 0764B9CA7E799013BDABD94A;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				731458E483672420167F0823 /* XCRemoteSwiftPackageReference "stripe-ios-spm" */,
 				47495DE735F4F714F75B3FCF /* XCRemoteSwiftPackageReference "supabase-swift" */,
 				6EE0066FDA6ADCE079A44DA3 /* XCLocalSwiftPackageReference "OneAwayKit" */,
 			);
@@ -273,6 +283,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B8C19CE94DBF75F1E6EB5B23 /* AppConfig.swift in Sources */,
+				61F4F70B4A9EBE77631F363B /* CardSheet.swift in Sources */,
 				7E9DD991B8C011258DF149AC /* CheckinView.swift in Sources */,
 				35B5BDEC3ED77F7BD281048B /* ContentView.swift in Sources */,
 				ED37E98DF044EE4488BE40F5 /* FriendsView.swift in Sources */,
@@ -293,6 +304,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4E38E02EFE7393B92793173E /* CardSheetTests.swift in Sources */,
 				1AAB936EF01402C4342074B9 /* RequesterFlowTests.swift in Sources */,
 				C419809044AB8DEE609285CD /* SignInFlowTests.swift in Sources */,
 			);
@@ -552,9 +564,22 @@
 				minimumVersion = 2.5.0;
 			};
 		};
+		731458E483672420167F0823 /* XCRemoteSwiftPackageReference "stripe-ios-spm" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/stripe/stripe-ios-spm";
+			requirement = {
+				kind = exactVersion;
+				version = 26.16.1;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		243EE53D3F1B84181D8FB97E /* StripePaymentSheet */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 731458E483672420167F0823 /* XCRemoteSwiftPackageReference "stripe-ios-spm" */;
+			productName = StripePaymentSheet;
+		};
 		46334BA15B8532B30494C2E3 /* OneAwayKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = OneAwayKit;

@@ -35,10 +35,18 @@ With Supabase set, the app signs people in with an email and a password; "New he
 
 Edit `project.yml`, not the `.xcodeproj`, then run `make ios`. The generated project is committed so it opens without XcodeGen.
 
+## Holding the reward
+
+With Stripe on, a cash quest asks for a card hold before anyone is asked. The quest screen offers two ways:
+
+- **Hold on Stripe's test card**: one tap, the backend confirms Stripe's test Visa. For the stage.
+- **Enter a card**: Stripe's own card form (PaymentSheet, `StripePaymentSheet` 26.16.1, pinned). Card details go to Stripe, never to OneAway; a bank check (3-D Secure) opens in the sheet and returns through `oneaway://stripe-redirect`. It needs `STRIPE_PUBLISHABLE_KEY` (a `pk_test_` key) on the backend, which hands it to the app with the PaymentIntent's client secret. Test card: 4242 4242 4242 4242, any future date, any CVC.
+
 ## Tests
 
 ```sh
 make ios-test        # swift test in ios/OneAwayKit (no simulator, no backend)
+make ios-ui-card     # Stripe's card form in a simulator, against the Stripe sandbox (needs a backend with Stripe keys)
 make ios-ui          # real taps in a simulator through the whole loop (needs `make migrate seed`, then `make backend-offline` running)
 make ios-ui-signin   # real taps through email + password sign-in; starts its own fake Supabase and key-free backend
 ```

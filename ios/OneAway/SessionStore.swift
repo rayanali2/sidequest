@@ -113,6 +113,7 @@ final class SessionStore {
 
     /// Invite and check-in links wait here until the person is signed in.
     func open(_ url: URL) {
+        if CardSheet.handle(url) { return }  // the bank's check (3-D Secure) returning to Stripe's card form
         pendingLink = url
     }
 

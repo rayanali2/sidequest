@@ -182,6 +182,12 @@ struct QuestView: View {
                 .buttonStyle(.oaPrimary)
                 .disabled(model.working)
                 .oaBareRow()
+                Button("Enter a card") {
+                    Task { await model.holdOnCardAndStart() }
+                }
+                .buttonStyle(.oaSecondary)
+                .disabled(model.working)
+                .oaBareRow()
             } else {
                 Button("Find my person") { Task { await model.start() } }
                     .buttonStyle(.oaPrimary)

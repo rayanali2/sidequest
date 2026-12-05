@@ -1,6 +1,6 @@
 # Same commands for everyone. Run `make help` for the list.
 .DEFAULT_GOAL := help
-.PHONY: help install backend backend-offline timeouts enrich eval web migrate test ios ios-test ios-ui ios-ui-signin contract up down reset logs compose-smoke fake-stripe fake-delivery real-stack real-rehearsal fake-supabase check-secrets lint fmt seed reseed smoke
+.PHONY: help install backend backend-offline timeouts enrich eval web migrate test ios ios-test ios-ui ios-ui-card ios-ui-signin contract up down reset logs compose-smoke fake-stripe fake-delivery real-stack real-rehearsal fake-supabase check-secrets lint fmt seed reseed smoke
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -94,6 +94,9 @@ ios-test: ## Test the iOS API client (models, client, live events) on this Mac
 
 ios-ui: ## Tap through the iOS app in a simulator (needs `make migrate seed` then `make backend-offline` running; SIM="iPhone 17e", SHOTS=folder for screenshots, API=http://localhost:8010 for a second, key-free backend)
 	cd ios && TEST_RUNNER_SCREENSHOT_DIR="$(SHOTS)" $(if $(API),TEST_RUNNER_API_BASE_URL="$(API)") xcodebuild test -project OneAway.xcodeproj -scheme OneAway -destination 'platform=iOS Simulator,name=$(or $(SIM),iPhone 17e)' CODE_SIGNING_ALLOWED=NO $(if $(API),API_BASE_URL="$(API)") | grep -E "Test Case|error:|TEST (SUCCEEDED|FAILED)|skipped"
+
+ios-ui-card: ## Type Stripe's test card into the app's card form (PaymentSheet), against the Stripe sandbox; needs a backend with STRIPE_SECRET_KEY and STRIPE_PUBLISHABLE_KEY and no STRIPE_DEMO_CARD on :8000
+	cd ios && xcodebuild test -project OneAway.xcodeproj -scheme OneAway -destination 'platform=iOS Simulator,name=$(or $(SIM),iPhone 17e)' -only-testing:OneAwayUITests/CardSheetTests CODE_SIGNING_ALLOWED=NO | grep -E "Test Case|error:|TEST (SUCCEEDED|FAILED)|skipped"
 
 ios-ui-signin: ## Tap through email + password sign-in in a simulator, against the fake Supabase and a throwaway key-free backend it starts itself (SIM="iPhone 17e")
 	scripts/ios-ui-signin.sh "$(or $(SIM),iPhone 17e)"
