@@ -85,7 +85,7 @@ try {
   const holdPanel = requester.locator('aside[aria-label="Hold the reward"]');
   await holdPanel.waitFor({ timeout: 120000 });
   check("nobody is texted before the hold", (await outbox(stack.sink)).filter((m) => /\/s\//.test(m.text)).length === 0);
-  await holdPanel.getByRole("button", { name: "Hold with a test card" }).click();
+  await holdPanel.getByRole("button", { name: "Hold the reward" }).click();
   clock.lap("reward held");
 
   // --- Rythm gets the text. The link comes out of the message, not out of Rayan's screen. ---
