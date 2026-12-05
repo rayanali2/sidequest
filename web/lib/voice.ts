@@ -130,6 +130,8 @@ export function createVoice(initiallyMuted: boolean): Voice {
     },
     stop: silence,
     say(line, quest) {
+      // Automated browsers stay silent: speechSynthesis on macOS ignores --mute-audio and would read the run aloud.
+      if (typeof navigator !== "undefined" && navigator.webdriver) return;
       if (muted || !line) return;
       if (speaking) pending = { line, quest };
       else start(line, quest);

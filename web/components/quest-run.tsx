@@ -136,6 +136,8 @@ export function QuestRun() {
   // Human mode: only a real phone accepts and checks in, so the requester reads the PIN out.
   const human = (sent?.mode ?? agentMode) === "human";
   const modeLabel = human ? "Live run" : "Simulated demo";
+  // The PIN the requester reads out: always in a human run, and in a simulated one only once a phone has taken over the Helper.
+  const pin = human ? sent?.pin : accepted?.kind === "helper_accepted" && accepted.by === "phone" ? accepted.pin : undefined;
 
   const active = status === "running" ? steps.find((step) => !events.some((event) => event.kind === step.kind)) : undefined;
   const helperHref = invite ? demoLink("/helper", submittedAsk, { token: invite, scout: scout?.name ?? "Scout", from: requester }) : "";
@@ -440,9 +442,9 @@ export function QuestRun() {
           <div className="qr-dock"><InviteQr href={helperHref} /></div>
         )}
 
-        {human && finale && accepted && !checkedIn && sent?.pin && status === "running" && (
+        {finale && accepted && !checkedIn && pin && status === "running" && (
           <div className="pin-dock" aria-live="polite">
-            <p className="pin-code" aria-label={`PIN ${sent.pin.split("").join(" ")}`}>{sent.pin}</p>
+            <p className="pin-code" aria-label={`PIN ${pin.split("").join(" ")}`}>{pin}</p>
           </div>
         )}
 

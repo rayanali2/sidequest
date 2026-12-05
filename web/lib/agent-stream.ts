@@ -16,8 +16,9 @@ export function setConnectPatience(ms: number) {
 }
 // Longest quiet gap before the invite is out (a stage waiting on a model).
 const searchLimit = 14000;
-// Longest quiet gap once the Helper has the invite (the accept window plus slack).
-const waitLimit = 45000;
+// Longest quiet gap once the Helper has the invite: the accept window (the stage runs 30 s), the extra time a phone
+// that has the link open is given (20 s), and the stand-in's check-in, with slack.
+const waitLimit = 90000;
 // Human mode waits on a real phone, so only the agent's own timeout ends the wait.
 const humanWaitLimit = 2 * 60 * 60 * 1000;
 // The agent sends a heartbeat every 15 seconds. This much silence means the connection died.
@@ -256,7 +257,19 @@ export function createFrameMapper(): FrameMapper {
       }
       case "accept": {
         const model = evidence.actor === "model";
-        return { event: { kind: "helper_accepted", helper, by: model ? "demo" : "phone", line: model ? spoken(text(payload.summary), helper) || undefined : undefined } };
+        // A phone's yes in a simulated run makes it the Helper: the run now waits on its PIN, so it is never replayed from the bundle.
+        const takeover = !model && evidence.takeover === true;
+        if (takeover) mode = "human";
+        return {
+          ...(takeover ? { limit: humanWaitLimit } : {}),
+          event: {
+            kind: "helper_accepted",
+            helper,
+            by: model ? "demo" : "phone",
+            line: model ? spoken(text(payload.summary), helper) || undefined : undefined,
+            pin: takeover ? text(evidence.pin) || undefined : undefined,
+          },
+        };
       }
       case "checkin":
         return { event: { kind: "check_in_confirmed", method: evidence.method === "QR" ? "QR" : "PIN" } };
