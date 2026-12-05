@@ -56,15 +56,15 @@ export function StageView({ questId }: { questId: string }) {
   const done = Boolean(reward);
 
   let headline = "Finding a Scout";
-  let detail = "Looking in your network";
+  let detail = "";
   let standIn = false;
-  if (link === "missing") { headline = "No quest here"; detail = "Start a run on the requester screen."; }
-  else if (reward) { headline = `${helper?.name ?? "The Helper"} said yes.`; detail = `${money(reward.helper)} Helper · ${money(reward.scout)} Scout · test`; }
-  else if (checkedIn) { headline = "Checking in"; detail = "Both sides confirm with a PIN."; }
+  if (link === "missing") { headline = "No quest here"; detail = ""; }
+  else if (reward) { headline = `${helper?.name ?? "The Helper"} said yes.`; detail = `${money(reward.helper)} · ${money(reward.scout)}`; }
+  else if (checkedIn) { headline = "Checking in"; detail = ""; }
   else if (accepted) { headline = `${accepted.helper} said yes.`; detail = accepted.line ?? ""; standIn = accepted.by === "demo"; }
-  else if (sent) { headline = `Waiting for ${sent.helper}`; detail = sent.vouch ? `“${sent.vouch}”` : `Contacting ${sent.helper}.`; standIn = Boolean(sent.vouch); }
-  else if (helper) { headline = helper.name; detail = `${helper.detail ? helper.detail + ". " : ""}${helper.evidence}`; }
-  else if (scout) { headline = scout.name; detail = `${scout.detail ? scout.detail + ". " : ""}${scout.evidence}`; }
+  else if (sent) { headline = `Waiting for ${sent.helper}`; detail = sent.vouch ? `“${sent.vouch}”` : ""; standIn = Boolean(sent.vouch); }
+  else if (helper) { headline = helper.name; detail = helper.detail || helper.evidence; }
+  else if (scout) { headline = scout.name; detail = scout.detail || scout.evidence; }
 
   const reached = [true, Boolean(scout), Boolean(helper)];
   const lit = steps.map((step) => events.some((event) => event.kind === step.kind));
@@ -73,7 +73,7 @@ export function StageView({ questId }: { questId: string }) {
     <main className="stage" data-link={link} data-done={done}>
       <header className="stage-top">
         <Link className="brand" href="/"><span className="brand-mark" aria-hidden="true">↗</span>oneaway.</Link>
-        <p className="meta stage-state"><span className="signal" aria-hidden="true" />{done ? "Complete" : link === "live" ? "Live" : link === "connecting" ? "Connecting" : link === "missing" ? "Not found" : "Waiting"} · Simulated demo</p>
+        <p className="meta stage-state"><span className="signal" aria-hidden="true" />{link === "missing" ? "Not found" : "Simulated demo"}</p>
       </header>
 
       <section className="stage-hero" aria-live="polite">

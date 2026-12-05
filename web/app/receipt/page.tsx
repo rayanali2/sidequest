@@ -22,15 +22,14 @@ export default async function ReceiptPage({
         <article className="stub" aria-labelledby="receipt-title">
           <h1 className="display stub-title" id="receipt-title">One hop away.</h1>
           <p className="receipt-ask">{ask}</p>
-          <p className="deck">{scout} vouched. {helper} said yes and checked in{took > 0 ? ` · ${took}s end to end` : ""}.</p>
-          <div className="punch-line" aria-hidden="true" />
-          <p className="meta">You → {scout} → {helper}</p>
+                    <div className="punch-line" aria-hidden="true" />
+          <p className="meta">You → {scout} → {helper}{took > 0 ? ` · ${took}s` : ""}</p>
           <dl className="stub-detail">
             <div><dt>Helper · {helper}</dt><dd>{money(helperPay)}</dd></div>
             <div><dt>Scout · {scout}</dt><dd>{money(scoutPay)}</dd></div>
             <div className="receipt-total"><dt>Total reward</dt><dd>{money(helperPay + scoutPay)} CAD</dd></div>
           </dl>
-          <p className="stamp">TEST · simulated · nothing charged</p>
+          <p className="stamp">Test · simulated</p>
           <Link className="quiet-link" href="/"><span aria-hidden="true">←</span> Back to the demo</Link>
         </article>
       </main>

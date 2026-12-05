@@ -14,7 +14,7 @@ export function Reveal({ candidate, image, scout, helper }: {
   return (
     <div className="reveal" data-role={candidate.role} role="status" aria-live="polite">
       <div className="reveal-copy">
-        <p className="kicker"><span className="signal" aria-hidden="true" /> {isScout ? "1st degree · your Scout" : `2nd degree · through ${scout}`}</p>
+        <p className="kicker"><span className="signal" aria-hidden="true" /> {isScout ? "Scout" : "Helper"}</p>
         <h2 className="reveal-name">{candidate.name}</h2>
         {candidate.detail && <p className="reveal-detail">{candidate.detail}</p>}
         <p className="reveal-reason">{candidate.evidence}</p>

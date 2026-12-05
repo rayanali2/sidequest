@@ -20,10 +20,7 @@ export function InviteQr({ href }: { href: string }) {
   return (
     <figure className="invite-qr">
       <div className="invite-qr-code" role="img" aria-label="QR code for the Helper link" dangerouslySetInnerHTML={{ __html: svg }} />
-      <figcaption>
-        <strong>Scan to answer as the Helper.</strong>
-        <span>No one? The demo answers for them.</span>
-      </figcaption>
+      <figcaption>Scan to answer</figcaption>
     </figure>
   );
 }

@@ -263,7 +263,7 @@ export default function Endless({ images: all, title, caption }: EndlessProps) {
         </div>
       </div>
       <p className="endless-title">{title}</p>
-      <div className="endless-footer">
+      <div className="endless-footer" hidden={!caption}>
         <svg
           className="endless-globe"
           xmlns="http://www.w3.org/2000/svg"

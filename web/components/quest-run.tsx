@@ -218,10 +218,8 @@ export function QuestRun() {
           </Link>
         )}
         {scene === "relay" && (
-          invite ? <Link className="quiet-link" href={helperHref} target="_blank" rel="noreferrer" prefetch={false}>
-            Helper invite <span aria-hidden="true">↗</span>
-          </Link> : <Link className="quiet-link" href={demoLink("/helper", submittedAsk || sampleAsk)}>
-            Helper preview <span aria-hidden="true">↗</span>
+          invite && <Link className="quiet-link" href={helperHref} target="_blank" rel="noreferrer" prefetch={false}>
+            Helper link <span aria-hidden="true">↗</span>
           </Link>
         )}
         {scene !== "relay" && <span className="meta">Simulated demo</span>}
@@ -230,7 +228,7 @@ export function QuestRun() {
       <p className="sr-only" role="status">{message}</p>
       {scene === "search" && (
         <div className="search-scene" data-search-scene aria-hidden="true">
-          <Endless key={huntRole} images={corridor[huntRole]} title={huntTitle} caption={caption} />
+          <Endless key={huntRole} images={corridor[huntRole]} title={huntTitle} caption="" />
         </div>
       )}
       {scene === "reveal" && revealed && (
@@ -243,10 +241,9 @@ export function QuestRun() {
         <section className="intro" aria-labelledby="title">
           <p className="kicker"><span className="signal" aria-hidden="true" /> Simulated demo</p>
           <h1 className="display" id="title">You’re closer<br /><span>than you think.</span></h1>
-          <p className="deck">Ask for one favour. OneAway finds a Scout you know, then the Helper behind them, and reaches them for you.</p>
 
           <form className="quest-form" onSubmit={run}>
-            <label htmlFor="ask">What do you need?</label>
+            <label className="sr-only" htmlFor="ask">What do you need?</label>
             <div className="composer">
               <textarea
                 id="ask"
@@ -277,20 +274,17 @@ export function QuestRun() {
 
         <section className="relay" id="relay" ref={relay} aria-labelledby="relay-title">
           <div className="relay-head">
-            <h2 id="relay-title">Quest relay</h2>
-            <p className="meta relay-state"><span className="signal" aria-hidden="true" />{statusLabel[status]}</p>
+            <h2 className="sr-only" id="relay-title">Quest relay</h2>
+            <p className="sr-only">{statusLabel[status]}</p>
           </div>
 
-          {status === "complete" && helper && scout ? (
+          <Route scout={scout} helper={helper} track={track} started={status !== "ready"} />
+          {status === "complete" && helper && (
             <div className="done" data-done-card>
-              <p className="kicker">Done in {seconds}s</p>
               <p className="done-title">{helper} said yes.</p>
-              <p className="done-path">{requester} <span aria-hidden="true">→</span> {scout} <span aria-hidden="true">→</span> {helper}</p>
-              {reward && <p className="done-split">{money(reward.helper)} <small>Helper</small> · {money(reward.scout)} <small>Scout</small> · test</p>}
-              <Link className="quiet-link" href={receiptHref}>View receipt <span aria-hidden="true">↗</span></Link>
+              <p className="done-split">{reward ? `${money(reward.helper)} · ${money(reward.scout)}` : ""} <small>{seconds}s</small></p>
+              <Link className="quiet-link" href={receiptHref}>Receipt <span aria-hidden="true">↗</span></Link>
             </div>
-          ) : (
-            <Route scout={scout} helper={helper} track={track} started={status !== "ready"} />
           )}
 
           <ol className="steps" aria-label="Quest steps">
@@ -303,14 +297,8 @@ export function QuestRun() {
                   <span className="step-marker" aria-hidden="true">{result && "✓"}</span>
                   <div>
                     <h3>{step.label}</h3>
-                    {result && <p>{eventDetail(result)}</p>}
-                    {result?.kind === "ask_sent" && result.vouch && (
-                      <p className="quote">{result.scout}: “{result.vouch}” <StandIn /></p>
-                    )}
-                    {result?.kind === "helper_accepted" && result.by === "demo" && result.line && (
-                      <p className="quote">“{result.line}” <StandIn /></p>
-                    )}
-                    {current && <p className={waiting ? "waiting" : undefined}>{waiting && helper ? `Waiting for ${helper}` : step.running}</p>}
+                    {result && <p>{eventDetail(result)}{result.kind === "ask_sent" && result.vouch && <> <StandIn /></>}{result.kind === "helper_accepted" && result.by === "demo" && <> <StandIn /></>}</p>}
+                    {waiting && <p className="waiting" aria-label="Waiting for a yes" />}
                     {step.kind === "ask_sent" && result && !accepted && status === "running" && reachable && helperHref && (
                       <InviteQr href={helperHref} />
                     )}
@@ -320,15 +308,11 @@ export function QuestRun() {
             })}
           </ol>
 
-          {status === "complete" && <p className="meta relay-footer-note">Test payment · nothing was charged</p>}
         </section>
 
         {foundCandidates.length > 0 && (
           <section className="candidate-showcase" aria-labelledby="matches-title">
-            <div className="relay-head">
-              <h2 id="matches-title">Ranked matches</h2>
-              <span className="meta">Demo contacts</span>
-            </div>
+            <h2 className="sr-only" id="matches-title">Ranked matches</h2>
             <TeamShowcase members={foundCandidates.map((person) => ({
               id: person.id,
               name: person.name,

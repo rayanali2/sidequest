@@ -20,11 +20,11 @@ export function HelperAccept({ token }: { token?: string }) {
   }
 
   const labels = {
-    ready: "No install, no account. Demo only: nothing is charged.",
-    pending: "Telling OneAway…",
-    accepted: token ? "You’re in. Watch the requester’s screen." : "You’re in. Meet in Toronto to help.",
-    closed: "This invite was already taken or has expired.",
-    error: "That didn’t go through. Tap to try again.",
+    ready: "",
+    pending: "",
+    accepted: "",
+    closed: "Already taken or expired.",
+    error: "Didn’t go through. Tap again.",
   };
 
   return (
@@ -33,7 +33,7 @@ export function HelperAccept({ token }: { token?: string }) {
         {status === "accepted" ? "You’re in" : status === "pending" ? "Saying yes" : "Yes, I’ll help"}
         <span aria-hidden="true">{status === "accepted" ? "✓" : "↗"}</span>
       </button>
-      <p className="helper-text" role="status">{labels[status]}</p>
+      {labels[status] && <p className="helper-text" role="status">{labels[status]}</p>}
     </>
   );
 }

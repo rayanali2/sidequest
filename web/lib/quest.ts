@@ -129,16 +129,16 @@ export function viaPhrase(via: Via) {
 export function eventDetail(event: QuestEvent) {
   switch (event.kind) {
     case "scouts_ranked":
-      return `${event.candidates[0].name} · ${event.candidates[0].evidence}`;
+      return event.candidates[0].name;
     case "helpers_ranked":
-      return `${event.candidates[0].name} · ${event.candidates[0].detail}`;
+      return [event.candidates[0].name, event.candidates[0].detail].filter(Boolean).join(" · ");
     case "ask_sent":
-      return `${event.helper} is being contacted ${viaPhrase(event.via)}.`;
+      return event.via === "link" ? "Link ready" : viaPhrase(event.via).replace(/^by /, "").replace(/^on /, "").replace(/^./, (letter) => letter.toUpperCase());
     case "helper_accepted":
-      return event.by === "phone" ? `${event.helper} said yes on a real phone.` : `${event.helper} said yes.`;
+      return event.by === "phone" ? "Yes, on a real phone" : "Yes";
     case "check_in_confirmed":
-      return `Both sides confirmed with a ${event.method}.`;
+      return event.method;
     case "reward_split":
-      return `${money(event.helper)} Helper · ${money(event.scout)} Scout · test`;
+      return `${money(event.helper)} · ${money(event.scout)}`;
   }
 }

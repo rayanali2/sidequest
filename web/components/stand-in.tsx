@@ -1,4 +1,4 @@
-/** Marks a line that an AI played. A real person's reply never carries it. */
+/** A small mark on a line an AI played. A real person's reply never carries it. */
 export function StandIn() {
-  return <span className="stand-in" title="This reply was played by an AI stand-in">AI stand-in</span>;
+  return <span className="stand-in" role="img" aria-label="AI stand-in" title="AI stand-in">AI</span>;
 }
