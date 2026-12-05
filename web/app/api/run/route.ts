@@ -1,0 +1,44 @@
+import { cleanAsk, demoReward } from "@/lib/quest";
+
+export const runtime = "nodejs";
+
+export async function POST(request: Request) {
+  const base = process.env.ONEAWAY_AGENT_URL?.replace(/\/+$/, "");
+  if (!base) return new Response(null, { status: 204 });
+
+  try {
+    const { ask: rawAsk } = await request.json();
+    const ask = cleanAsk(rawAsk);
+    if (!ask) return new Response(null, { status: 400 });
+
+    const created = await fetch(base + "/quests", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ask, rewardCents: demoReward.total }),
+      signal: request.signal,
+    });
+    if (!created.ok) return new Response(null, { status: 502 });
+
+    const { id } = await created.json();
+    if (typeof id !== "string" || !id) return new Response(null, { status: 502 });
+
+    const stream = await fetch(base + "/quests/" + encodeURIComponent(id) + "/events", {
+      headers: { Accept: "text/event-stream" },
+      cache: "no-store",
+      signal: request.signal,
+    });
+    if (!stream.ok || !stream.body || !stream.headers.get("content-type")?.includes("text/event-stream")) {
+      return new Response(null, { status: 502 });
+    }
+
+    return new Response(stream.body, {
+      headers: {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        "X-Accel-Buffering": "no",
+      },
+    });
+  } catch {
+    return new Response(null, { status: 502 });
+  }
+}
