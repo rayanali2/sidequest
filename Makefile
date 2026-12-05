@@ -77,7 +77,7 @@ ios: ## Regenerate the Xcode project from ios/project.yml
 ios-test: ## Test the iOS API client (models, client, live events) on this Mac
 	cd ios/OneAwayKit && swift test
 
-ios-ui: ## Tap through the iOS app in a simulator (needs `make migrate seed backend` running; SIM="iPhone 17e", SHOTS=folder for screenshots, API=http://localhost:8010 for a second, key-free backend)
+ios-ui: ## Tap through the iOS app in a simulator (needs `make migrate seed` then `make backend-offline` running; SIM="iPhone 17e", SHOTS=folder for screenshots, API=http://localhost:8010 for a second, key-free backend)
 	cd ios && TEST_RUNNER_SCREENSHOT_DIR="$(SHOTS)" $(if $(API),TEST_RUNNER_API_BASE_URL="$(API)") xcodebuild test -project OneAway.xcodeproj -scheme OneAway -destination 'platform=iOS Simulator,name=$(or $(SIM),iPhone 17e)' CODE_SIGNING_ALLOWED=NO $(if $(API),API_BASE_URL="$(API)") | grep -E "Test Case|error:|TEST (SUCCEEDED|FAILED)|skipped"
 
 contract: ## Regenerate contract/openapi.yaml from the DRF code (commit the result)

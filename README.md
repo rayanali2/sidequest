@@ -46,6 +46,8 @@ Needs [uv](https://docs.astral.sh/uv/), Node 22+, and Xcode + XcodeGen for iOS. 
 make install     # backend + web dependencies
 make migrate     # create the local database
 make backend     # http://localhost:8000/api/health -> {"status":"ok"}
+                 # uses the keys in .env, so it can reach Stripe (test mode), email, SMS, search and a model.
+                 # `make backend-offline` is the same server with all of those blanked.
 make web         # http://localhost:3000
 make test        # backend tests
 make help        # everything else

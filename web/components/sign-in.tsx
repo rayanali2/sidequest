@@ -64,7 +64,7 @@ export function SignIn({ ways, next, onSignedIn, googleContacts = false }: { way
       )}
       {ways.apple && <a className="button quiet-button" href={apple}>Continue with Apple <ArrowRight /></a>}
       {ways.email && !sent && (
-        <form className="pin-form" onSubmit={async (event) => { event.preventDefault(); if ((await post({ email }))?.sent) setSent(true); }}>
+        <form className="pin-form" onSubmit={async (event) => { event.preventDefault(); if ((await post({ email, next }))?.sent) setSent(true); }}>
           <label className="sr-only" htmlFor="signin-email">Your email</label>
           <input id="signin-email" className="pin-input vouch-input" type="email" autoComplete="email" inputMode="email" placeholder="Your email" value={email} onChange={(event) => setEmail(event.target.value)} />
           <button className="button quiet-button" type="submit" disabled={busy || !email.includes("@")}>Email me a code <ArrowRight /></button>
