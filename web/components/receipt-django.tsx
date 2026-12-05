@@ -4,6 +4,7 @@ import { Route } from "@/components/route";
 import { StandIn } from "@/components/stand-in";
 import { TestMoney } from "@/components/test-money";
 import type { DjangoReceipt } from "@/lib/django/receipt";
+import { elapsed } from "@/lib/quest";
 
 const first = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 const cash = (cents: number, currency: string) => new Intl.NumberFormat("en-CA", { style: "currency", currency }).format(cents / 100);
@@ -25,7 +26,8 @@ export function DjangoReceiptView({ receipt }: { receipt: DjangoReceipt }) {
   const done = outcome.status === "COMPLETED";
   const title = done ? "One hop away." : outcome.status === "CANCELLED" ? "Cancelled." : outcome.status === "EXPIRED" ? "Expired." : "In progress.";
   const share = (role: string) => reward.shares.find((row) => row.role === role);
-  const minutes = outcome.seconds_to_end != null ? Math.max(Math.round(outcome.seconds_to_end / 60), 1) : 0;
+  // A finished quest leads with how long it took, and says "One hop away." under it.
+  const seconds = done && outcome.seconds_to_end != null && outcome.seconds_to_end > 0 ? Math.round(outcome.seconds_to_end) : 0;
 
   return (
     <article className="stub" aria-labelledby="receipt-title">
@@ -37,7 +39,9 @@ export function DjangoReceiptView({ receipt }: { receipt: DjangoReceipt }) {
           { name: helper?.display_name ?? "", label: helper ? first(helper.display_name) : "Helper", reached: Boolean(helper?.accepted), note: helper?.by_stand_in ? <StandIn /> : undefined },
         ]}
       />
-      <h1 className="display stub-title" id="receipt-title">{title}</h1>
+      <h1 className="display stub-title" id="receipt-title">
+        {seconds ? <>{elapsed(seconds)}<span className="stub-sub">{title}</span></> : title}
+      </h1>
       <p className="receipt-ask">{receipt.ask}</p>
       <p className="lede">{receipt.summary.text}</p>
       {vouch && <blockquote className="vouch">“{vouch.text.replace(/^["“]|["”]$/g, "")}”{vouch.by_stand_in && <> <StandIn /></>}</blockquote>}
@@ -76,7 +80,7 @@ export function DjangoReceiptView({ receipt }: { receipt: DjangoReceipt }) {
         ))}
       </dl>
 
-      <p className="helper-text">{reward.message}{done && minutes ? ` · ${minutes} min from ask to done` : ""}</p>
+      <p className="helper-text">{reward.message}</p>
       <Link className="button quiet-button" href="/">Ask again <ArrowRight /></Link>
     </article>
   );

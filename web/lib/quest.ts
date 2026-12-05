@@ -24,6 +24,13 @@ export function validInviteToken(value: unknown): value is string {
   return typeof value === "string" && /^[\w-]{1,512}\.[\w-]{1,128}$/.test(value);
 }
 
+/** How long it took, as the receipt says it: "28 seconds.", "1 second.", "3 minutes." */
+export function elapsed(seconds: number) {
+  if (seconds < 100) return `${seconds} ${seconds === 1 ? "second" : "seconds"}.`;
+  const minutes = Math.round(seconds / 60);
+  return `${minutes} minutes.`;
+}
+
 export function queryCents(value: string | string[] | undefined, fallback: number) {
   return typeof value === "string" && /^\d{1,9}$/.test(value) ? Number(value) : fallback;
 }

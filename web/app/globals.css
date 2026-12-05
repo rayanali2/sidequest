@@ -300,6 +300,8 @@ body > .masthead { position: relative; inset: auto; }
 .route-stop[data-reached="true"] + .route-stop[data-reached="true"]::after, .route-stop + .route-stop[data-reached="true"]::after { transform: scaleX(1); }
 .route-name { max-width: 100%; font: 500 var(--text-sm)/1.25 var(--font-ui); color: var(--muted-foreground); overflow-wrap: anywhere; transition: color var(--dur-3) var(--ease); }
 .route-stop[data-reached="true"] .route-name { color: var(--foreground); }
+/* The time a hop took, set on the line it crossed. */
+.route-hop { position: absolute; top: calc(var(--face) / 2); right: calc(50% + var(--face) * 0.62); width: calc(100% - var(--face) * 1.24); transform: translateY(calc(-100% - 0.3rem)); text-align: center; white-space: nowrap; color: var(--muted-foreground); font: 500 var(--text-xs)/1 var(--font-ui); font-variant-numeric: tabular-nums; }
 .route-note { font: 600 var(--text-base)/1.2 var(--font-ui); color: var(--accent); font-variant-numeric: tabular-nums; animation: reveal-rise var(--dur-3) var(--ease) both; }
 
 /* ---- the link pages: Helper, Scout, receipt --------------------------------------------------- */
@@ -334,6 +336,8 @@ body > .masthead { position: relative; inset: auto; }
   line-height: 1.02;
   overflow-wrap: anywhere;
 }
+/* The line under a headline that leads with a number: the same serif, quieter. */
+.stub-sub { display: block; margin-top: var(--space-3); color: var(--muted-foreground); font-size: clamp(1.5rem, 6.5vw, 2rem); line-height: 1.1; letter-spacing: var(--tracking-display); }
 .stub-title.ask { font-size: clamp(2.125rem, 9.5vw, 3.25rem); }
 .lede { margin-top: calc(var(--space-3) * -1); color: var(--muted-foreground); font-size: var(--text-lg); line-height: 1.35; text-wrap: balance; }
 /* The Scout's own words, in the same voice a quoted line has on the requester screen. */
