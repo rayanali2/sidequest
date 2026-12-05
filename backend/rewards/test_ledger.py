@@ -96,7 +96,7 @@ class VoidTests(TestCase):
         stray.refresh_from_db()
         self.assertEqual(stray.status, "VOID")
         voided = Event.objects.get(type="reward_voided")
-        self.assertEqual((voided.summary, voided.data["voided_rows"]), ("No reward paid: the quest cancelled.", 1))
+        self.assertEqual((voided.summary, voided.data["voided_rows"]), ("No reward paid: the quest was cancelled.", 1))
 
     def test_expiry_from_no_fit_records_the_void(self) -> None:
         with override_settings(MAX_SCOUTS_PER_QUEST=1):

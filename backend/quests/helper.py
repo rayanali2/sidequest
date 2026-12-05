@@ -182,8 +182,9 @@ def helper_step_by(route: Route) -> str | None:
     return (route.helper_confirmation or {}).get("by")
 
 
-def take_over(quest: Quest, route: Route, summary: str) -> None:
-    """A real person replaced an AI stand-in's answer (SID-97). The stand-in's event stays in the log."""
+def take_over(quest: Quest, route: Route, summary: str, *, step: str = "HELPER") -> None:
+    """A real person replaced an AI stand-in's answer (SID-97). The stand-in's event stays in the log.
+    `step` (SCOUT or HELPER) is whose answer it was, for the receipt."""
     replaced = (
         Event.objects.filter(quest=quest, actor_kind=Event.ActorKind.STAND_IN)
         .order_by("-id")
@@ -197,7 +198,7 @@ def take_over(quest: Quest, route: Route, summary: str) -> None:
         actor_kind=Event.ActorKind.HUMAN,
         reference=str(route.pk),
         summary=summary,
-        data={"replaces_event": replaced},
+        data={"replaces_event": replaced, "step": step},
     )
 
 

@@ -1,8 +1,8 @@
-from drf_spectacular.utils import extend_schema_field
+from drf_spectacular.utils import extend_schema_field, inline_serializer
 from rest_framework import serializers
 
 from quests.event_types import EventType
-from quests.models import Event, Quest
+from quests.models import Event, Quest, Route
 from rewards.serializers import ShareSerializer
 
 
@@ -140,6 +140,78 @@ class MeetupSerializer(serializers.Serializer):
     checked_in_at = serializers.DateTimeField(allow_null=True)
     requester_confirmed = serializers.BooleanField()
     helper_confirmed = serializers.BooleanField()
+
+
+class ReceiptPersonSerializer(serializers.Serializer):
+    display_name = serializers.CharField()
+    by_stand_in = serializers.BooleanField(help_text='An AI stand-in answered this step: show the "AI stand-in" badge')
+    stand_in_answered_first = serializers.BooleanField(
+        help_text="A stand-in answered first, then the person answered themselves"
+    )
+
+
+class ReceiptHelperSerializer(ReceiptPersonSerializer):
+    title = serializers.CharField(allow_null=True)
+    company = serializers.CharField(allow_null=True)
+    choice = serializers.ChoiceField(choices=Route.HelperChoice.choices, allow_null=True)
+    choice_label = serializers.CharField(allow_null=True, help_text="Who chose this Helper, in words")
+
+
+class ReceiptPathSerializer(serializers.Serializer):
+    requester = serializers.DictField(help_text="{display_name}")
+    scout = ReceiptPersonSerializer(allow_null=True)
+    helper = ReceiptHelperSerializer(allow_null=True, help_text="Only once this Helper accepted")
+    reroutes = serializers.IntegerField(help_text="Scouts tried before this one")
+    note = serializers.CharField(allow_null=True, help_text='e.g. "After 1 reroute."')
+
+
+class ReceiptOutcomeSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=Quest.Status.choices)
+    label = serializers.CharField(help_text="Completed / Cancelled / Expired / In progress")
+    ended_at = serializers.DateTimeField(allow_null=True)
+    seconds_to_end = serializers.IntegerField(allow_null=True, help_text="From the ask to the final step")
+
+
+class ReceiptEvidenceSerializer(serializers.Serializer):
+    checked_in_at = serializers.DateTimeField(allow_null=True)
+    checkin_method = serializers.CharField(allow_null=True, help_text="PIN or QR")
+    requester_confirmed_at = serializers.DateTimeField(allow_null=True)
+    helper_confirmed_at = serializers.DateTimeField(allow_null=True)
+    requester_note = serializers.CharField(allow_null=True)
+    helper_note = serializers.CharField(allow_null=True)
+
+
+class ReceiptRewardSerializer(serializers.Serializer):
+    type = serializers.ChoiceField(choices=Quest.RewardType.choices)
+    label = serializers.CharField(help_text='"Free", the perk, or e.g. "$20.00 CAD · Stripe test mode"')
+    simulated = serializers.BooleanField(help_text="Always true: Stripe test mode at most, never real money")
+    total_cents = serializers.IntegerField()
+    currency = serializers.CharField()
+    allocated = serializers.BooleanField(help_text="The split was written (only after completion)")
+    shares = ShareSerializer(many=True)
+    message = serializers.CharField(help_text="One honest line about the money, whatever the outcome")
+
+
+class ReceiptSerializer(serializers.Serializer):
+    """The last screen (SID-101): the real path, the evidence, the outcome and the split."""
+
+    quest_id = serializers.UUIDField()
+    ask = serializers.CharField()
+    mode = serializers.ChoiceField(choices=Quest.Mode.choices)
+    outcome = ReceiptOutcomeSerializer()
+    path = ReceiptPathSerializer()
+    vouch = inline_serializer(
+        name="ReceiptVouch",
+        fields={"text": serializers.CharField(), "by_stand_in": serializers.BooleanField()},
+        allow_null=True,
+    )
+    evidence = ReceiptEvidenceSerializer()
+    reward = ReceiptRewardSerializer()
+    stand_in_used = serializers.BooleanField()
+    summary = inline_serializer(
+        name="ReceiptSummary",
+        fields={"text": serializers.CharField(), "source": serializers.ChoiceField(choices=["ai", "template"])},
+    )
 
 
 class DeadlineSerializer(serializers.Serializer):

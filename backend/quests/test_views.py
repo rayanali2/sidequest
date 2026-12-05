@@ -62,7 +62,7 @@ class PollingTests(TestCase):
         self.assertEqual(response.json()["error"]["code"], "NOT_FOUND")
 
 
-@override_settings(SSE_POLL_SECONDS=0.01, SSE_HEARTBEAT_SECONDS=0.0, SSE_MAX_SECONDS=2)
+@override_settings(SSE_POLL_SECONDS=0.01, SSE_HEARTBEAT_SECONDS=0.0, SSE_MAX_SECONDS=2, SSE_END_GRACE_SECONDS=0)
 class StreamTests(TestCase):
     async def read_stream(self, url: str, headers: dict | None = None) -> str:
         response = await self.async_client.get(url, headers=headers or {})
@@ -124,6 +124,14 @@ class StreamTests(TestCase):
             lambda: self.client.get(f"/api/quests/{quest.pk}/events?token={token}&after={seen[-1]}").json()
         )
         self.assertEqual([event["id"] for event in polled["events"]], streamed)
+
+    async def test_stream_waits_for_late_events_after_the_quest_ends(self) -> None:
+        """The split, charge and summary are written just after the final step: no `end` until it's quiet."""
+        quest = await self.sync(self.finished_quest)
+        with self.settings(SSE_END_GRACE_SECONDS=30, SSE_MAX_SECONDS=0.05):
+            body = await self.read_stream(f"/api/quests/{quest.pk}/events/stream?token={viewer_token(quest)}")
+        self.assertEqual(body.count("event: quest_"), 4)
+        self.assertNotIn("event: end", body)
 
     async def test_forbidden_without_token(self) -> None:
         quest = await self.sync(make_quest)

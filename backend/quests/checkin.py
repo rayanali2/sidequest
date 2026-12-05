@@ -189,6 +189,9 @@ def confirm(quest_id, *, role: str, done: bool, note: str = "", actor: str) -> d
         from rewards.ledger import settle
 
         settle(quest.pk)  # after the commit: the split is written only for a quest that really completed
+        from quests.receipt import kick_summary
+
+        kick_summary(quest.pk)  # the receipt's summary (SID-102); never fails the confirm
     return {
         "status": quest.status,
         "requester_confirmed": completion.requester_confirmed,

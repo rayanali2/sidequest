@@ -37,7 +37,7 @@ def _assert_distinct(quest: Quest, route: Route) -> None:
         raise InvalidTransition("No one can be rewarded on their own quest.")
 
 
-def _rail() -> str:
+def rail() -> str:
     """How the money moves, for every line that shows an amount (SID-94)."""
     from rewards.stripe_gateway import enabled
 
@@ -102,7 +102,7 @@ def allocate(quest_id) -> list[LedgerEntry]:
             actor="system",
             actor_kind=Event.ActorKind.SYSTEM,
             summary=(
-                f"Reward split ({_rail()}): {money_text(split.helper_cents, split.currency)} to {helper_name}, "
+                f"Reward split ({rail()}): {money_text(split.helper_cents, split.currency)} to {helper_name}, "
                 f"{money_text(split.scout_cents, split.currency)} to {scout_name}."
             ),
             data={
@@ -150,7 +150,7 @@ def void_rows(quest: Quest) -> int:
         .update(status=LedgerEntry.Status.VOID)
     )
     if quest.reward_type == Quest.RewardType.CASH and quest.reward_cents:
-        ending = "cancelled" if quest.status == QS.CANCELLED else "expired"
+        ending = "was cancelled" if quest.status == QS.CANCELLED else "expired"
         record_event(
             quest=quest,
             type=EventType.REWARD_VOIDED,

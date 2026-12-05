@@ -11,6 +11,7 @@ from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.http import JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers, status
@@ -33,6 +34,7 @@ from quests.serializers import (
     QuestEventPage,
     QuestEventSerializer,
     QuestSerializer,
+    ReceiptSerializer,
     RequesterPaymentSerializer,
     ScoutDispatchSerializer,
     SplitSerializer,
@@ -69,9 +71,31 @@ def quest_events(request: Request, quest_id: uuid.UUID) -> Response:
             "events": QuestEventSerializer(events, many=True).data,
             "last_id": events[-1].pk if events else after,
             "quest_status": quest.status,
-            "done": quest.is_final and len(events) < PAGE_SIZE,
+            "done": quest.is_final and len(events) < PAGE_SIZE and _settled(quest.pk),
         }
     )
+
+
+def _settled(quest_id: uuid.UUID) -> bool:
+    """A finished quest's log is complete once nothing has been written for SSE_END_GRACE_SECONDS: the
+    reward split, the Stripe charge/Transfers and the summary all land just after the final step."""
+    newest = Event.objects.filter(quest_id=quest_id).order_by("-id").values_list("timestamp", flat=True).first()
+    return newest is None or (timezone.now() - newest).total_seconds() >= settings.SSE_END_GRACE_SECONDS
+
+
+@extend_schema(operation_id="quest_receipt", parameters=[TOKEN_PARAM], responses=ReceiptSerializer)
+@api_view(["GET"])
+@permission_classes([AllowAny])  # access is checked per quest below
+def quest_receipt(request: Request, quest_id: uuid.UUID) -> Response:
+    """The receipt: the real path (Requester → Scout → Helper), the vouch, the evidence, the outcome and the
+    split, with every AI stand-in step marked. Open any time; before completion it shows where things stand.
+    Never anyone's email, phone or profile URL. The Helper's name and the vouch appear once they accepted."""
+    from quests.receipt import build
+
+    quest = get_object_or_404(Quest.objects.select_related("requester"), pk=quest_id)
+    if not can_view_quest(request, quest):
+        raise PermissionDenied("You can't view this quest.")
+    return Response(build(quest))
 
 
 def _sse(event: Event) -> str:
@@ -92,8 +116,8 @@ async def _event_stream(quest_id: uuid.UUID, after: int):
         now = time.monotonic()
         if not batch:
             status = await Quest.objects.filter(pk=quest_id).values_list("status", flat=True).afirst()
-            if status in Quest.FINAL_STATUSES:
-                # Events are committed with the final transition, so nothing else is coming.
+            if status in Quest.FINAL_STATUSES and await sync_to_async(_settled)(quest_id):
+                # Final and quiet: the split, payment and summary events have had time to land.
                 yield f"event: end\ndata: {json.dumps({'quest_status': status, 'last_id': last_id})}\n\n"
                 return
             if now - last_beat >= settings.SSE_HEARTBEAT_SECONDS:

@@ -264,7 +264,8 @@ def vouch(
         scout_name = route.scout.display_name or "The Scout"
         actor = f"AI stand-in for {first_name(scout_name)}" if stand_in else scout_name
         if takeover:
-            take_over(quest, locked, f"{first_name(scout_name)} wrote their own vouch, replacing the AI stand-in's.")
+            took = f"{first_name(scout_name)} wrote their own vouch, replacing the AI stand-in's."
+            take_over(quest, locked, took, step="SCOUT")
         # Only the Helper's role until they accept; their name follows on route_accepted. helper_choice
         # says whether the Scout took QuestMaster's suggestion or chose someone themselves (SID-122).
         vouched = {"helper": {"title": contact.title or None}, "helper_choice": choice, "stand_in": stand_in}

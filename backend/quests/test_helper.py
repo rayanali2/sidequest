@@ -18,7 +18,13 @@ from quests.models import Completion, Event, Invite, Quest, Route
 from quests.routing import candidate_pool, fallback_ranking
 from quests.state import transition
 
-QUIET = {"OPENROUTER_API_KEY": "", "QUESTMASTER_FIXTURES": False, "RESEND_API_KEY": "", "RESEND_FROM": ""}
+QUIET = {
+    "OPENROUTER_API_KEY": "",
+    "QUESTMASTER_FIXTURES": False,
+    "RESEND_API_KEY": "",
+    "RESEND_FROM": "",
+    "SSE_END_GRACE_SECONDS": 0,
+}
 
 
 def build_world(t, **quest_fields) -> None:
