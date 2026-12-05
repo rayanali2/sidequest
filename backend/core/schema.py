@@ -48,13 +48,21 @@ def _add_event_stream(result: dict) -> None:
             "description": (
                 "Server-Sent Events for one quest's live timeline. Each message: `id` = event id, "
                 "`event` = EventType, `data` = QuestEvent JSON. Ends with `event: end` once the quest is final. "
-                "Resume with the Last-Event-ID header or `after`. Fallback: GET /api/quests/{quest_id}/events."
+                "Resume with the Last-Event-ID header or `after`. Fallback: GET /api/quests/{quest_id}/events. "
+                "This is a plain Django view (EventSource can't send headers): it ignores `Authorization` and "
+                "`X-Dev-User` and needs `?token=` set to the quest's `viewer_token`, or a logged-in session; "
+                "otherwise 403."
             ),
             "tags": ["api"],
             "parameters": [
                 {"in": "path", "name": "quest_id", "required": True, "schema": {"type": "string", "format": "uuid"}},
                 {"in": "query", "name": "after", "schema": {"type": "integer"}},
-                {"in": "query", "name": "token", "schema": {"type": "string"}, "description": "Signed viewer token"},
+                {
+                    "in": "query",
+                    "name": "token",
+                    "schema": {"type": "string"},
+                    "description": "QuestSerializer.viewer_token (required unless a session cookie is sent)",
+                },
                 {"in": "header", "name": "Last-Event-ID", "schema": {"type": "integer"}},
             ],
             "responses": {

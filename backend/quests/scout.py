@@ -237,6 +237,8 @@ def vouch(
             actor=route.scout.display_name or "Scout",
             actor_kind=actor_kind,
             reason=f"{route.scout.display_name or 'The Scout'} vouched for a Helper.",
+            # Only the Helper's role until they accept; their name follows on route_accepted.
+            data={"helper": {"title": contact.title or None}},
         )
         transition(
             route.quest_id, Quest.Status.VOUCHED, actor=route.scout.display_name or "Scout", actor_kind=actor_kind

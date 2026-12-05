@@ -140,6 +140,10 @@ INVITE_TTL_HOURS = int(os.environ.get("INVITE_TTL_HOURS", "48"))
 MAX_SCOUTS_PER_QUEST = int(os.environ.get("MAX_SCOUTS_PER_QUEST", "3"))
 # Helpers a single Scout may try before the quest moves to the next Scout (decline/timeout/opt-out).
 MAX_HELPERS_PER_SCOUT = int(os.environ.get("MAX_HELPERS_PER_SCOUT", "2"))
+# Check-in (SID-88/89): how long one QR/PIN works before the Requester's screen fetches a new one,
+# and how many wrong PINs before PIN entry locks until a fresh code is issued.
+CHECKIN_CODE_TTL_SECONDS = int(os.environ.get("CHECKIN_CODE_TTL_SECONDS", "60"))
+CHECKIN_PIN_ATTEMPTS = int(os.environ.get("CHECKIN_PIN_ATTEMPTS", "5"))
 
 # Messaging (SID-116/117). Without keys nothing is sent; the copy link is always the fallback.
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")

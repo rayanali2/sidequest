@@ -15,6 +15,8 @@ and works from any link, even an expired or filled one.
 
 from __future__ import annotations
 
+import re
+
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
@@ -39,6 +41,7 @@ LIVE_ROUTE = (RS.VOUCHED, RS.FORWARDED)
 MESSAGES = {
     "OPEN": None,
     "ACCEPTED": "You're in. The meetup details are below.",
+    "CHECKED_IN": "Checked in. Once the favor's done, confirm it below.",
     "COMPLETED": "Done. Thanks for helping!",
     "FILLED": "This one's filled. Thanks for looking!",
     "CLOSED": "Thanks, this quest has moved on.",
@@ -70,7 +73,7 @@ def card_status(invite: Invite) -> str:
     if quest.status == QS.EXPIRED:
         return "EXPIRED"
     if is_winner(invite, route):
-        return "COMPLETED" if quest.status == QS.COMPLETED else "ACCEPTED"
+        return {QS.COMPLETED: "COMPLETED", QS.CHECKED_IN: "CHECKED_IN"}.get(quest.status, "ACCEPTED")
     if quest.status in FILLED:
         return "FILLED"
     return "OPEN" if is_live(invite, route, quest) else "CLOSED"
@@ -87,8 +90,8 @@ def helper_card(invite: Invite) -> dict:
     """Only what the Helper needs. Never an email, phone or profile URL for anyone."""
     route, quest = invite.route, invite.route.quest
     status = card_status(invite)
-    involved = status in ("OPEN", "ACCEPTED", "COMPLETED")  # a stale link must not see a newer vouch
-    brief = Completion.objects.filter(quest=quest).values_list("brief", flat=True).first() if involved else None
+    involved = status in ("OPEN", "ACCEPTED", "CHECKED_IN", "COMPLETED")  # a stale link mustn't see a newer vouch
+    completion = Completion.objects.filter(quest=quest).first() if involved else None
     remote = quest.mode == Quest.Mode.REMOTE
     return {
         # Flat on purpose: web/components/helper-link.tsx reads status, ask, location, scout, requester
@@ -104,7 +107,7 @@ def helper_card(invite: Invite) -> dict:
         "window_start": quest.window_start,
         "window_end": quest.window_end,
         # Remote: the call link is only shown once this Helper has accepted (SID-91).
-        "call_link": (quest.call_link or None) if remote and status == "ACCEPTED" else None,
+        "call_link": (quest.call_link or None) if remote and status in ("ACCEPTED", "COMPLETED") else None,
         "requester": {"display_name": quest.requester.display_name or "Someone"},
         # The Scout is named to the Helper only if they allowed it (mention_allowed).
         "scout": {"display_name": route.scout.display_name} if _scout_named(route) else None,
@@ -112,7 +115,12 @@ def helper_card(invite: Invite) -> dict:
         "vouch": (route.vouch or None) if involved else None,
         "vouch_by_stand_in": involved and route.actor == Route.Actor.STAND_IN,
         "reward": reward_view(quest, "HELPER"),
-        "brief": brief,
+        "brief": completion.brief if completion else None,
+        "progress": {
+            "checked_in": bool(completion and completion.checked_in_at),
+            "helper_confirmed": bool(completion and completion.helper_confirmed),
+            "requester_confirmed": bool(completion and completion.requester_confirmed),
+        },
     }
 
 
@@ -136,7 +144,7 @@ def open_card(raw: str) -> dict:
     return helper_card(invite)
 
 
-def _refuse(invite: Invite, route: Route, quest: Quest) -> None:
+def refuse(invite: Invite, route: Route, quest: Quest) -> None:
     """Raise the error that matches why this link can't act any more."""
     if quest.status in FILLED:
         raise AlreadyFilled("This one's filled. Thanks for looking!")
@@ -171,7 +179,7 @@ def accept_helper(
                 "brief": Completion.objects.filter(quest=quest).values_list("brief", flat=True).first(),
             }
         if not is_live(invite, route, quest):
-            _refuse(invite, route, quest)
+            refuse(invite, route, quest)
         contact = route.helper_contact
         if not allowed_helper(route, contact):  # suppressed since, or the Requester/Scout under another row
             raise InvalidTransition("This invite can't be accepted.")
@@ -187,7 +195,16 @@ def accept_helper(
                 data={"channel": "LINK"},
             )
         transition_route(
-            route.pk, RS.ACCEPTED, actor=name, actor_kind=actor_kind, reason=f"{first_name(name)} accepted."
+            route.pk,
+            RS.ACCEPTED,
+            actor=name,
+            actor_kind=actor_kind,
+            reason=f"{first_name(name)} accepted.",
+            # The Requester learns who the Helper is only now that the Helper has agreed (never contact details).
+            data={
+                "helper": {"display_name": name, "title": contact.title or None, "company": contact.company or None},
+                "vouch": route.vouch or None,
+            },
         )
         transition(quest.pk, QS.ACCEPTED, actor=name, actor_kind=actor_kind, reason=f"{first_name(name)} is in.")
         Route.objects.filter(pk=route.pk).update(
@@ -211,7 +228,7 @@ def _time_text(quest: Quest) -> str:
     return start
 
 
-def generate_brief(quest_id) -> dict:
+def generate_brief(quest_id) -> dict | None:
     """Meetup brief (AI, template fallback), stored on the Completion. First names only."""
     quest = Quest.objects.select_related("requester").get(pk=quest_id)
     route = quest.routes.filter(status=RS.ACCEPTED).select_related("helper_contact").first()
@@ -244,16 +261,52 @@ def generate_brief(quest_id) -> dict:
         "meetup_brief", "Write the meetup brief:\n" + data_block(facts), template, quest=quest
     )
     data = brief.model_dump()
-    Completion.objects.filter(quest=quest).update(brief=data)
-    record_event(
-        quest=quest,
-        type=EventType.MEETUP_BRIEF,
-        actor="QuestMaster",
-        actor_kind=Event.ActorKind.SYSTEM if used_fallback else Event.ActorKind.AI,
-        summary="Meetup brief ready.",
-        data={"landmark": data["landmark"], "time": data["time"]},
-    )
+    if not used_fallback and not _grounded(data, quest, facts["time"]):
+        # The model added a venue, time or link that isn't in the quest: use the template instead.
+        data, used_fallback = template().model_dump(), True
+        record_event(
+            quest=quest,
+            type=EventType.AI_FALLBACK_USED,
+            actor="QuestMaster",
+            actor_kind=Event.ActorKind.SYSTEM,
+            summary="meetup_brief used its template (the model's brief didn't match the quest).",
+            data={"call": "meetup_brief", "reason": "ungrounded"},
+        )
+    data["time"] = facts["time"] or "the agreed time"  # the time always comes from the quest record
+    data["source"] = "template" if used_fallback else "ai"
+    with transaction.atomic():
+        live = Quest.objects.select_for_update().filter(pk=quest.pk, status__in=FILLED).exists()
+        if not live:  # cancelled or expired while the model was writing: drop it
+            return None
+        Completion.objects.filter(quest=quest).update(brief=data)
+        record_event(
+            quest=quest,
+            type=EventType.MEETUP_BRIEF,
+            actor="QuestMaster",
+            actor_kind=Event.ActorKind.SYSTEM if used_fallback else Event.ActorKind.AI,
+            summary="Meetup brief ready.",
+            data={"landmark": data["landmark"], "time": data["time"], "source": data["source"]},
+        )
     return data
+
+
+_CLOCK = re.compile(r"\b\d{1,2}(:\d{2})?\s?(am|pm)\b", re.IGNORECASE)
+
+
+def _squash(text: str) -> str:
+    return re.sub(r"\s+", "", text or "").lower()
+
+
+def _grounded(data: dict, quest: Quest, time_text: str) -> bool:
+    """Every place, time and link in the brief must come from the quest."""
+    text = f"{data.get('brief', '')} {data.get('landmark', '')}"
+    if quest.mode == Quest.Mode.IRL and quest.location and _squash(quest.location) not in _squash(text):
+        return False
+    if quest.mode == Quest.Mode.REMOTE and quest.call_link and quest.call_link not in text:
+        return False
+    if time_text:
+        return _squash(time_text.split(" to ")[0]) in _squash(text)
+    return not _CLOCK.search(text)
 
 
 def decline_helper(raw: str, *, opt_out: bool = False, actor_kind: str = Event.ActorKind.HUMAN) -> dict:
@@ -276,7 +329,7 @@ def decline_helper(raw: str, *, opt_out: bool = False, actor_kind: str = Event.A
                 return {"status": "OPTED_OUT", "message": "Done. You won't be contacted about new quests."}
             if is_winner(invite, route):
                 raise InvalidTransition("You've already accepted. If plans changed, let the Requester know.")
-            _refuse(invite, route, quest)
+            refuse(invite, route, quest)
         declined = [*(route.declined_helpers or []), route.helper_contact_id]
         Route.objects.filter(pk=route.pk).update(declined_helpers=declined, updated_at=timezone.now())
         # Same neutral line for decline and opt-out: nobody learns that someone opted out.

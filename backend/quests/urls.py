@@ -7,6 +7,8 @@ urlpatterns = [
     path("quests/split-preview", views.split_preview, name="split-preview"),
     path("quests/<uuid:quest_id>", views.quest_detail, name="quest-detail"),
     path("quests/<uuid:quest_id>/run", views.quest_run, name="quest-run"),
+    path("quests/<uuid:quest_id>/checkin-code", views.quest_checkin_code, name="quest-checkin-code"),
+    path("quests/<uuid:quest_id>/confirm", views.quest_confirm, name="quest-confirm"),
     path("quests/<uuid:quest_id>/scouts", views.quest_eligible_scouts, name="quest-eligible-scouts"),
     path("quests/<uuid:quest_id>/scout", views.quest_pick_scout, name="quest-pick-scout"),
     path("quests/<uuid:quest_id>/events", views.quest_events, name="quest-events"),
@@ -21,4 +23,7 @@ urlpatterns = [
     path("helper/<str:token>/accept", helper_views.helper_accept, name="helper-accept"),
     path("helper/<str:token>/decline", helper_views.helper_decline, name="helper-decline"),
     path("helper/<str:token>/opt-out", helper_views.helper_opt_out, name="helper-opt-out"),
+    path("helper/<str:token>/checkin", helper_views.helper_checkin, name="helper-checkin"),
+    path("helper/<str:token>/confirm", helper_views.helper_confirm, name="helper-confirm"),
+    path("checkin/<str:code>", helper_views.checkin_code, name="checkin-code"),
 ]

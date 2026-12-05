@@ -1,3 +1,4 @@
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from quests.event_types import EventType
@@ -68,6 +69,14 @@ class QuestCreateSerializer(serializers.Serializer):
             errors["reward_cents"] = ["Only cash rewards have an amount."]
         if reward_type == Quest.RewardType.PERK and not data.get("perk"):
             errors["perk"] = ["Describe the perk."]
+        if data["mode"] == Quest.Mode.REMOTE:
+            link = data.get("call_link") or ""
+            if not link.startswith("https://"):
+                errors["call_link"] = ["Add the call link (an https Meet, Zoom or similar link)."]
+            if "duration_minutes" not in self.initial_data:
+                data["duration_minutes"] = 10
+            elif not 5 <= data["duration_minutes"] <= 10:
+                errors["duration_minutes"] = ["Remote calls are 5 to 10 minutes."]
         start, end = data.get("window_start"), data.get("window_end")
         if start and end and end <= start:
             errors["window_end"] = ["The time window must end after it starts."]
@@ -79,19 +88,30 @@ class QuestCreateSerializer(serializers.Serializer):
         return data
 
 
+class MeetupSerializer(serializers.Serializer):
+    helper = serializers.DictField(help_text="{display_name}")
+    brief = serializers.DictField(allow_null=True, help_text="{brief, landmark, time, source}")
+    checked_in_at = serializers.DateTimeField(allow_null=True)
+    requester_confirmed = serializers.BooleanField()
+    helper_confirmed = serializers.BooleanField()
+
+
 class QuestSerializer(serializers.ModelSerializer):
     """What the Requester sees. Never includes routes, contacts or anyone's email/phone."""
 
     split = serializers.SerializerMethodField()
     structured = serializers.SerializerMethodField()
     viewer_token = serializers.SerializerMethodField(help_text="Signed token for the live timeline (?token=)")
+    meetup = serializers.SerializerMethodField(
+        help_text="Once a Helper accepts: their name (never contact details), the brief, check-in and confirmations"
+    )
 
     class Meta:
         model = Quest
         fields = [
             "id", "ask", "criteria", "success_condition", "mode", "location", "call_link", "window_start",
             "window_end", "duration_minutes", "reward_type", "perk", "reward_cents", "currency", "helper_share_pct",
-            "status", "payment_status", "split", "structured", "viewer_token", "created_at",
+            "status", "payment_status", "split", "structured", "meetup", "viewer_token", "created_at",
         ]  # fmt: skip
         read_only_fields = fields
 
@@ -103,6 +123,12 @@ class QuestSerializer(serializers.ModelSerializer):
     def get_structured(self, quest: Quest) -> dict:
         data = quest.structured or {}
         return {key: data.get(key) for key in ("structured_ask", "qualifications", "tags")}
+
+    @extend_schema_field(MeetupSerializer(allow_null=True))
+    def get_meetup(self, quest: Quest) -> dict | None:
+        from quests.checkin import requester_view
+
+        return requester_view(quest)
 
     def get_viewer_token(self, quest: Quest) -> str:
         from quests.access import viewer_token
@@ -118,3 +144,16 @@ class ScoutDispatchSerializer(serializers.Serializer):
     route_id = serializers.UUIDField()
     scout = serializers.DictField(help_text="{id, display_name}")
     scout_link = serializers.URLField(help_text="Copy link for the Scout (always available, even if email failed)")
+
+
+class ConfirmRequest(serializers.Serializer):
+    done = serializers.BooleanField(default=True, help_text="Did the favor actually happen? false = not yet")
+    note = serializers.CharField(
+        required=False, allow_blank=True, max_length=280, help_text="Optional; emails and phone numbers are removed"
+    )
+
+
+class ConfirmResult(serializers.Serializer):
+    status = serializers.ChoiceField(choices=Quest.Status.choices)
+    requester_confirmed = serializers.BooleanField()
+    helper_confirmed = serializers.BooleanField()
