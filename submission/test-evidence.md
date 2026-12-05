@@ -54,3 +54,28 @@ Slow 3G (400 kbit/s, 400 ms RTT, Chrome throttling): Helper page to a visible Ye
 6. Stripe: the PaymentIntent works with the test key (now confirmed with `pm_card_bypassPending`, funds available at once). With no `STRIPE_*_ACCOUNT` set the agent now provisions two test connected accounts once (Scout Rythm Panchal, Helper Runbo Li; Stripe test data only), caches the ids in SQLite, makes the $16 / $4 Transfers at check-in, stamps `tr_...` ids on the ledger rows and shows "Stripe test mode" plus the ids on the receipt. **Live check on this sandbox account: Connect is not enabled** (`You can only create new accounts if you've signed up for Connect`). The code logged `stripe connect unavailable`, kept the ledger split and finished normally (PaymentIntent `pi_3UjGbII4GNe34CQm04ttfsxm`, 877 ms; no Transfers). Transfers are covered by mocked tests only until someone enables Connect in the Stripe test dashboard. Reward amounts are still simulated cents.
 7. Agent runs here used the recorded fixtures (no OpenRouter or Grok keys). Live model latency was not measured.
 8. Django run used fixtures and dev auth (`X-Dev-User`); no Supabase sign-in.
+
+## Re-verification of `main` at `be820b5` (PRs #37 to #52 merged)
+
+Run on 2026-12-05 from branch `fm/sq-reverify`, macOS, Chrome headless, production web build on the laptop's LAN address. No code in `web/`, `agent/`, `backend/`, `ios/` or `contract/` was changed: nothing regressed, so nothing was repaired.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Agent tests | `cd agent && npm test` | **72/72 pass**, 16.4 s |
+| Web unit tests (Django translator) | `cd web && npm test` | **10/10 pass** |
+| Web build | `cd web && npm run build` | OK |
+| Agent stack, human mode, 3 contexts | `cd web && npm run smoke` | **PASS, 8 checks, 26.9 s** (invite 24.8 s, Helper yes 25.1 s, PIN 25.9 s, receipt 26.8 s; $16.00 / $4.00 of $20.00 CAD, Rayan, Rythm Panchal, Runbo Li unchanged) |
+| Agent stack, simulated | `cd agent && npm run dry-run` (replay of the recorded run), plus the simulated e2e in `npm test` | OK, quest reaches `SCOUTING` with the recorded rank; e2e and stripe tests pass |
+| Django stack, 3 contexts, clicks only | `DJANGO_WEB_URL=http://LAN_IP:3000 npm run e2e:django` | **PASS, 14 checks, 12.1 s** (Scout link 4.5 s, Helper yes 5.9 s, PIN 9.2 s, both confirmed 9.7 s, receipt 12.0 s) |
+
+Django stack: scratch SQLite, `manage.py migrate` and `seed_demo` (what `make migrate seed` runs), `QUESTMASTER_FIXTURES=true`, uvicorn, web with `ONEAWAY_BACKEND=django`, `STAND_IN_MODE` off for the e2e. The e2e now also asserts the real receipt, test-money marks and no AI mark on a human-answered run (#52); all of those pass.
+
+**Stand-in run (`STAND_IN_MODE=demo`, `TIMEOUT_SCOUT_S=4 TIMEOUT_HELPER_S=4`, `manage.py run_timeouts`).** Nobody answered, so the stand-ins vouched for Runbo Li and accepted. Check-in by QR (`/api/checkin/<code>`), Requester confirmed, Helper confirmed with a link minted in a Django shell (no inbox to carry it). Result `COMPLETED` after 41 s; the receipt endpoint and `/receipt?quest=<id>` in the browser show:
+- Helper Runbo Li `$16.00` `ALLOCATED`, marked "test money".
+- Scout Rythm Panchal `$4.00` `WITHHELD`, "Not given" with an AI mark (backend label: "not given, an AI stand-in answered").
+- Message: "$16.00 CAD Helper (simulated). The Scout's $4.00 CAD isn't given or charged: an AI stand-in answered for them."
+- Vouch line marked "AI stand-in"; Helper line "Answered first; then the Helper answered in person"; check-in method (QR) and both confirmation times.
+
+**Not run: Stripe sandbox.** `agent/.env` (the Stripe test key) does not exist in this worktree or the sibling task slots, and the brief allows the key only from there. `STRIPE_SECRET_KEY` was therefore unset on both stacks: money stayed on the simulated ledger, and the hold, capture, release and transfer path of #37 and #38 was exercised only by `backend/` tests and the agent's mocked Stripe tests, not against Stripe. Re-run with the key in the environment to prove it.
+
+Not run: real iPhone/Safari, `e2e:mobile` and `e2e:django-mobile` (those paths did not change since the last run).
