@@ -11,6 +11,8 @@ EnvironmentFile=/etc/oneaway/backend.env
 EnvironmentFile=/etc/oneaway/secret.env
 # Made by stripe-webhook.sh once the Stripe sandbox knows this server.
 EnvironmentFile=-/etc/oneaway/stripe.env
+# Made by labels.sh: TEST_MODE_LABELS=off for a demo-only server. Read last, so it wins.
+EnvironmentFile=-/etc/oneaway/demo.env
 # One process on purpose: quest runs, timeouts and stand-ins are background threads in this process.
 ExecStart=/opt/oneaway/app/backend/.venv/bin/uvicorn config.asgi:application --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips 127.0.0.1
 Restart=always

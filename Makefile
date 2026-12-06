@@ -1,6 +1,6 @@
 # Same commands for everyone. Run `make help` for the list.
 .DEFAULT_GOAL := help
-.PHONY: help install backend backend-offline timeouts enrich eval web migrate test ios ios-test ios-ui ios-ui-card ios-ui-signin ios-ui-stage ios-run contract up down reset logs compose-smoke fake-stripe fake-delivery real-stack real-rehearsal stage-demo stage-demo-ios fake-supabase check-secrets lint fmt seed reseed smoke deploy-create deploy deploy-webhook
+.PHONY: help install backend backend-offline timeouts enrich eval web migrate test ios ios-test ios-ui ios-ui-card ios-ui-signin ios-ui-stage ios-run contract up down reset logs compose-smoke fake-stripe fake-delivery real-stack real-rehearsal stage-demo stage-demo-ios fake-supabase check-secrets lint fmt seed reseed smoke deploy-create deploy deploy-webhook deploy-labels
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -59,6 +59,9 @@ deploy: ## Ship the committed code (REF, default HEAD) to the GCP VM, keys from 
 
 deploy-webhook: ## Point the Stripe sandbox's webhooks at the deployed API and give the VM the signing secret
 	deploy/gcp/stripe-webhook.sh
+
+deploy-labels: ## LABELS=off drops the server's test-mode wording for a demo; LABELS=on brings it back (survives redeploys)
+	deploy/gcp/labels.sh $(LABELS)
 
 stripe-listen: ## Forward the Stripe sandbox's webhooks to localhost:8000 (Stripe CLI; uses STRIPE_SECRET_KEY from .env, no login)
 	@set -a; . ./.env; set +a; stripe listen --api-key "$$STRIPE_SECRET_KEY" --forward-to localhost:8000/webhooks/stripe
