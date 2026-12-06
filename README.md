@@ -105,7 +105,7 @@ The one real agent loop (`questmaster/ranking.py`): a Pydantic AI agent on the s
 ```mermaid
 flowchart LR
   P["Candidate pool, built in code<br/>eligible Scouts' contacts<br/>minus do-not-contact"] --> A["Ranking agent<br/>Sonnet 5.5"]
-  A <--> T["Tools<br/>search_contacts · get_contact<br/>web_search · fetch_page"]
+  A <--> T["Tools<br/>search_all_scouts · search_contacts<br/>get_contact · web_search · fetch_page"]
   A --> V["Output check<br/>every pick must cite real evidence"]
   V -- "picks survive" --> M["Merge: the agent's Scouts first,<br/>then the rest in keyword order"]
   V -- "none survive, or any failure" --> K["Keyword ranking"]
@@ -115,6 +115,7 @@ flowchart LR
 
 | Tool | What it returns | Limits |
 | -- | -- | -- |
+| `search_all_scouts(query)` | Every Scout's best matches in one call (5 per Scout by default, at most 10) and how many of each Scout's contacts matched | Only Scouts in the pool. Never an email or phone |
 | `search_contacts(scout_id, query)` | Matches from one Scout's contacts: name, title, company, tags, cached work profile | Only Scouts in the pool. Never an email or phone |
 | `get_contact(contact_id)` | One contact's imported fields and cached work profile, with sources | Only contacts in the pool |
 | `web_search(contact_id, query)` | Public work info about that contact (Exa or Brave) | Only if their Scout allowed lookups. The query must name the contact or their company. People-finder, data-broker and social sites are blocked |

@@ -1,4 +1,4 @@
-"""The ranking agent (SID-71) and its tools (SID-146).
+"""The ranking agent (SID-71) and its tools (SID-146, search_all_scouts: SID-153).
 
 A bounded Pydantic AI agent searches the eligible Scouts' contacts (and, where the Scout allowed it,
 public work info on the web) and returns a `Ranking`. The hard rules live in the tools and the output
@@ -90,14 +90,8 @@ rank_agent = Agent(
 )
 
 
-@rank_agent.tool
-def search_contacts(ctx: RunContext[RankDeps], scout_id: int, query: str, limit: int = 10) -> dict:
-    """Search one eligible Scout's contacts by name, title, company, tags and cached public profile."""
-    if stop := ctx.deps.tick("search_contacts", f"searched a Scout's contacts for '{query[:60]}'"):
-        return {"error": stop}
-    contacts = ctx.deps.pool.get(scout_id)
-    if contacts is None:
-        return {"error": "Not an eligible Scout for this quest."}
+def _search(contacts: list[Contact], query: str) -> list[tuple[int, dict]]:
+    """(score, card) for the contacts matching any word of the query, best first. An empty query matches all."""
     terms = set(_WORD.findall(query.lower()))
     scored = []
     for contact in contacts:
@@ -109,7 +103,36 @@ def search_contacts(ctx: RunContext[RankDeps], scout_id: int, query: str, limit:
         if score or not terms:
             scored.append((score, contact.pk, card))
     scored.sort(key=lambda row: (-row[0], row[1]))
-    return {"results": [card for _, _, card in scored[: max(1, min(limit, 20))]]}
+    return [(score, card) for score, _, card in scored]
+
+
+@rank_agent.tool
+def search_all_scouts(ctx: RunContext[RankDeps], query: str, per_scout: int = 5) -> dict:
+    """Search every eligible Scout's contacts at once by name, title, company, tags and cached public profile.
+    Returns each Scout's best matches and how many of their contacts matched. Start here; use search_contacts
+    to look further into one Scout."""
+    if stop := ctx.deps.tick("search_all_scouts", f"searched every Scout's contacts for '{query[:60]}'"):
+        return {"error": stop}
+    per_scout = max(1, min(per_scout, 10))
+    rows = []
+    for scout_id, contacts in ctx.deps.pool.items():
+        found = _search(contacts, query)
+        best = found[0][0] if found else 0
+        entry = {"scout_id": scout_id, "matches": len(found), "results": [card for _, card in found[:per_scout]]}
+        rows.append((-best, -len(found), scout_id, entry))
+    rows.sort(key=lambda row: row[:3])  # strongest single match first, then most matches
+    return {"scouts": [entry for *_, entry in rows]}
+
+
+@rank_agent.tool
+def search_contacts(ctx: RunContext[RankDeps], scout_id: int, query: str, limit: int = 10) -> dict:
+    """Search one eligible Scout's contacts by name, title, company, tags and cached public profile."""
+    if stop := ctx.deps.tick("search_contacts", f"searched a Scout's contacts for '{query[:60]}'"):
+        return {"error": stop}
+    contacts = ctx.deps.pool.get(scout_id)
+    if contacts is None:
+        return {"error": "Not an eligible Scout for this quest."}
+    return {"results": [card for _, card in _search(contacts, query)[: max(1, min(limit, 20))]]}
 
 
 @rank_agent.tool
