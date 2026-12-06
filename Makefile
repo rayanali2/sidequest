@@ -1,6 +1,6 @@
 # Same commands for everyone. Run `make help` for the list.
 .DEFAULT_GOAL := help
-.PHONY: help install backend backend-offline timeouts enrich eval web migrate test ios ios-test ios-ui ios-ui-card ios-ui-signin ios-ui-stage ios-run contract up down reset logs compose-smoke fake-stripe fake-delivery real-stack real-rehearsal stage-demo fake-supabase check-secrets lint fmt seed reseed smoke
+.PHONY: help install backend backend-offline timeouts enrich eval web migrate test ios ios-test ios-ui ios-ui-card ios-ui-signin ios-ui-stage ios-run contract up down reset logs compose-smoke fake-stripe fake-delivery real-stack real-rehearsal stage-demo stage-demo-ios fake-supabase check-secrets lint fmt seed reseed smoke
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -68,6 +68,9 @@ real-rehearsal: ## Rehearse the genuine two-hop run end to end in headless Chrom
 
 stage-demo: ## The stage demo as three phones: Emma in the iOS app, Liam and Sofia on their pages, all on this Mac, no test-money wording, live AI ranking (STAGE_AI=rules for none). See DEMO.md
 	node scripts/stage-demo.mjs
+
+stage-demo-ios: ## The iOS stage after the web demo: the Requester's app and the Scout's inbox on two simulators, the Helper on a real iPhone via a QR on this screen (cloudflared tunnel if installed, else the Wi-Fi). See DEMO.md
+	node scripts/stage-demo.mjs --ios
 
 fake-supabase: ## A local stand-in for Supabase Auth on :54321 (email code 123456, a Google redirect), to run sign-in with no project
 	python3 scripts/fake-supabase.py 54321
