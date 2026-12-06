@@ -59,7 +59,7 @@ export default function PrivacyPage() {
             <strong>Web search (Exa, Brave)</strong> receives the name and company of a contact, only when that
             contact’s Scout turned on enrichment.
           </li>
-          <li><strong>Resend</strong> (email) and <strong>Twilio</strong> (text) deliver invites and check-in links.</li>
+          <li><strong>Resend</strong> delivers invites and check-in links by email.</li>
           <li><strong>Google Cloud</strong> hosts the server and its database.</li>
         </ul>
         <p>OneAway doesn’t sell your information or use it for advertising.</p>
