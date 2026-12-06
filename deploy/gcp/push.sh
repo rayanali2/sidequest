@@ -2,7 +2,7 @@
 # Deploy the committed code at REF (default: HEAD) to the VM made by create.sh.
 # Builds the web here, copies backend + web over SSH, writes the server's env files from the repo's .env
 # (keys only; nothing local such as the database or debug settings), migrates and restarts.
-# usage: deploy/gcp/push.sh            (PROJECT, ZONE, VM and REF can be overridden from the environment)
+# usage: deploy/gcp/push.sh            (PROJECT, ZONE, VM, REF and ENV_FILE can be overridden from the environment)
 set -euo pipefail
 P=${PROJECT:-stan-516601}
 Z=${ZONE:-us-central1-a}
@@ -10,6 +10,7 @@ R=${Z%-*}
 VM=${VM:-oneaway}
 REF=${REF:-HEAD}
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+ENV_FILE=${ENV_FILE:-$ROOT/.env}
 g() { gcloud --project "$P" --quiet "$@"; }
 on_vm() { g compute ssh "$VM" --zone "$Z" --command "$1"; }
 
@@ -36,7 +37,7 @@ git -C "$ROOT" archive "$REF" backend web deploy | tar -x -C "$WORK/src"
 
 # The server's env files. Only the keys and tunables below are taken from .env; everything that
 # describes this laptop (database, debug, ports, local Stripe forwarding) is set for the server instead.
-python3 - "$ROOT/.env" "$WORK/env" "$WEB_HOST" "$API_HOST" <<'PY'
+python3 - "$ENV_FILE" "$WORK/env" "$WEB_HOST" "$API_HOST" <<'PY'
 import re, sys
 from pathlib import Path
 
