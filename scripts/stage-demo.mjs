@@ -24,6 +24,11 @@ import path from "node:path";
 import { bootRealStack, dotenvValues, outbox, repoRoot } from "./real-run-lib.mjs";
 import { publicOrigin, startConsole, terminalQr } from "./stage-console.mjs";
 
+if (process.argv.includes("--live")) {
+  await import("./stage-live-ios.mjs");
+  process.exit(0);
+}
+
 const ios = process.argv.includes("--ios") || process.env.STAGE_MODE === "ios";
 const DEVICEHUB = "/Applications/Xcode.app/Contents/Applications/DeviceHub.app";
 const liveAI = process.env.STAGE_AI !== "rules";

@@ -78,8 +78,8 @@ real-rehearsal: ## Rehearse the genuine two-hop run end to end in headless Chrom
 stage-demo: ## The stage demo as three phones: Rayan in the iOS app, Adarsh and Runbo on their pages, all on this Mac, no test-money wording, live AI ranking (STAGE_AI=rules for none). See DEMO.md
 	node scripts/stage-demo.mjs
 
-stage-demo-ios: ## The iOS stage after the web demo: the Requester's app and the Scout's inbox on two simulators, the Helper on a real iPhone via a QR on this screen (cloudflared tunnel if installed, else the Wi-Fi). See DEMO.md
-	node scripts/stage-demo.mjs --ios
+stage-demo-ios: ## Two simulators and a real Helper phone; STAGE_MODE=live uses the deployed server and normal sign-in. See submission/demo-runbook.md
+	node scripts/stage-demo.mjs --ios $(if $(filter live,$(STAGE_MODE)),--live)
 
 fake-supabase: ## A local stand-in for Supabase Auth on :54321 (email code 123456, a Google redirect), to run sign-in with no project
 	python3 scripts/fake-supabase.py 54321

@@ -1,5 +1,60 @@
 # OneAway — stage demo runbook
 
+## Table-side: web first, then the deployed three-phone flow
+
+This is the current show order. The older local three-simulator and closer procedures below are backups.
+The opening web flow uses the local agent demo; disclose that its participant responses are simulated.
+The second segment uses the deployed Django API and normal signed-in accounts; Jimmy operates Adarsh's
+phone, and the judge operates the Helper page. Explain that the cast is pre-arranged and that payments
+use Stripe test mode. Do not claim a transfer occurred unless its status confirms it.
+
+### Before the table
+
+1. Jimmy deploys the merged commit with `make deploy REF=origin/main` from his authorized checkout.
+   Put `TEST_MODE_LABELS=off` in the env file that deploy reads (`.env` by default). The deploy copies
+   that name into the VM's `backend.env` and `web.env`; the web process does not read `secret.env`.
+   Put `DEMO_REQUESTER_SUB` and `DEMO_SCOUT_SUB` only in the VM's private `/etc/oneaway/secret.env`,
+   as the Supabase subject IDs of two dedicated accounts. Deploy does not overwrite `secret.env`.
+   Never put those values in git or terminal output.
+2. Sign in once with each dedicated account so Django creates its user. On the VM, run the reset below.
+   It seeds the friendship, routing consent and Scout contacts, and clears only that Requester's test
+   quests. It refuses an outstanding reward hold; resolve the hold before retrying. Do not use accounts
+   containing real quests or contacts. Configure Stripe's test card and payouts in the server environment,
+   and rehearse the claim flow before promising a payout.
+3. On the demo Mac, put the public Supabase URL and anon key in `ios/Config/Local.xcconfig` (see its
+   example). These are the same project as the server. Start the normal local agent and web demo described
+   below; then run `STAGE_MODE=live make stage-demo-ios` in another terminal. Sign Rayan into the iOS
+   app normally. On Adarsh's simulator sign in to the team-controlled email inbox and open the Scout link.
+   Keep the terminal visible for the Helper QR. The simulator pasteboard supplies the link only after the
+   Scout presses Copy; the QR points directly to the deployed HTTPS web server. No tunnel is needed.
+4. Rehearse on the actual judge phone, including check-in and claim. Confirm the deployed web and API are
+   reachable on the venue network. Keep the phone charged, camera ready, and Auto-Lock disabled.
+
+Jimmy's reset command, run over SSH on the VM (it uses the service's environment files without printing them):
+
+```sh
+sudo systemd-run --wait --pipe --collect -p User=oneaway -p Group=oneaway \
+  -p WorkingDirectory=/opt/oneaway/app/backend \
+  -p EnvironmentFile=/etc/oneaway/backend.env -p EnvironmentFile=/etc/oneaway/secret.env \
+  -p EnvironmentFile=-/etc/oneaway/stripe.env \
+  /opt/oneaway/app/backend/.venv/bin/python manage.py reset_live_demo
+```
+
+### At the table
+
+1. Present the full local web flow first: ask for an intro to a CEO, show the face-field route, stage QR,
+   green yes travelling home and receipt. Identify this as the simulated web demonstration.
+2. Switch to the two simulators. Rayan enters the same ask in the deployed iOS app, chooses the reward,
+   starts and holds it. Jimmy opens Adarsh's incoming Scout link, selects Runbo, enters the vouch, taps
+   Vouch and **Copy the link**. This performs the actual Scout API actions. The terminal displays the QR.
+3. The judge scans the QR with the real phone, reads the page and taps **Yes, I'll help**. Rayan displays
+   the check-in code; the judge enters it. Both sides confirm the outcome. The judge can start the reward
+   claim on the phone; show the actual resulting status and receipt.
+4. Between runs Jimmy executes the reset command and the team opens a fresh Scout link. Never reuse the
+   prior QR. If the inbox delivery fails, use the product's Scout copy/share link; if the QR fails, share
+   the copied Helper link with the phone. If a step fails, show its actual state rather than claiming success.
+
+
 Goal: prove the trusted two-hop loop inside the pitch's 105-second demo window (0:50–2:35) without hiding what is live, recorded, simulated, or AI-answered. Never present a recorded, static, or test run as live.
 
 The demo screens carry no AI, simulated or test-money labels (#72). The honesty is spoken and written instead: the operator says which steps were people and which were AI stand-ins (see "Say it out loud"), and the Devpost text states Stripe test mode. A stand-in is still an **AI stand-in** when you name it.
