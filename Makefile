@@ -102,7 +102,7 @@ judge-demo-reset: ## Set up / reset the judge demo on the deployed server: REQUE
 fake-supabase: ## A local stand-in for Supabase Auth on :54321 (email code 123456, a Google redirect), to run sign-in with no project
 	python3 scripts/fake-supabase.py 54321
 
-eval: ## Score ranking on the labeled eval set (MODE=fallback|scripted|live; live needs OPENROUTER_API_KEY)
+eval: ## Score ranking on the labeled eval set (MODE=fallback|scripted|live|guardrails; live needs OPENROUTER_API_KEY)
 	cd backend && uv run python manage.py eval_ranking --mode $(or $(MODE),fallback)
 
 enrich: ## Look up public work info for consenting Scouts' contacts now (needs EXA/BRAVE + OpenRouter keys)

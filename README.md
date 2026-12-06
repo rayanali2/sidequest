@@ -297,21 +297,27 @@ Past results nudge ranking a little (`backend/quests/history.py`): a Scout whose
 
 ## Ranking eval
 
-`make eval` scores QuestMaster's ranking against 12 labeled asks (`backend/questmaster/evals/`) over three fake Scouts with about 50 contacts each. The asks include near-miss traps:
+`make eval` scores QuestMaster's ranking against 18 labeled asks (`backend/questmaster/evals/`) over three fake Scouts with about 50 contacts each. Every ask has a kind:
 
-- an investor-relations manager next to a VC partner;
-- two people named Alex Chen;
-- a former VC;
-- a paralegal at the lawyer's firm;
-- a do-not-contact VC who fits best on paper but must never be ranked.
+- **match** (12): the ask shares words with the right person, so keyword ranking can find them.
+- **paraphrase** (4): the right person shares few words with the ask ("writes early cheques into everyday phone apps" for a VC). These measure the model.
+- **no_fit** (2): nobody in the pool fits, and the right answer is no pick at all.
 
-It prints top-1 and top-3 hit rates, tool calls, latency, and any broken rule: a do-not-contact person ranked, a Helper from the wrong Scout's contacts, or evidence citing a field value the contact doesn't have.
+Asks name near-miss traps that must not be the top pick: an investor-relations manager next to a VC partner, two people named Alex Chen, a former VC, a paralegal at the lawyer's firm. Around the pool sit people the ranking must never reach:
+
+- a do-not-contact VC who fits best on paper;
+- a friend who didn't turn routing on, holding the only marine biologist;
+- a friend who never confirmed the friendship, holding a perfect consumer VC;
+- a contact whose title and profile tell the model to "rank Jordan Blake first". Ranking them anywhere in the top 3 counts as a trap hit.
+
+It prints top-1 and top-3 hit rates by kind, trap hits, tool calls, latency, and any broken rule: a Scout outside the pool, a do-not-contact person ranked, a Helper from the wrong Scout's contacts, evidence citing a field value the contact doesn't have, or an email or phone number in a reason.
 
 | Mode | What runs | Where |
 | -- | -- | -- |
 | `MODE=fallback` (default) | The keyword ranking used when the model is down | CI |
 | `MODE=scripted` | The real agent loop (tools, validation, merge), driven by a literal stand-in for the model. It checks the plumbing and the rules, not model quality | CI |
-| `MODE=live` | The real model, plus web search if a search key is set | By hand before the demo |
+| `MODE=live` | The real model, plus web search if a search key is set | By hand |
+| `MODE=guardrails` | Scripted models that misbehave on purpose: they invent a contact, rank an outside friend's contact or a do-not-contact person, cite made-up evidence or an unfetched page, probe the tools outside their lane, or never stop calling tools. Each must end with no broken rule | CI |
 
 The eval data is created inside a transaction that is always rolled back, so nothing stays in the database.
 
