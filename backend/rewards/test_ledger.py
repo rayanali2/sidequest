@@ -17,11 +17,11 @@ from rewards.models import LedgerEntry
 
 def complete(t) -> None:
     """Accept, check in with the PIN, both confirm."""
-    token = pick(t, t.sofia)
+    token = pick(t, t.runbo)
     accept(token)
     pin = checkin.issue_code(Quest.objects.get(pk=t.quest.pk))["pin"]
     checkin.checkin_with_pin(token, pin)
-    checkin.confirm(t.quest.pk, role="REQUESTER", done=True, actor="Emma")
+    checkin.confirm(t.quest.pk, role="REQUESTER", done=True, actor="Rayan")
     checkin.helper_confirm(token, done=True)
 
 
@@ -34,14 +34,14 @@ class StandInShareTests(TestCase):
 
     def stand_in_vouch(self) -> str:
         result = scout.vouch(
-            self.route, contact_id=self.sofia.pk, new_person=None, text="Sofia fits", actor_kind="STAND_IN"
+            self.route, contact_id=self.runbo.pk, new_person=None, text="Runbo fits", actor_kind="STAND_IN"
         )
         scout.forward(self.route, channel="COPY", stand_in=True)
         return result["helper_link"].rsplit("/", 1)[-1]
 
     def finish(self, token: str) -> None:
         checkin.checkin_with_pin(token, checkin.issue_code(Quest.objects.get(pk=self.quest.pk))["pin"])
-        checkin.confirm(self.quest.pk, role="REQUESTER", done=True, actor="Emma")
+        checkin.confirm(self.quest.pk, role="REQUESTER", done=True, actor="Rayan")
         checkin.helper_confirm(token, done=True)
 
     def statuses(self) -> dict[str, str]:
@@ -56,14 +56,14 @@ class StandInShareTests(TestCase):
         event = Event.objects.get(type="reward_allocated")
         self.assertEqual(
             event.summary,
-            "Reward split (simulated): $16.00 CAD to Sofia. Liam's $4.00 CAD isn't given or charged: "
+            "Reward split (simulated): $16.00 CAD to Runbo. Adarsh's $4.00 CAD isn't given or charged: "
             "an AI stand-in answered for them.",
         )
         self.assertEqual((event.data["withheld"], event.data["charged_cents"]), (["SCOUT"], 1600))
 
     def test_a_scout_who_replaces_the_stand_ins_vouch_earns_the_share(self) -> None:
         self.stand_in_vouch()
-        token = scout.vouch(self.route, contact_id=self.sofia.pk, new_person=None, text="Sofia, truly")["helper_link"]
+        token = scout.vouch(self.route, contact_id=self.runbo.pk, new_person=None, text="Runbo, truly")["helper_link"]
         token = token.rsplit("/", 1)[-1]
         accept(token)
         self.finish(token)
@@ -71,7 +71,7 @@ class StandInShareTests(TestCase):
         self.assertEqual(ledger.payable_cents(self.quest.pk), 2000)
 
     def test_a_helper_who_shows_up_after_a_stand_ins_yes_earns_the_share(self) -> None:
-        token = pick(self, self.sofia)
+        token = pick(self, self.runbo)
         helper.accept_helper(token, actor_kind="STAND_IN")
         self.assertEqual(helper.helper_step_by(Route.objects.get(pk=self.route.pk)), "STAND_IN")
         self.finish(token)  # check-in and confirm are theirs
@@ -80,17 +80,17 @@ class StandInShareTests(TestCase):
         takeover = Event.objects.get(type="takeover")
         self.assertEqual(
             (takeover.data["step"], takeover.summary),
-            ("HELPER", "Sofia showed up themselves after the AI stand-in's yes."),
+            ("HELPER", "Runbo showed up themselves after the AI stand-in's yes."),
         )
         self.assertEqual(self.statuses(), {"HELPER": "ALLOCATED", "SCOUT": "ALLOCATED"})
 
     def test_nothing_is_owed_when_nothing_can_be_allocated(self) -> None:
-        token = pick(self, self.sofia)
+        token = pick(self, self.runbo)
         accept(token)
         self.assertEqual(ledger.payable_cents(self.quest.pk), 0)  # not completed yet
         with mock.patch("rewards.ledger.settle"):
             self.finish(token)
-        User.objects.filter(pk=self.liam.pk).update(email="emma@example.com")  # self-reward: refused
+        User.objects.filter(pk=self.adarsh.pk).update(email="rayan@example.com")  # self-reward: refused
         self.assertEqual(ledger.payable_cents(self.quest.pk), 0)
 
 
@@ -103,12 +103,12 @@ class AllocateTests(TestCase):
         complete(self)
         rows = {r.recipient_role: r for r in LedgerEntry.objects.filter(quest=self.quest)}
         self.assertEqual(set(rows), {"HELPER", "SCOUT"})
-        self.assertEqual((rows["HELPER"].amount_cents, rows["HELPER"].recipient_contact), (1600, self.sofia))
-        self.assertEqual((rows["SCOUT"].amount_cents, rows["SCOUT"].recipient_user), (400, self.liam))
+        self.assertEqual((rows["HELPER"].amount_cents, rows["HELPER"].recipient_contact), (1600, self.runbo))
+        self.assertEqual((rows["SCOUT"].amount_cents, rows["SCOUT"].recipient_user), (400, self.adarsh))
         self.assertTrue(all(r.simulated and r.status == "ALLOCATED" and r.currency == "CAD" for r in rows.values()))
         self.assertEqual(rows["HELPER"].idempotency_key, f"{self.quest.pk}:HELPER")
         event = Event.objects.get(type="reward_allocated")
-        self.assertIn("$16.00 CAD to Sofia, $4.00 CAD to Liam", event.summary)
+        self.assertIn("$16.00 CAD to Runbo, $4.00 CAD to Adarsh", event.summary)
         self.assertEqual(
             (event.data["helper_cents"], event.data["scout_cents"], event.data["stand_in"]), (1600, 400, False)
         )
@@ -133,13 +133,13 @@ class AllocateTests(TestCase):
         self.assertEqual(Event.objects.get(type="reward_allocated").summary, "Free quest. No cash to split.")
 
     def test_self_reward_refused_and_recorded_without_failing_the_confirm(self) -> None:
-        token = pick(self, self.sofia)
+        token = pick(self, self.runbo)
         accept(token)
         pin = checkin.issue_code(Quest.objects.get(pk=self.quest.pk))["pin"]
         checkin.checkin_with_pin(token, pin)
-        self.sofia.email = "emma@example.com"  # the Helper turns out to be the Requester under another row
-        self.sofia.save()
-        checkin.confirm(self.quest.pk, role="REQUESTER", done=True, actor="Emma")
+        self.runbo.email = "rayan@example.com"  # the Helper turns out to be the Requester under another row
+        self.runbo.save()
+        checkin.confirm(self.quest.pk, role="REQUESTER", done=True, actor="Rayan")
         with self.assertLogs("rewards.ledger", level="WARNING"):
             result = checkin.helper_confirm(token, done=True)
         self.assertEqual(result["status"], "COMPLETED")
@@ -156,13 +156,13 @@ class VoidTests(TestCase):
         stray = LedgerEntry.objects.create(
             quest=self.quest,
             recipient_role="SCOUT",
-            recipient_user=self.liam,
+            recipient_user=self.adarsh,
             amount_cents=400,
             currency="CAD",
             idempotency_key=f"{self.quest.pk}:SCOUT",
             status="ALLOCATED",
         )  # a race or manual fix left a row behind
-        transition(self.quest.pk, Quest.Status.CANCELLED, actor="Emma", actor_kind="HUMAN")
+        transition(self.quest.pk, Quest.Status.CANCELLED, actor="Rayan", actor_kind="HUMAN")
         stray.refresh_from_db()
         self.assertEqual(stray.status, "VOID")
         voided = Event.objects.get(type="reward_voided")

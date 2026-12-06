@@ -121,7 +121,7 @@ class SupabaseJWTAuthentication(authentication.BaseAuthentication):
 
 
 class DevUserAuthentication(authentication.BaseAuthentication):
-    """`X-Dev-User: demo_emma` → that seeded test user. DEBUG + DEV_AUTH_ENABLED only."""
+    """`X-Dev-User: demo_rayan` → that seeded test user. DEBUG + DEV_AUTH_ENABLED only."""
 
     def authenticate(self, request):
         username = request.headers.get("X-Dev-User")

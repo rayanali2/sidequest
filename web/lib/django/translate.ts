@@ -46,7 +46,7 @@ function text(value: unknown): string {
 
 /**
  * The Scout's name: `scout_picked.data.scout.display_name` since PR #25, and the summary
- * ("Liam Patel picked as Scout.") for a log written before that.
+ * ("Adarsh picked as Scout.") for a log written before that.
  */
 export function scoutNameFrom(event: Pick<DjangoEvent, "summary" | "data">): string {
   return text(record(event.data?.scout).display_name) || (/^(.+?) picked as Scout\.?$/.exec(event.summary ?? "")?.[1]?.trim() ?? "");

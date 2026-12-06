@@ -9,7 +9,7 @@ import type { paths } from "./schema";
  *                             for the web container, then to http://127.0.0.1:8000.
  *   ONEAWAY_DJANGO_BEARER     A Supabase access token, sent as `Authorization: Bearer`.
  *   ONEAWAY_DJANGO_DEV_USER   Seeded persona for Django's DEBUG-only `X-Dev-User` header
- *                             (default `demo_emma`, from `manage.py seed_demo`). Ignored when a bearer is set.
+ *                             (default `demo_rayan`, from `manage.py seed_demo`). Ignored when a bearer is set.
  */
 export function djangoBase(): string {
   const url = process.env.ONEAWAY_DJANGO_URL?.trim() || process.env.BACKEND_INTERNAL_URL?.trim() || "http://127.0.0.1:8000";
@@ -19,7 +19,7 @@ export function djangoBase(): string {
 export function djangoHeaders(): Record<string, string> {
   const bearer = process.env.ONEAWAY_DJANGO_BEARER?.trim();
   if (bearer) return { Authorization: `Bearer ${bearer}` };
-  const persona = (process.env.ONEAWAY_DJANGO_DEV_USER ?? "demo_emma").trim();
+  const persona = (process.env.ONEAWAY_DJANGO_DEV_USER ?? "demo_rayan").trim();
   return persona ? { "X-Dev-User": persona } : {};
 }
 

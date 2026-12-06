@@ -158,7 +158,7 @@ enum Backend {
     private static func send(_ path: String, method: String, body: [String: Any]?) throws -> Any {
         var request = URLRequest(url: URL(string: path, relativeTo: base)!)
         request.httpMethod = method
-        request.setValue("demo_emma", forHTTPHeaderField: "X-Dev-User")
+        request.setValue("demo_rayan", forHTTPHeaderField: "X-Dev-User")
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONSerialization.data(withJSONObject: body)

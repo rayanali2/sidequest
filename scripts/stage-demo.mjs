@@ -42,7 +42,7 @@ const stack = await bootRealStack({ host: "127.0.0.1", labels: false, liveAI, ba
   texts: !realEmail, forwardEmail });
 // Who is on screen comes from the seed (the stack read it after seeding), so a cast change needs no edit here.
 const { cast } = stack;
-const EMMA = { name: cast.requester.first, device: "iPhone 17e" };  // the Requester, in the iOS app
+const RAYAN = { name: cast.requester.first, device: "iPhone 17e" };  // the Requester, in the iOS app
 const PEOPLE = [
   { name: cast.scout.first, role: "Scout", to: [cast.scout.email], device: "iPhone 17", persona: cast.scout.username },
   { name: cast.helper.first, role: "Helper", to: [cast.helper.phone, cast.helper.email].filter(Boolean), device: "iPhone Air" },
@@ -72,7 +72,7 @@ const udid = (name) => Object.values(devices).flat().find((d) => d.name === name
 // newer Xcodes only), so the segment still runs; the summary says which simulator each person ended up on.
 if (ios) {
   const taken = new Set();
-  for (const who of [EMMA, SCOUT]) {
+  for (const who of [RAYAN, SCOUT]) {
     who.device = [who.device, "iPhone 17e", "iPhone 17", "iPhone Air", "iPhone 17 Pro", "iPhone 16e"].find((n) => udid(n) && !taken.has(n)) ?? who.device;
     taken.add(who.device);
   }
@@ -88,8 +88,8 @@ if (ios) {
 }
 
 // The Requester: the iOS app, built against this backend with the labels off, signed in as them (a minute the first time).
-console.log(`building ${EMMA.name}'s app for the ${EMMA.device} simulator...`);
-const app = spawnSync(path.join(repoRoot, "scripts", "ios-run.sh"), [stack.backend, EMMA.device], {
+console.log(`building ${RAYAN.name}'s app for the ${RAYAN.device} simulator...`);
+const app = spawnSync(path.join(repoRoot, "scripts", "ios-run.sh"), [stack.backend, RAYAN.device], {
   env: { ...process.env, TEST_MODE_LABELS: "off" },
   encoding: "utf8",
 });
@@ -128,7 +128,7 @@ if (ios) {
   console.log(`
 OneAway iOS stage ${liveAI ? "(live AI ranking)" : "(rules, no model)"}, ${mode}
   Opening shot       the website ${stack.webOrigin}/ in its own window (the web demo plays first)
-  ${EMMA.name} (Requester)  ${appOk ? `iOS app on the ${EMMA.device} simulator, signed in as ${EMMA.name}` : "THE APP DIDN'T BUILD: see above"}
+  ${RAYAN.name} (Requester)  ${appOk ? `iOS app on the ${RAYAN.device} simulator, signed in as ${RAYAN.name}` : "THE APP DIDN'T BUILD: see above"}
   ${where(scout)}
   ${helper.name} (Helper)   the real iPhone: scan the QR on ${phoneLink.console.url} (appears when ${scout.name} sends)
   The phone reaches  ${phoneLink.reach.origin} through ${reach}
@@ -136,18 +136,18 @@ OneAway iOS stage ${liveAI ? "(live AI ranking)" : "(rules, no model)"}, ${mode}
   outbox (all)       ${stack.sink}/outbox
   backend            ${stack.backend}
 
-The run (left to right: ${EMMA.name} simulator, ${scout.name} simulator, ${helper.name} real phone)
+The run (left to right: ${RAYAN.name} simulator, ${scout.name} simulator, ${helper.name} real phone)
   0. The web demo has just played. Switch to the simulators (DeviceHub); the QR window waits behind them.
-  Setup beat. ${scout.name}: tap "Your OneAway setup": his contacts (${helper.name} among them), "Let ${EMMA.name}'s quests come
+  Setup beat. ${scout.name}: tap "Your OneAway setup": his contacts (${helper.name} among them), "Let ${RAYAN.name}'s quests come
      to me" on, payouts connected. Then Safari's back arrow to his messages.
-  1. ${EMMA.name}: Type "I want an intro to a CEO" on the line, "Add a reward or a time", Cash, 100 (the split shows), Done, then the arrow (Find my person).
+  1. ${RAYAN.name}: Type "I want an intro to a CEO" on the line, "Add a reward or a time", Cash, 100 (the split shows), Done, then the arrow (Find my person).
      Then "Hold $100.00 CAD".
   2. ${scout.name}: his email arrives. Open Scout link, ${helper.name} is picked, write one line, Vouch, Send it for me.
   3. ${helper.name}: the QR window now shows his link. Scan it with the real iPhone: Yes, I'll help.
-  4. ${EMMA.name}: Show check-in code. ${helper.name} types the PIN on the phone, Check in.
-  5. It happened on ${EMMA.name}'s app and on the phone: Thank you. (Claim your reward needs Stripe's stand-in, which
-     the phone can't reach: leave it. The receipt on ${EMMA.name}'s app is the finish.)
-  6. ${EMMA.name}: Receipt.
+  4. ${RAYAN.name}: Show check-in code. ${helper.name} types the PIN on the phone, Check in.
+  5. It happened on ${RAYAN.name}'s app and on the phone: Thank you. (Claim your reward needs Stripe's stand-in, which
+     the phone can't reach: leave it. The receipt on ${RAYAN.name}'s app is the finish.)
+  6. ${RAYAN.name}: Receipt.
 
 Don't tap "Not now" or "Cancel quest". Between runs: Ctrl-C and run it again for a clean database.
 Ctrl-C stops everything (the simulators stay open).`);
@@ -155,24 +155,24 @@ Ctrl-C stops everything (the simulators stay open).`);
   console.log(`
 OneAway stage demo ${liveAI ? "(live AI ranking)" : "(rules, no model)"}, ${mode}
   Opening shot       the website ${stack.webOrigin}/ in its own window (in front)
-  ${(EMMA.name + " (Requester)").padEnd(17)}  ${appOk ? `iOS app on the ${EMMA.device} simulator, signed in as ${EMMA.name}` : "THE APP DIDN'T BUILD: see above"}
+  ${(RAYAN.name + " (Requester)").padEnd(17)}  ${appOk ? `iOS app on the ${RAYAN.device} simulator, signed in as ${RAYAN.name}` : "THE APP DIDN'T BUILD: see above"}
 ${inboxes.map((p) => "  " + where(p)).join("\n")}
   ${(SCOUT.name + "'s payouts").padEnd(17)} ${payouts.status === "READY" ? "connected" : `not connected (${payouts.status})`}
   outbox (all)       ${stack.sink}/outbox
   backend            ${stack.backend}
 
-The run (three phones: ${EMMA.name} left, ${SCOUT.name} middle, ${HELPER.name} right)
+The run (three phones: ${RAYAN.name} left, ${SCOUT.name} middle, ${HELPER.name} right)
   0. Open on the website ("You're closer than you think."). Full screen it if you like (green button);
      don't type in it. Then switch to the three phones (DeviceHub).
-  Setup beat. ${SCOUT.name}: tap "Your OneAway setup": his contacts (${HELPER.name} among them), "Let ${EMMA.name}'s quests come
+  Setup beat. ${SCOUT.name}: tap "Your OneAway setup": his contacts (${HELPER.name} among them), "Let ${RAYAN.name}'s quests come
      to me" on, payouts connected. Then Safari's back arrow to his messages.
-  1. ${EMMA.name}: Type "I want an intro to a CEO" on the line, "Add a reward or a time", Cash, 100 (the split shows), Done, then the arrow (Find my person).
+  1. ${RAYAN.name}: Type "I want an intro to a CEO" on the line, "Add a reward or a time", Cash, 100 (the split shows), Done, then the arrow (Find my person).
      Then "Hold $100.00 CAD". (Live AI: about 8 s while the agent picks ${SCOUT.name}, then ${HELPER.name}.)
   2. ${SCOUT.name}: his email arrives. Open Scout link, ${HELPER.name} is picked, write one line, Vouch, Send it for me.
   3. ${HELPER.name}: the text arrives. Open Helper link, Yes, I'll help.
-  4. ${EMMA.name}: Show check-in code. ${HELPER.name} types the PIN, Check in.
-  5. It happened in ${EMMA.name}'s app and on ${HELPER.name}'s page. ${HELPER.name}: Claim your reward, Back to your reward.
-  6. ${EMMA.name}: Receipt.
+  4. ${RAYAN.name}: Show check-in code. ${HELPER.name} types the PIN, Check in.
+  5. It happened in ${RAYAN.name}'s app and on ${HELPER.name}'s page. ${HELPER.name}: Claim your reward, Back to your reward.
+  6. ${RAYAN.name}: Receipt.
 
 Don't tap "Not now" or "Cancel quest". Between runs: Ctrl-C and run it again for a clean database.
 Ctrl-C stops everything (the simulators stay open).`);

@@ -8,7 +8,7 @@ from rewards.models import LedgerEntry
 
 class LedgerEntryTests(TestCase):
     def setUp(self) -> None:
-        requester = User.objects.create(username="emma")
+        requester = User.objects.create(username="rayan")
         self.quest = Quest.objects.create(requester=requester, ask="intro", reward_type="CASH", reward_cents=2000)
 
     def entry(self, **kwargs) -> LedgerEntry:

@@ -58,7 +58,7 @@ def same_shape(new, old, path="$") -> list[str]:
 class IosFixtureTests(TestCase):
     def setUp(self) -> None:
         build_world(self)
-        self.client.force_login(self.emma)
+        self.client.force_login(self.rayan)
 
     def check(self, name: str, response, status: int = 200) -> dict:
         self.assertEqual(response.status_code, status, response.content)
@@ -87,7 +87,7 @@ class IosFixtureTests(TestCase):
         self.check("payment", self.client.get(f"{quest}/payment"))
         self.check("scout_link", self.post(f"{quest}/scout-link"))
 
-        token = pick(self, self.sofia)
+        token = pick(self, self.runbo)
         accept(token)
         self.check("quest_accepted", self.client.get(quest))
         self.check("checkin_code", self.post(f"{quest}/checkin-code"))
@@ -109,9 +109,9 @@ class IosFixtureTests(TestCase):
         self.check("friend_invite", self.post("/api/invites/friend"))
         newcomer = User.objects.create(username="nitya", display_name="Nitya", email="nitya@example.com")
         self.client.force_login(newcomer)
-        accepted = self.post(f"/api/invites/friend/{friend_invite_token(self.emma)}/accept")
+        accepted = self.post(f"/api/invites/friend/{friend_invite_token(self.rayan)}/accept")
         self.check("friendship_pending", accepted, 201)
-        self.client.force_login(self.emma)
+        self.client.force_login(self.rayan)
         confirmed = self.post(f"/api/friends/{accepted.json()['id']}/confirm")
         self.check("friendship_confirmed", confirmed)
 

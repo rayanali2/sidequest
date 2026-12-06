@@ -20,13 +20,13 @@ const colours = [
 ];
 
 const display = [
-  { token: "--text-3xl", sample: "Rythm Panchal" },
+  { token: "--text-3xl", sample: "Adarsh" },
   { token: "--text-2xl", sample: "Runbo said yes." },
   { token: "--text-xl", sample: "“I know Runbo Li, and I can make this intro.”", italic: true },
 ];
 const sans = [
   { token: "--text-lg", sample: "Rayan’s friend, and works with Runbo Li." },
-  { token: "--text-base", sample: "Rythm Panchal vouched for Rayan." },
+  { token: "--text-base", sample: "Adarsh vouched for Rayan." },
   { token: "--text-sm", sample: "Looking through your network" },
   { token: "--text-xs", sample: "Simulated demo" },
 ];

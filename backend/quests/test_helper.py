@@ -28,26 +28,26 @@ QUIET = {
 
 
 def build_world(t, **quest_fields) -> None:
-    """Emma asks; Liam (Sofia, Priya) is the top Scout; Jimmy (Sam) is next."""
-    t.emma = User.objects.create(username="emma", display_name="Emma", email="emma@example.com")
-    t.liam = User.objects.create(username="liam", display_name="Liam Patel", email="liam@example.com")
+    """Rayan asks; Adarsh (Runbo, Priya) is the top Scout; Jimmy (Sam) is next."""
+    t.rayan = User.objects.create(username="rayan", display_name="Rayan", email="rayan@example.com")
+    t.adarsh = User.objects.create(username="adarsh", display_name="Adarsh", email="adarsh@example.com")
     t.jimmy = User.objects.create(username="jimmy", display_name="Jimmy", email="jimmy@example.com")
-    for friend in (t.liam, t.jimmy):
-        x, y = Friendship.ordered(t.emma, friend)
+    for friend in (t.adarsh, t.jimmy):
+        x, y = Friendship.ordered(t.rayan, friend)
         Friendship.objects.create(user_a=x, user_b=y, confirmed_by_a=True, confirmed_by_b=True, status="CONFIRMED")
-        RoutingConsent.objects.create(scout=friend, requester=t.emma, routing_allowed=True)
-    t.sofia = Contact.objects.create(
-        owner=t.liam,
+        RoutingConsent.objects.create(scout=friend, requester=t.rayan, routing_allowed=True)
+    t.runbo = Contact.objects.create(
+        owner=t.adarsh,
         source="MANUAL",
-        display_name="Sofia Reyes",
+        display_name="Runbo Li",
         title="CEO",
-        email="sofia@example.com",
+        email="runbo@example.com",
         phone="+14165550101",
-        profile_url="https://example.com/sofia",
+        profile_url="https://example.com/runbo",
         tags=["founder"],
     )
     t.priya = Contact.objects.create(
-        owner=t.liam, source="MANUAL", display_name="Priya", title="Founder", email="priya@example.com"
+        owner=t.adarsh, source="MANUAL", display_name="Priya", title="Founder", email="priya@example.com"
     )
     Contact.objects.create(owner=t.jimmy, source="MANUAL", display_name="Sam", title="CEO", tags=["founder"])
     fields = {
@@ -60,7 +60,7 @@ def build_world(t, **quest_fields) -> None:
         "reward_cents": 2000,
         "structured": {"tags": ["founder", "ceo"], "qualifications": ["Has founded a company"]},
     } | quest_fields
-    t.quest = Quest.objects.create(requester=t.emma, **fields)
+    t.quest = Quest.objects.create(requester=t.rayan, **fields)
     t.route, _ = start_scouting(t.quest, fallback_ranking(t.quest))
 
 
@@ -80,28 +80,28 @@ def accept(token: str):
 class HelperCardTests(TestCase):
     def setUp(self) -> None:
         build_world(self)
-        self.token = pick(self, self.sofia)
+        self.token = pick(self, self.runbo)
 
     def test_card_has_what_the_helper_needs_and_no_contact_details(self) -> None:
         card = self.client.get(f"/api/helper/{self.token}").json()
         self.assertEqual(card["status"], "OPEN")
-        self.assertEqual(card["referred_by"], "a friend of Emma")  # mention_allowed off
-        self.assertEqual(card["vouch"], "Sofia Reyes fits")
+        self.assertEqual(card["referred_by"], "a friend of Rayan")  # mention_allowed off
+        self.assertEqual(card["vouch"], "Runbo Li fits")
         self.assertEqual(card["reward"]["share_cents"], 1600)
         self.assertTrue(card["reward"]["simulated"])
         self.assertEqual(card["ask"], "5-minute intro chat with a founder or CEO")
         self.assertEqual(card["qualifications"], ["Founder or CEO", "Has founded a company"])
         self.assertEqual((card["location"], card["call_link"]), ("Stan HQ", None))
         self.assertIsNone(card["scout"])  # mention_allowed off: "Someone vouched for you"
-        for secret in ("sofia@example.com", "5550101", "example.com/sofia", "liam@example.com", "emma@example.com"):
+        for secret in ("runbo@example.com", "5550101", "example.com/runbo", "adarsh@example.com", "rayan@example.com"):
             self.assertNotIn(secret, str(card))
 
     def test_first_open_recorded_once_and_mention_names_scout(self) -> None:
-        RoutingConsent.objects.filter(scout=self.liam).update(mention_allowed=True)
+        RoutingConsent.objects.filter(scout=self.adarsh).update(mention_allowed=True)
         card = self.client.get(f"/api/helper/{self.token}").json()
         self.client.get(f"/api/helper/{self.token}")
-        self.assertEqual(card["referred_by"], "Liam Patel (a friend of Emma)")
-        self.assertEqual(card["scout"], {"display_name": "Liam Patel"})
+        self.assertEqual(card["referred_by"], "Adarsh (a friend of Rayan)")
+        self.assertEqual(card["scout"], {"display_name": "Adarsh"})
         self.assertEqual(Event.objects.filter(type="helper_opened").count(), 1)
 
     def test_unknown_and_expired_links(self) -> None:
@@ -134,14 +134,14 @@ class AcceptTests(TestCase):
         return self.client.post(f"/api/helper/{token}/accept", payload, content_type="application/json")
 
     def test_explicit_no_is_refused(self) -> None:
-        token = pick(self, self.sofia)
+        token = pick(self, self.runbo)
         response = self.post_accept(token, available=False)
         self.assertEqual(response.status_code, 400)
         self.quest.refresh_from_db()
         self.assertEqual(self.quest.status, Quest.Status.VOUCHED)
 
     def test_accept_with_no_body_records_ticks_as_not_stated(self) -> None:
-        token = pick(self, self.sofia)
+        token = pick(self, self.runbo)
         response = self.client.post(f"/api/helper/{token}/accept")  # what web/components/helper-link.tsx sends
         self.assertEqual(response.status_code, 200)
         self.route.refresh_from_db()
@@ -150,7 +150,7 @@ class AcceptTests(TestCase):
         )
 
     def test_accept_locks_in_writes_brief_and_is_replay_safe(self) -> None:
-        token = pick(self, self.sofia)
+        token = pick(self, self.runbo)
         first = self.post_accept(token).json()
         self.assertEqual(first["status"], "ACCEPTED")
         self.assertIn("Stan HQ", first["brief"]["brief"])
@@ -171,9 +171,9 @@ class AcceptTests(TestCase):
         self.assertEqual((card["status"], card["brief"]), ("ACCEPTED", first["brief"]))
 
     def test_ai_brief_when_model_available(self) -> None:
-        token = pick(self, self.sofia)
+        token = pick(self, self.runbo)
         when = helper.time_text(self.quest)
-        brief = {"brief": f"Meet Emma at the Stan HQ lobby at {when}.", "landmark": "Stan HQ lobby", "time": "x"}
+        brief = {"brief": f"Meet Rayan at the Stan HQ lobby at {when}.", "landmark": "Stan HQ lobby", "time": "x"}
         with use_model(TestModel(custom_output_args=brief)):
             result = accept(token)
         self.assertEqual((result["brief"]["landmark"], result["brief"]["source"]), ("Stan HQ lobby", "ai"))
@@ -181,7 +181,7 @@ class AcceptTests(TestCase):
         self.assertEqual(Event.objects.get(type="meetup_brief").actor_kind, "AI")
 
     def test_ungrounded_ai_brief_falls_back_to_template(self) -> None:
-        token = pick(self, self.sofia)
+        token = pick(self, self.runbo)
         invented = {"brief": "Meet at the Distillery at 9 PM.", "landmark": "Distillery", "time": "9 PM"}
         with use_model(TestModel(custom_output_args=invented)):
             result = accept(token)
@@ -194,10 +194,10 @@ class AcceptTests(TestCase):
     def test_brief_dropped_if_quest_cancelled_while_writing(self) -> None:
         from questmaster.schemas import MeetupBrief
 
-        token = pick(self, self.sofia)
+        token = pick(self, self.runbo)
 
         def cancel_then_answer(*args, **kwargs):
-            transition(self.quest.pk, Quest.Status.CANCELLED, actor="Emma", actor_kind="HUMAN")
+            transition(self.quest.pk, Quest.Status.CANCELLED, actor="Rayan", actor_kind="HUMAN")
             return MeetupBrief(brief="Meet at Stan HQ.", landmark="Stan HQ", time=""), True
 
         with mock.patch("quests.helper.with_fallback", side_effect=cancel_then_answer):
@@ -207,56 +207,56 @@ class AcceptTests(TestCase):
         self.assertFalse(Event.objects.filter(type="meetup_brief").exists())
 
     def test_accept_without_forward_call_counts_as_forwarded(self) -> None:
-        token = pick(self, self.sofia, forward=None)
+        token = pick(self, self.runbo, forward=None)
         accept(token)
         forwarded = Event.objects.get(type="route_forwarded")
         self.assertEqual(forwarded.data["channel"], "LINK")
 
     def test_decline_after_accept_is_refused(self) -> None:
-        token = pick(self, self.sofia)
+        token = pick(self, self.runbo)
         accept(token)
         response = self.client.post(f"/api/helper/{token}/decline")
         self.assertEqual((response.status_code, response.json()["error"]["code"]), (409, "INVALID_TRANSITION"))
 
     def test_stale_link_sees_filled_and_cannot_see_the_new_vouch(self) -> None:
-        sofia_token = pick(self, self.sofia)
-        helper.decline_helper(sofia_token)
+        runbo_token = pick(self, self.runbo)
+        helper.decline_helper(runbo_token)
         self.route.refresh_from_db()
         priya_token = pick(self, self.priya)
         accept(priya_token)
-        card = self.client.get(f"/api/helper/{sofia_token}").json()
+        card = self.client.get(f"/api/helper/{runbo_token}").json()
         self.assertEqual((card["status"], card["vouch"], card["brief"]), ("FILLED", None, None))
-        response = self.post_accept(sofia_token)
+        response = self.post_accept(runbo_token)
         self.assertEqual((response.status_code, response.json()["error"]["code"]), (409, "ALREADY_FILLED"))
 
     def test_scout_changing_helper_closes_the_old_link(self) -> None:
-        sofia_token = pick(self, self.sofia, forward=None)
+        runbo_token = pick(self, self.runbo, forward=None)
         pick(self, self.priya, forward=None)
-        self.assertEqual(self.client.get(f"/api/helper/{sofia_token}").json()["status"], "CLOSED")
+        self.assertEqual(self.client.get(f"/api/helper/{runbo_token}").json()["status"], "CLOSED")
         with self.assertRaises(LinkExpired):
-            accept(sofia_token)
+            accept(runbo_token)
 
     def test_cancelled_quest_shows_cancelled(self) -> None:
-        token = pick(self, self.sofia)
-        transition(self.quest.pk, Quest.Status.CANCELLED, actor="Emma", actor_kind="HUMAN")
+        token = pick(self, self.runbo)
+        transition(self.quest.pk, Quest.Status.CANCELLED, actor="Rayan", actor_kind="HUMAN")
         self.assertEqual(self.client.get(f"/api/helper/{token}").json()["status"], "CANCELLED")
         response = self.post_accept(token)
         self.assertEqual(response.status_code, 410)
         self.assertIn("cancelled", response.json()["error"]["message"])
 
     def test_requester_never_sees_helper_contact(self) -> None:
-        accept(pick(self, self.sofia))
-        self.client.force_login(self.emma)
+        accept(pick(self, self.runbo))
+        self.client.force_login(self.rayan)
         seen = str(self.client.get(f"/api/quests/{self.quest.pk}").json())
         seen += str(self.client.get(f"/api/quests/{self.quest.pk}/events").json())
-        for secret in ("sofia@example.com", "5550101", "example.com/sofia"):
+        for secret in ("runbo@example.com", "5550101", "example.com/runbo"):
             self.assertNotIn(secret, seen)
 
     def test_remote_call_link_only_after_accept(self) -> None:
         Quest.objects.filter(pk=self.quest.pk).update(
             mode="REMOTE", location="", call_link="https://meet.example.com/x"
         )
-        token = pick(self, self.sofia)
+        token = pick(self, self.runbo)
         before = self.client.get(f"/api/helper/{token}").json()
         self.assertEqual((before["mode"], before["location"], before["call_link"]), ("REMOTE", None, None))
         result = accept(token)
@@ -271,31 +271,31 @@ class DeclineTests(TestCase):
         build_world(self)
 
     def test_decline_goes_back_to_same_scout_who_is_told(self) -> None:
-        token = pick(self, self.sofia)
+        token = pick(self, self.runbo)
         with mock.patch("quests.helper.send_email", return_value=SendResult(True, "EMAIL")) as send:
             result = self.client.post(f"/api/helper/{token}/decline").json()
         self.assertEqual(result["status"], "DECLINED")
         self.route.refresh_from_db()
         self.quest.refresh_from_db()
         self.assertEqual((self.route.status, self.quest.status), ("PENDING", "SCOUTING"))
-        self.assertEqual(self.route.declined_helpers, [self.sofia.pk])
+        self.assertEqual(self.route.declined_helpers, [self.runbo.pk])
         to, subject, body = send.call_args.args
-        self.assertEqual(to, "liam@example.com")
-        self.assertIn("Sofia can't make it", subject)
+        self.assertEqual(to, "adarsh@example.com")
+        self.assertIn("Runbo can't make it", subject)
         self.assertIn("/s/", body)
         suggested = [h["display_name"] for h in scout.scout_card(self.route)["suggested_helpers"]]
-        self.assertNotIn("Sofia Reyes", suggested)
+        self.assertNotIn("Runbo Li", suggested)
         self.assertEqual(self.client.get(f"/api/helper/{token}").json()["status"], "CLOSED")
 
     def test_helper_limit_moves_to_next_scout_then_expires(self) -> None:
-        helper.decline_helper(pick(self, self.sofia))
+        helper.decline_helper(pick(self, self.runbo))
         self.route.refresh_from_db()
         helper.decline_helper(pick(self, self.priya))
         self.route.refresh_from_db()
         self.assertEqual(self.route.status, Route.Status.ESCALATED)
         nxt = Route.objects.get(quest=self.quest, status="PENDING")
         self.assertEqual(nxt.scout, self.jimmy)
-        self.client.force_login(self.emma)
+        self.client.force_login(self.rayan)
         events = str(self.client.get(f"/api/quests/{self.quest.pk}/events").json())
         self.assertIn("Trying someone else.", events)
 
@@ -312,17 +312,17 @@ class DeclineTests(TestCase):
         self.assertEqual(Event.objects.get(type="no_fit").summary, "No one in your network fits this yet.")
 
     def test_previous_helpers_excluded_on_every_retry_by_hash(self) -> None:
-        helper.decline_helper(pick(self, self.sofia))
+        helper.decline_helper(pick(self, self.runbo))
         twin = Contact.objects.create(
-            owner=self.jimmy, source="GOOGLE", display_name="R. Li", email="SOFIA@example.com"
+            owner=self.jimmy, source="GOOGLE", display_name="R. Li", email="RUNBO@example.com"
         )
         pool = candidate_pool(self.quest)
         self.assertNotIn(twin.pk, [c.pk for cs in pool.values() for c in cs])
-        self.assertNotIn(self.sofia.pk, [c.pk for cs in pool.values() for c in cs])
+        self.assertNotIn(self.runbo.pk, [c.pk for cs in pool.values() for c in cs])
         self.route.refresh_from_db()
         response = self.client.post(
             f"/api/scout/{self._scout_token()}/vouch",
-            {"contact_id": self.sofia.pk, "vouch": "x"},
+            {"contact_id": self.runbo.pk, "vouch": "x"},
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 400)
@@ -340,38 +340,38 @@ class OptOutTests(TestCase):
         build_world(self)
 
     def test_opt_out_suppresses_then_declines_and_stays_off_the_timeline(self) -> None:
-        token = pick(self, self.sofia)
+        token = pick(self, self.runbo)
         result = self.client.post(f"/api/helper/{token}/opt-out").json()
         self.assertEqual(result["status"], "OPTED_OUT")
-        self.assertTrue(Suppression.is_suppressed(self.sofia.identifier_hashes()))
+        self.assertTrue(Suppression.is_suppressed(self.runbo.identifier_hashes()))
         self.route.refresh_from_db()
         self.assertEqual(self.route.status, Route.Status.PENDING)
         self.assertEqual(Event.objects.filter(type="opted_out", quest=None).count(), 1)
-        self.client.force_login(self.emma)
+        self.client.force_login(self.rayan)
         events = str(self.client.get(f"/api/quests/{self.quest.pk}/events").json())
         self.assertNotIn("contacted again", events)
         self.assertIn("The Helper can't make it; back to the Scout.", events)
 
-        other_quest = Quest.objects.create(requester=self.emma, ask="Chat with a CEO", structured={"tags": ["ceo"]})
+        other_quest = Quest.objects.create(requester=self.rayan, ask="Chat with a CEO", structured={"tags": ["ceo"]})
         pool = candidate_pool(other_quest)
-        self.assertNotIn(self.sofia.pk, [c.pk for cs in pool.values() for c in cs])
+        self.assertNotIn(self.runbo.pk, [c.pk for cs in pool.values() for c in cs])
 
     def test_opt_out_works_from_expired_link_and_is_idempotent(self) -> None:
-        token = pick(self, self.sofia)
+        token = pick(self, self.runbo)
         Invite.objects.filter(role="HELPER").update(expires_at=timezone.now() - timedelta(days=1))
         for _ in range(2):
             response = self.client.post(f"/api/helper/{token}/opt-out")
             self.assertEqual((response.status_code, response.json()["status"]), (200, "OPTED_OUT"))
-        self.assertTrue(Suppression.is_suppressed(self.sofia.identifier_hashes()))
+        self.assertTrue(Suppression.is_suppressed(self.runbo.identifier_hashes()))
         self.assertEqual(Event.objects.filter(type="opted_out").count(), 1)
 
     def test_opt_out_from_stale_link_suppresses_that_person_not_the_new_helper(self) -> None:
-        sofia_token = pick(self, self.sofia)
-        helper.decline_helper(sofia_token)
+        runbo_token = pick(self, self.runbo)
+        helper.decline_helper(runbo_token)
         self.route.refresh_from_db()
         pick(self, self.priya)
-        self.client.post(f"/api/helper/{sofia_token}/opt-out")
-        self.assertTrue(Suppression.is_suppressed(self.sofia.identifier_hashes()))
+        self.client.post(f"/api/helper/{runbo_token}/opt-out")
+        self.assertTrue(Suppression.is_suppressed(self.runbo.identifier_hashes()))
         self.assertFalse(Suppression.is_suppressed(self.priya.identifier_hashes()))
         self.route.refresh_from_db()
         self.assertEqual(self.route.status, Route.Status.FORWARDED)  # Priya's invite is untouched
@@ -381,7 +381,7 @@ class OptOutTests(TestCase):
 class ForwardTwiceTests(TestCase):
     def test_share_then_send_for_me_is_one_forward_two_channel_events(self) -> None:
         build_world(self)
-        pick(self, self.sofia, forward="COPY")
+        pick(self, self.runbo, forward="COPY")
         with mock.patch("core.messaging.send_email", return_value=SendResult(True, "EMAIL")):
             result = scout.forward(self.route, channel="SEND_FOR_ME")
         self.assertEqual(result["status"], "FORWARDED")
@@ -401,7 +401,7 @@ class AcceptRaceTests(TransactionTestCase):
         from quests.tokens import mint_invite
 
         build_world(self)
-        self.first = pick(self, self.sofia)
+        self.first = pick(self, self.runbo)
         # A second live link for the same Helper (as "Send for me" would create).
         _, self.second = mint_invite(Route.objects.select_related("helper_contact").get(pk=self.route.pk), "HELPER")
 

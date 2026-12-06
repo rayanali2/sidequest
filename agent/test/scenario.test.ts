@@ -8,10 +8,10 @@ import { loadScenario } from "../src/scenario.js";
 
 test("the shipped scenario is valid and editable", () => {
   const scenario = loadScenario(path.join(agentRoot, "demo", "scenario.json"));
-  assert.equal(scenario.requester.name, "Emma");
-  assert.equal(scenario.scout_x_handle, "liampatel");
-  assert.equal(scenario.contacts.some((person) => person.name === "Liam Patel"), true);
-  assert.equal(scenario.helper.name, "Sofia Reyes");
+  assert.equal(scenario.requester.name, "Rayan");
+  assert.equal(scenario.scout_x_handle, "adarsh");
+  assert.equal(scenario.contacts.some((person) => person.name === "Adarsh"), true);
+  assert.equal(scenario.helper.name, "Runbo Li");
   assert.equal(scenario.ask.text.includes("CEO"), true);
   assert.equal(scenario.ask.reward, 20);
 });

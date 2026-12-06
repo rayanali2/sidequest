@@ -100,6 +100,6 @@ let questID = UUID(uuidString: "2939A96E-AC44-4688-B35A-CAD16C5279B9")!
 
 func sse(_ id: Int, _ type: String, standIn: Bool = false) -> String {
     let kind = standIn ? "STAND_IN" : "HUMAN"
-    let data = #"{"id":\#(id),"type":"\#(type)","actor":"Liam","actor_kind":"\#(kind)","reference":"","summary":"s\#(id)","timestamp":"2026-12-05T16:24:15.858585Z","data":{"stand_in":\#(standIn)}}"#
+    let data = #"{"id":\#(id),"type":"\#(type)","actor":"Adarsh","actor_kind":"\#(kind)","reference":"","summary":"s\#(id)","timestamp":"2026-12-05T16:24:15.858585Z","data":{"stand_in":\#(standIn)}}"#
     return "id: \(id)\nevent: \(type)\ndata: \(data)\n\n"
 }

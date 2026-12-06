@@ -64,15 +64,16 @@ export interface Candidate {
 // The bundled run names only real people (their photos are in public/people/). Nothing is made up about the
 // runners-up: they are people the requester knows, and the screen shows their name and face, no claims.
 const scouts: Candidate[] = [
-  { id: "liam", name: "Liam Patel", role: "Scout", rank: 1, evidence: "Emma's friend, and works with Sofia Reyes.", detail: "Northwind Labs", photo: "liam.png" },
-  { id: "nitya", name: "Nitya", role: "Scout", rank: 2, evidence: "", detail: "", photo: "nitya.png" },
-  { id: "jack", name: "Jack", role: "Scout", rank: 3, evidence: "", detail: "", photo: "jack.jpg" },
-  { id: "jay", name: "Jay", role: "Scout", rank: 4, evidence: "", detail: "", photo: "jay.png" },
-  { id: "sammy", name: "Sammy", role: "Scout", rank: 5, evidence: "", detail: "", photo: "sammy.png" },
+  { id: "adarsh", name: "Adarsh", role: "Scout", rank: 1, evidence: "Rayan's friend, and works with Runbo Li.", detail: "Software engineer · Magic Hour", photo: "" },
+  { id: "rythm", name: "Rythm Panchal", role: "Scout", rank: 2, evidence: "", detail: "", photo: "rythm.png" },
+  { id: "nitya", name: "Nitya", role: "Scout", rank: 3, evidence: "", detail: "", photo: "nitya.png" },
+  { id: "jack", name: "Jack", role: "Scout", rank: 4, evidence: "", detail: "", photo: "jack.jpg" },
+  { id: "jay", name: "Jay", role: "Scout", rank: 5, evidence: "", detail: "", photo: "jay.png" },
+  { id: "sammy", name: "Sammy", role: "Scout", rank: 6, evidence: "", detail: "", photo: "sammy.png" },
 ];
 
 const helpers: Candidate[] = [
-  { id: "sofia", name: "Sofia Reyes", role: "Helper", rank: 1, evidence: "CEO of Northwind Labs, in Liam's own contacts.", detail: "CEO · Northwind Labs", photo: "sofia.jpg" },
+  { id: "runbo", name: "Runbo Li", role: "Helper", rank: 1, evidence: "CEO of Magic Hour, in Adarsh's own contacts.", detail: "CEO · Magic Hour", photo: "runbo.jpg" },
 ];
 
 export const demoCandidates = [...scouts, ...helpers];
@@ -148,9 +149,9 @@ export const revealDwell = 3800;
 // Seconds a live run takes, so the bundled run feels the same when the agent is down.
 const timeline: { wait: number; build: (resume: Resume) => QuestEvent }[] = [
   { wait: 2400, build: () => ({ kind: "scouts_ranked", candidates: scouts }) },
-  { wait: 3000, build: (r) => ({ kind: "helpers_ranked", candidates: helpers, via: r.scout || "Liam Patel" }) },
-  { wait: 700, build: (r) => ({ kind: "ask_sent", scout: r.scout || "Liam Patel", helper: r.helper || "Sofia Reyes", via: "email", vouch: "I know Sofia Reyes, and I can make this intro." }) },
-  { wait: 24000, build: (r) => ({ kind: "helper_accepted", helper: r.helper || "Sofia Reyes", by: "demo", line: "I’ll take the intro." }) },
+  { wait: 3000, build: (r) => ({ kind: "helpers_ranked", candidates: helpers, via: r.scout || "Adarsh" }) },
+  { wait: 700, build: (r) => ({ kind: "ask_sent", scout: r.scout || "Adarsh", helper: r.helper || "Runbo Li", via: "email", vouch: "I know Runbo Li, and I can make this intro." }) },
+  { wait: 24000, build: (r) => ({ kind: "helper_accepted", helper: r.helper || "Runbo Li", by: "demo", line: "I’ll take the intro." }) },
   { wait: 3500, build: () => ({ kind: "check_in_confirmed", method: "PIN" }) },
   { wait: 800, build: () => ({ kind: "reward_split", ...demoReward }) },
 ];

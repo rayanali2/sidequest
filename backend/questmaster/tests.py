@@ -115,15 +115,15 @@ class FallbackTests(TestCase):
 
     def test_meetup_templates(self) -> None:
         irl = fallbacks.meetup_brief_template(
-            mode="IRL", location="Stan HQ", time_text="4:30 PM", requester="Emma", helper="Sofia", ask="intro"
+            mode="IRL", location="Stan HQ", time_text="4:30 PM", requester="Rayan", helper="Runbo", ask="intro"
         )
         self.assertIn("Stan HQ", irl.brief)
         remote = fallbacks.meetup_brief_template(
             mode="REMOTE",
             location="",
             time_text="",
-            requester="Emma",
-            helper="Sofia",
+            requester="Rayan",
+            helper="Runbo",
             ask="intro",
             call_link="https://meet.example.com/x",
         )
@@ -138,7 +138,7 @@ class FallbackTests(TestCase):
         self.assertIn("AI stand-in", fallbacks.outcome_summary_template(events).summary)
 
     def test_stand_in_fallbacks_ground_in_fields(self) -> None:
-        vouch = fallbacks.stand_in_scout_fallback([{"contact_id": 7, "display_name": "Sofia Reyes", "title": "CEO"}])
+        vouch = fallbacks.stand_in_scout_fallback([{"contact_id": 7, "display_name": "Runbo Li", "title": "CEO"}])
         self.assertEqual((vouch.action, vouch.contact_id), ("vouch", 7))
         self.assertTrue(vouch.vouch.startswith("AI stand-in"))
         self.assertEqual(fallbacks.stand_in_scout_fallback([]).action, "decline")

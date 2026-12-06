@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createTranslator } from "../lib/django/translate.ts";
 
-const facts = { requester: "Emma", split: { total_cents: 2000, helper_cents: 1600, scout_cents: 400, currency: "CAD" } };
+const facts = { requester: "Rayan", split: { total_cents: 2000, helper_cents: 1600, scout_cents: 400, currency: "CAD" } };
 let nextId = 0;
 const ev = (type, data = {}, more = {}) => ({ id: ++nextId, type, data, ...more });
 const run = (events, translator = createTranslator(facts)) => ({ translator, frames: events.flatMap((event) => translator.push(event)) });
@@ -11,10 +11,10 @@ const stages = (frames) => frames.map((frame) => (frame.event === "end" ? `end:$
 const find = (frames, stage) => frames.find((frame) => frame.data.stage === stage);
 
 const untilAccepted = () => [
-  ev("scout_picked", { scout: { display_name: "Liam Patel" } }),
-  ev("route_vouched", { helper: { display_name: "Sofia Reyes", title: "CEO", company: "Northwind Labs" }, helper_choice: "SUGGESTED" }),
+  ev("scout_picked", { scout: { display_name: "Adarsh" } }),
+  ev("route_vouched", { helper: { display_name: "Runbo Li", title: "CEO", company: "Magic Hour" }, helper_choice: "SUGGESTED" }),
   ev("invite_sent", { channel: "COPY" }),
-  ev("route_accepted", { helper: { display_name: "Sofia Reyes" } }),
+  ev("route_accepted", { helper: { display_name: "Runbo Li" } }),
   ev("quest_accepted", {}),
   ev("quest_checked_in", { method: "QR" }),
 ];
@@ -22,12 +22,12 @@ const allocated = (extra = {}) => ev("reward_allocated", { cash: true, currency:
 
 test("the Helper is named from the Scout's vouch on", () => {
   const { frames } = run(untilAccepted().slice(0, 2));
-  assert.equal(find(frames, "helpers").data.evidence.chosen.name, "Sofia Reyes");
+  assert.equal(find(frames, "helpers").data.evidence.chosen.name, "Runbo Li");
   assert.equal(find(frames, "helpers").data.evidence.chosen.role, "CEO");
 });
 
 test("a log from before names were sent still reads as 'Helper'", () => {
-  const { frames } = run([ev("scout_picked", { scout: { display_name: "Liam Patel" } }), ev("route_vouched", { helper: { title: "CEO" } })]);
+  const { frames } = run([ev("scout_picked", { scout: { display_name: "Adarsh" } }), ev("route_vouched", { helper: { title: "CEO" } })]);
   assert.equal(find(frames, "helpers").data.evidence.chosen.name, "Helper");
 });
 
@@ -41,11 +41,11 @@ test("a changed pick renames the Helper without stepping the screen back", () =>
 });
 
 test("a completed run carries the real split, the closing sentence, then ends", () => {
-  const { frames, translator } = run([...untilAccepted(), ev("quest_completed"), allocated(), ev("outcome_summary", {}, { summary: "Emma asked and both confirmed." })]);
+  const { frames, translator } = run([...untilAccepted(), ev("quest_completed"), allocated(), ev("outcome_summary", {}, { summary: "Rayan asked and both confirmed." })]);
   assert.deepEqual(stages(frames), ["scouts", "helpers", "invite", "accept", "checkin", "reward", "summary", "end:COMPLETED"]);
   const reward = find(frames, "reward").data.evidence;
   assert.deepEqual([reward.total_cents, reward.helper_cents, reward.scout_cents, reward.simulated], [2000, 1600, 400, true]);
-  assert.equal(find(frames, "summary").data.summary, "Emma asked and both confirmed.");
+  assert.equal(find(frames, "summary").data.summary, "Rayan asked and both confirmed.");
   assert.equal(translator.finished, true);
   assert.deepEqual(frames.map((frame) => frame.id), frames.map((_, index) => index + 1)); // stable, gapless frame numbers
 });
@@ -58,7 +58,7 @@ test("a share an AI stand-in answered for is shown as not given", () => {
 });
 
 test("a free quest splits nothing", () => {
-  const free = createTranslator({ requester: "Emma", split: { total_cents: 0, helper_cents: 0, scout_cents: 0, currency: "CAD" } });
+  const free = createTranslator({ requester: "Rayan", split: { total_cents: 0, helper_cents: 0, scout_cents: 0, currency: "CAD" } });
   const { frames } = run([...untilAccepted(), ev("quest_completed"), ev("reward_allocated", { cash: false }), ev("outcome_summary", {}, { summary: "Done." })], free);
   assert.equal(find(frames, "reward").data.evidence.total_cents, 0);
   assert.equal(stages(frames).at(-1), "end:COMPLETED");
@@ -94,7 +94,7 @@ test("with a card hold that is released (no share earned), the run ends without 
 
 test("a second Scout after a decline is named from then on and the screen is told", () => {
   const picked = (name) => ev("scout_picked", { scout: { display_name: name } });
-  const { frames, translator } = run([ev("quest_created"), ev("quest_scouting"), picked("Liam Patel")]);
+  const { frames, translator } = run([ev("quest_created"), ev("quest_scouting"), picked("Adarsh")]);
   assert.deepEqual(stages(frames), ["scouts"]);
   const next = [ev("route_declined"), picked("Jimmy"), picked("Jimmy")].flatMap((event) => translator.push(event));
   assert.deepEqual(stages(next), ["reroute"]); // once, and no second "scouts" step

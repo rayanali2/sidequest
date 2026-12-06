@@ -53,7 +53,7 @@ export function SignIn({ ways, next, onSignedIn, googleContacts = false }: { way
     }
   }
 
-  // `?as=demo_liam`: sign straight in as that test persona, for a stage phone that must open already signed in.
+  // `?as=demo_adarsh`: sign straight in as that test persona, for a stage phone that must open already signed in.
   // Only where test personas are offered at all (no Supabase, a debug backend), so it never skips a real sign-in.
   const asPersona = useRef(false);
   useEffect(() => {

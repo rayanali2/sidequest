@@ -9,14 +9,14 @@ The iOS app already has the web's colours and fonts. It does not have the web's 
 | # | Finding | Where | What the web does |
 | -- | -- | -- | -- |
 | 1 | Every screen is a `List` or `Form` with grouped rows and section headers ("Timeline", "Meetup", "Path", "Vouch", "What happened", "Reward"). This is the Settings-app shape. | `HomeView.swift:27`, `QuestView.swift:14`, `ReceiptView.swift:14`, `NewQuestView.swift:25`, `FriendsView.swift:22`, `RescheduleView.swift:26`; headers at `Theme.swift:272-279` | One column, no cards: route, serif line, a hairline detail list, one button (`web/components/invite-card.tsx:63-95`) |
-| 2 | The quest screen is an activity log: bullet, title, time, detail. Titles are agent bookkeeping: "Scout picked", "Sent to the Scout", "QuestMaster is looking". | `QuestView.swift:211-237`, `OneAwayKit/Timeline.swift:57-93` | Three faces joined by a line that draws as each hop is reached, under one headline: "Asking Sofia.", "Sofia said yes.", "Checking in." (`web/components/quest-run.tsx:416-426`, `stage-view.tsx:83-94`) |
+| 2 | The quest screen is an activity log: bullet, title, time, detail. Titles are agent bookkeeping: "Scout picked", "Sent to the Scout", "QuestMaster is looking". | `QuestView.swift:211-237`, `OneAwayKit/Timeline.swift:57-93` | Three faces joined by a line that draws as each hop is reached, under one headline: "Asking Runbo.", "Runbo said yes.", "Checking in." (`web/components/quest-run.tsx:416-426`, `stage-view.tsx:83-94`) |
 | 3 | No faces where they matter. `OAFace` is used only in Friends. The receipt path is a text table with a role column. | `FriendsView.swift:144`, `ReceiptView.swift:114-143` | The receipt opens with the lit route (`web/app/receipt/page.tsx:59-66`) |
 | 4 | The face treatment is `grayscale(0.85)` and a grey border. No grade, grain, edge or accent ring. | `Theme.swift:304-322` | `web/lib/people.ts:50-58`, `:95-108`; ring at `globals.css:257-267` |
 | 5 | Status chips: `StatusPill`, the "AI stand-in" capsule, the "Live" dot label. | `HomeView.swift:144-161`, `QuestView.swift:242-271` | No chips. State is the headline and the lit route. The stand-in mark is one small outlined word (`globals.css:229-243`) |
 | 6 | Green is used for things that are not a yes. Every major timeline bullet is accent, so "Quest created" and "Card hold placed" are green. The segmented control's selection is accent. | `QuestView.swift:217`, `Theme.swift:378`, `FriendsView.swift:151` | Accent means found, yes, paid, plus the single primary action |
 | 7 | New quest is a form: segmented reward picker, amount and currency, a disclosure group, stepper, toggle, two date pickers, two footers. The placeholder is a 100-character sentence. The tagline is a 15 pt section header. | `NewQuestView.swift:25-122`, `:27`, `:33-36` | One serif line you type on, with an arrow that appears when there is text (`web/components/composer.tsx`, `globals.css:646-659`) |
 | 8 | SF Symbols on twelve lines, in the system's style. | `HomeView.swift:31`, `:64`, `:69`, `:72`; `QuestView.swift:24`, `:90`, `:95`, `:97`, `:160`, `:266`, `:267`; `Theme.swift:112` | Nine custom line icons and the brand mark, round stroke of 1.5 to 1.8 px (`web/components/icons.tsx`) |
-| 9 | System navigation chrome and a greeting: titles "Quest", "Receipt", "New quest", "Check in", and a large "Hi, Emma". | `HomeView.swift:61`, `QuestView.swift:83`, `ReceiptView.swift:97`, `NewQuestView.swift:124`, `CheckinView.swift:68` | No page titles. The wordmark top-left, nothing else (`web/components/masthead.tsx`) |
+| 9 | System navigation chrome and a greeting: titles "Quest", "Receipt", "New quest", "Check in", and a large "Hi, Rayan". | `HomeView.swift:61`, `QuestView.swift:83`, `ReceiptView.swift:97`, `NewQuestView.swift:124`, `CheckinView.swift:68` | No page titles. The wordmark top-left, nothing else (`web/components/masthead.tsx`) |
 | 10 | Fine print on most screens, 13 pt quiet text under buttons. | `NewQuestView.swift:117`, `:216`; `QuestView.swift:44`, `:200`; `CheckinView.swift:59`; `FriendsView.swift:36`; `SignInView.swift:103` | At most one helper line per screen |
 | 11 | Spinners for every wait. | `ContentView.swift:12`, `HomeView.swift:60`, `SignInView.swift:50`, `ReceiptView.swift:96`, `CheckinView.swift:53`, `FriendsView.swift:95`, `NewQuestView.swift:109` | One breathing ring where the first face will be (`globals.css:483-484`, `:498`) |
 | 12 | Almost no motion: one press scale. No arrival, no line drawing, no yes moment, no haptics, no sound. One easing constant, no duration scale. | `Theme.swift:27`, `:125-126` (the only animation in `ios/OneAway`) | Two curves and four durations (`web/lib/motion.ts`); the green flood on yes; five sound cues |
@@ -41,7 +41,7 @@ What is already right and must not change: the colour values, the bundled fonts,
 | `--text-xl` | 24 | Serif 400 | 1.15 | -0.01 em | Receipt total, step titles |
 | `.vouch`, `.verdict-line` | 19-20 | Serif italic 400 | 1.3 | -0.01 em | A person's own words |
 | `.stub-title.ask` | 37 | Serif 400 | 1.02 | -0.024 em | The ask as a headline |
-| `.verdict-title` | 39 | Serif 400 | 1.0 | -0.03 em | "Sofia said yes." |
+| `.verdict-title` | 39 | Serif 400 | 1.0 | -0.03 em | "Runbo said yes." |
 | `.stub-title` | 43 | Serif 400 | 1.02 | -0.024 em | "One hop away.", "Thank you." |
 | `.composer textarea` | 43 | Serif 400 | 1.06 | -0.024 em | The line you type the ask on |
 | `.focus-name` | 56 | Serif 400 | 0.98 | -0.03 em | A person's name when they are found |
@@ -81,9 +81,9 @@ Data note: the API gives the app no photo for the Scout or Helper on a quest (`M
 
 **The green rule.** Accent is allowed on exactly four things: the one primary button on a screen, a lit ring or route line, a person's name or the headline at the moment they are found or say yes, and money that has been paid. Nothing else. No green bullets, no green chips, no green selected segment, no green "ready" text.
 
-**The yes.** When the Helper accepts, flood the screen with `OA.accent` for 0.8 s (in by 18%, held to 45%, out by 100%), fire one `.success` haptic, then show "Sofia said yes." in accent with all three rings lit (`globals.css:493-494`, `invite-card.tsx:15-24`). Once per quest; never on a relaunch of a quest that was already accepted.
+**The yes.** When the Helper accepts, flood the screen with `OA.accent` for 0.8 s (in by 18%, held to 45%, out by 100%), fire one `.success` haptic, then show "Runbo said yes." in accent with all three rings lit (`globals.css:493-494`, `invite-card.tsx:15-24`). Once per quest; never on a relaunch of a quest that was already accepted.
 
-**Copy.** A headline is a short sentence about a person, with a full stop: "Asking Sofia.", "Sofia said yes.", "Checking in.", "One hop away.", "Thank you.", "No problem.", "Nobody one away yet.", "No one answered in time." Use first names. No greetings, no exclamation marks, no product jargon ("QuestMaster", "dispatched", "route"), no ellipses on buttons. A button is two or three words: "Yes, I'll help", "It happened", "Check in". One helper line per screen at most. Test money is said once, beside the amount.
+**Copy.** A headline is a short sentence about a person, with a full stop: "Asking Runbo.", "Runbo said yes.", "Checking in.", "One hop away.", "Thank you.", "No problem.", "Nobody one away yet.", "No one answered in time." Use first names. No greetings, no exclamation marks, no product jargon ("QuestMaster", "dispatched", "route"), no ellipses on buttons. A button is two or three words: "Yes, I'll help", "It happened", "Check in". One helper line per screen at most. Test money is said once, beside the amount.
 
 ### 3.4 Screen by screen
 
@@ -94,16 +94,16 @@ Data note: the API gives the app no photo for the Scout or Helper on a quest (`M
 **Home** (`HomeView.swift`). This becomes the web's first screen, not a list.
 - Remove the large title and the toolbar. Wordmark top-left; one quiet account control top-right that opens Friends and Sign out.
 - The centre of the screen is the tagline, "You're closer than you think." (Sans 500 at 19, muted, the last three words in accent), over the composer line: Newsreader 43, placeholder at 46% bone, a 1 pt `OA.controlEdge` rule underneath that fills with accent from the left over 1.1 s on focus, and a 52 pt accent circle with an arrow that appears only once there is text. Sit it in the lower half so the thumb reaches it.
-- Past quests go below as plain lines: the ask in Newsreader 21, one muted fact under it ("Sofia said yes", "Waiting for Liam", "Cancelled"). No chip, no reward label, no disclosure chevron. Hairlines between them.
+- Past quests go below as plain lines: the ask in Newsreader 21, one muted fact under it ("Runbo said yes", "Waiting for Adarsh", "Cancelled"). No chip, no reward label, no disclosure chevron. Hairlines between them.
 - Optional and last: a still field of faces behind the composer, your friends' faces among them. Ship without it first.
 
 **New quest** (`NewQuestView.swift`). Delete as a separate form. The composer on Home is the new-quest screen. Send starts the quest with defaults, as the web does. Reward, place and time move to one quiet link under the line, "Add a reward or a time", opening a short sheet built from the same row style as the Helper page's detail list (label left, value right, hairlines; `globals.css:341-354`). Replace the segmented control with three quiet outlined pills. The split is one line beside the amount.
 
 **Quest** (`QuestView.swift`). The biggest change. Top to bottom:
-1. The headline for the current state, 39 pt, replacing the nav title, the status pill and the countdown label: "Finding a Scout.", "Asking Sofia.", "Sofia said yes.", "Checking in.", and for endings "No one answered in time.", "Quest cancelled."
+1. The headline for the current state, 39 pt, replacing the nav title, the status pill and the countdown label: "Finding a Scout.", "Asking Runbo.", "Runbo said yes.", "Checking in.", and for endings "No one answered in time.", "Quest cancelled."
 2. The route: you, the Scout, the Helper. Empty dashed rings until each is known. The line draws as each hop is reached.
-3. One line under it. Before the yes: the ask, in muted Sans 19. After the yes: the Helper's or Scout's words in serif italic 20 with quote marks. A deadline, if any, is a single muted line ("Liam has 2 min"), no icon.
-4. One action pinned at the bottom, and only the one that applies now: "Send Liam their link", "Show check-in code", "It happened", "Receipt". Everything else goes behind a single quiet "More" link (reschedule, cancel).
+3. One line under it. Before the yes: the ask, in muted Sans 19. After the yes: the Helper's or Scout's words in serif italic 20 with quote marks. A deadline, if any, is a single muted line ("Adarsh has 2 min"), no icon.
+4. One action pinned at the bottom, and only the one that applies now: "Send Adarsh their link", "Show check-in code", "It happened", "Receipt". Everything else goes behind a single quiet "More" link (reschedule, cancel).
 5. The timeline is removed from this screen. Put the full log behind "More" as "What happened", for anyone who wants it. In it, bullets are `OA.controlEdge`; only the yes row is accent.
 6. The stand-in mark is the web's (`web/components/stand-in.tsx`): the word "AI" in Sans 600 at 11 pt, tracked 0.04 em, a 1 pt `OA.controlEdge` capsule, muted ink, with the accessibility label "AI stand-in". One per line it applies to.
 
@@ -137,7 +137,7 @@ Remove the status pill, every section header, the "What happened" timestamps blo
 
 - **UI tests will break and must be updated in the same PR.** `ios/OneAwayUITests/` finds elements by labels this spec removes: `staticTexts["Timeline"]`, `["Scout picked"]`, `["Sent to the Scout"]`, `["Helper accepted"]`, `["Reward split"]`, `["Path"]`, `["Finding a Scout"]`, `["AI stand-in"]`, `navigationBars["Hi, Pat"]`, `buttons["Cash"]`, `buttons["New quest"]`, `textFields["20"]`, and the split and reward strings. Keep the button words the tests and users rely on where they still exist ("Find my person" may stay as the accessibility label of the arrow, "It happened", "Show check-in code", "Receipt", "Invite a friend", "Enter a card"), keep `accessibilityIdentifier("checkin-pin")` and the "Check-in QR code" label, and give the route and headline stable identifiers for the tests to read.
 - No behaviour changes: the same API calls, the same states, the same Stripe flow, the same deep links.
-- Dynamic Type still scales every style; VoiceOver reads the headline, then the route as "You, Liam, Sofia", then the action.
+- Dynamic Type still scales every style; VoiceOver reads the headline, then the route as "You, Adarsh, Runbo", then the action.
 - Do not edit `web/`. If the web changes a token, change `Theme.swift` to match and say so in the PR.
 
 ### 3.7 Done means

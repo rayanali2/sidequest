@@ -133,14 +133,14 @@ try {
 
   await test("Scout passes: the requester's screen moves on and shows the next Scout's link", async () => {
     const a = await actors();
-    // A second Scout for the requester: Jimmy (a seeded friend) adds one contact and lets Emma's quests come to him.
+    // A second Scout for the requester: Jimmy (a seeded friend) adds one contact and lets Rayan's quests come to him.
     const api = (path, method = "GET", data) => a.scanner.request.fetch(origin + path, { method, data, headers: data ? { "Content-Type": "application/json" } : undefined });
     const signedIn = await api("/api/session", "POST", { persona: "demo_jimmy" });
     if (!signedIn.ok()) throw new Error("No test personas on this stack (is Supabase configured on the web?)");
-    const emma = (await (await api("/api/me/consents")).json()).find((row) => row.requester.display_name === "Emma")?.requester.id;
-    expect(Boolean(emma), "Jimmy and Emma are not friends in this seed");
+    const rayan = (await (await api("/api/me/consents")).json()).find((row) => row.requester.display_name === "Rayan")?.requester.id;
+    expect(Boolean(rayan), "Jimmy and Rayan are not friends in this seed");
     await api("/api/me/contacts", "POST", { name: "Dana Park", email: "dana.park@example.com", title: "Camera operator" });
-    await api(`/api/me/consents/${emma}`, "PATCH", { routing_allowed: true });
+    await api(`/api/me/consents/${rayan}`, "PATCH", { routing_allowed: true });
     try {
       await startDjangoQuest(a.requester, a.scout, origin, { scoutOnly: true });
       const title = a.requester.locator('aside[aria-label="Scout link"] .handoff-title');
@@ -159,7 +159,7 @@ try {
       expect(!/can.t help|declined|passed/i.test(await a.requester.locator("main").innerText()), "the requester's screen says why the first Scout passed");
     } finally {
       // Leave the seed as it was.
-      await api(`/api/me/consents/${emma}`, "PATCH", { routing_allowed: false });
+      await api(`/api/me/consents/${rayan}`, "PATCH", { routing_allowed: false });
       await api("/api/me/contacts", "DELETE");
       await api("/api/session", "DELETE");
     }
@@ -195,7 +195,7 @@ try {
     // Created over the backend's API as the requester (the web's run screen always makes a cash quest).
     const backend = (process.env.DJANGO_API_URL ?? "http://127.0.0.1:8000").replace(/\/+$/, "");
     const api = async (path, method = "GET", data) => {
-      const response = await a.scanner.request.fetch(backend + path, { method, data, headers: { "X-Dev-User": "demo_emma", ...(data ? { "Content-Type": "application/json" } : {}) } });
+      const response = await a.scanner.request.fetch(backend + path, { method, data, headers: { "X-Dev-User": "demo_rayan", ...(data ? { "Content-Type": "application/json" } : {}) } });
       expect(response.ok(), `${method} ${path} -> ${response.status()}`);
       return response.json();
     };
@@ -203,7 +203,7 @@ try {
     await api(`/api/quests/${quest.id}/run`, "POST");
     let scoutLink = "";
     for (let i = 0; i < 20 && !scoutLink; i++) {
-      const got = await a.scanner.request.fetch(`${backend}/api/quests/${quest.id}/scout-link`, { method: "POST", headers: { "X-Dev-User": "demo_emma" } });
+      const got = await a.scanner.request.fetch(`${backend}/api/quests/${quest.id}/scout-link`, { method: "POST", headers: { "X-Dev-User": "demo_rayan" } });
       if (got.ok()) scoutLink = (await got.json()).scout_link;
       else await a.scanner.waitForTimeout(500);
     }

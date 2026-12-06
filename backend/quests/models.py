@@ -268,7 +268,7 @@ class Event(models.Model):
 
     quest = models.ForeignKey(Quest, on_delete=models.CASCADE, related_name="events", null=True, blank=True)
     timestamp = models.DateTimeField(auto_now_add=True, db_index=True)
-    actor = models.CharField(max_length=120, blank=True, help_text="Display name or role, e.g. 'Emma', 'QuestMaster'")
+    actor = models.CharField(max_length=120, blank=True, help_text="Display name or role, e.g. 'Rayan', 'QuestMaster'")
     actor_kind = models.CharField(max_length=8, choices=ActorKind.choices)
     type = models.CharField(max_length=48, db_index=True)
     reference = models.CharField(max_length=64, blank=True, help_text="e.g. a route or invite id")

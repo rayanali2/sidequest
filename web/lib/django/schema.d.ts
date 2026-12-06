@@ -1321,7 +1321,7 @@ export interface components {
             readonly timestamp: string;
             /** Format: uuid */
             readonly quest: string | null;
-            /** @description Display name or role, e.g. 'Emma', 'QuestMaster' */
+            /** @description Display name or role, e.g. 'Rayan', 'QuestMaster' */
             readonly actor: string;
             readonly actor_kind: components["schemas"]["ActorKindEnum"];
             type: components["schemas"]["EventTypeEnum"];

@@ -14,7 +14,7 @@ import type { LlmRunner } from "../src/llm.js";
 import { createApp } from "../src/server.js";
 import type { Person } from "../src/types.js";
 
-test("two hops pick Liam Patel then Sofia Reyes and log the email", async () => {
+test("two hops pick Adarsh then Runbo Li and log the email", async () => {
   const dir = mkdtempSync(path.join(tmpdir(), "sq-graph-"));
   const scenario = loadScenario(path.join(agentRoot, "demo", "scenario.json"));
   const env = loadEnv({
@@ -52,14 +52,14 @@ test("two hops pick Liam Patel then Sofia Reyes and log the email", async () => 
     llm: { complete: () => Promise.reject(new Error("timed out after 8000ms")) },
   });
   const done = mustGetQuest(db, quest.id);
-  assert.equal(JSON.parse(done.scout_json ?? "{}").name, "Liam Patel");
+  assert.equal(JSON.parse(done.scout_json ?? "{}").name, "Adarsh");
   const helper = JSON.parse(done.helper_json ?? "{}") as { name?: string; email?: string };
-  assert.equal(helper.name, "Sofia Reyes");
-  assert.equal(helper.email, "sofia@example.test");
+  assert.equal(helper.name, "Runbo Li");
+  assert.equal(helper.email, "runbo@example.test");
   const events = listEvents(db, quest.id);
   const blob = JSON.stringify(events);
   assert.equal(blob.toLowerCase().includes("fallback"), false);
-  assert.match(blob, /sofia@example\.test/);
+  assert.match(blob, /runbo@example\.test/);
   assert.equal(events.some((event) => event.stage === "notify"), true);
   assert.equal(events.some((event) => event.stage === "scouts"), true);
   assert.equal(events.some((event) => event.stage === "helpers"), true);
@@ -152,16 +152,16 @@ function fakeModel(keyword: RegExp, scoutWrong = false): LlmRunner {
         score: keyword.test(`${person.role} ${person.notes}`) ? 90 : 10,
         reason: "Fits the ask.",
       }));
-      if (scoutWrong) for (const row of scores) if (row.name === "Liam Patel") row.score = 95;
+      if (scoutWrong) for (const row of scores) if (row.name === "Adarsh") row.score = 95;
       return JSON.stringify({ scores });
     },
   };
 }
 
-test("the default ask still goes Emma, Liam Patel, Sofia Reyes when the model is down", async () => {
+test("the default ask still goes Rayan, Adarsh, Runbo Li when the model is down", async () => {
   const run = await runAsk("I want an intro to a CEO");
-  assert.equal(run.scout, "Liam Patel");
-  assert.equal(run.helper, "Sofia Reyes");
+  assert.equal(run.scout, "Adarsh");
+  assert.equal(run.helper, "Runbo Li");
 });
 
 test("a design ask goes through Jimmy Chung to Sammy, the same route every time the model is down", async () => {
@@ -173,9 +173,9 @@ test("a design ask goes through Jimmy Chung to Sammy, the same route every time 
   }
 });
 
-test("a video ask goes through Liam to Nitya", async () => {
+test("a video ask goes through Adarsh to Nitya", async () => {
   const run = await runAsk("I need someone to film a short product video");
-  assert.equal(run.scout, "Liam Patel");
+  assert.equal(run.scout, "Adarsh");
   assert.equal(run.helper, "Nitya");
 });
 
@@ -255,16 +255,16 @@ test("typed asks with the model down still find a fit from roles, or say nobody 
   assert.equal(nobody.done.step, "nomatch");
 });
 
-test("the camera operator ask the smoke tests send reaches Nitya through Liam without a preset", async () => {
+test("the camera operator ask the smoke tests send reaches Nitya through Adarsh without a preset", async () => {
   const run = await runAsk("Need a camera operator for Saturday");
-  assert.equal(run.scout, "Liam Patel");
+  assert.equal(run.scout, "Adarsh");
   assert.equal(run.helper, "Nitya");
 });
 
 test("the recorded CEO scores never decide an unrelated ask when the model is down", async () => {
   const dir = mkdtempSync(path.join(tmpdir(), "sq-route-"));
   const scenario = loadScenario(path.join(agentRoot, "demo", "scenario.json"));
-  // The shipped discovery fixture records the CEO ask. Pointing the run at it must not pull the camera ask to Sofia.
+  // The shipped discovery fixture records the CEO ask. Pointing the run at it must not pull the camera ask to Runbo.
   const env = routeEnv(dir, { fixturePath: path.join(agentRoot, "fixtures", "discovery.json") });
   const db = openDatabase(env.sqlitePath);
   const quest = createQuest(db, { text: "Need a camera operator for Saturday", place: "Toronto", time: "saturday", reward_cents: 2000, currency: "CAD", dry_run: false }, Date.now());
@@ -279,15 +279,15 @@ function inviteLines(run: { events: ReturnType<typeof listEvents> }) {
   return { vouch: evidence.vouch ?? "", accept: accept?.summary ?? "" };
 }
 
-test("with the model down, a route off the scenario's own never carries Liam's or Sofia's lines", async () => {
+test("with the model down, a route off the scenario's own never carries Adarsh's or Runbo's lines", async () => {
   for (const ask of ["I need a designer to look at my landing page", "I need someone to edit a video"]) {
     const run = await runAsk(ask);
-    assert.notEqual(run.helper, "Sofia Reyes");
+    assert.notEqual(run.helper, "Runbo Li");
     const { vouch } = inviteLines(run);
     assert.ok(vouch.startsWith(`${run.scout}:`), vouch);
     assert.ok(vouch.includes(run.helper), vouch);
-    assert.equal(/Sofia/.test(vouch), false, vouch);
-    if (run.scout !== "Liam Patel") assert.equal(/Liam/.test(vouch), false, vouch);
+    assert.equal(/Runbo/.test(vouch), false, vouch);
+    if (run.scout !== "Adarsh") assert.equal(/Adarsh/.test(vouch), false, vouch);
   }
 });
 

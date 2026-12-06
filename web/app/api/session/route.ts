@@ -12,7 +12,7 @@ export async function GET() {
   return Response.json(
     {
       me: data ? { id: data.id, display_name: data.display_name ?? "", photo_url: data.photo_url ?? null } : null,
-      ways: { ...(await signInProviders()), personas: devSignIn() ? ["demo_liam", "demo_jimmy", "demo_emma"] : [] },
+      ways: { ...(await signInProviders()), personas: devSignIn() ? ["demo_adarsh", "demo_jimmy", "demo_rayan"] : [] },
     },
     { headers: { "Cache-Control": "no-store" } },
   );

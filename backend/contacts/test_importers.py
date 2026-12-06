@@ -12,7 +12,7 @@ LINKEDIN_CSV = """Notes:
 "When exporting your connection data, you may notice that some of the email addresses are missing. You will only see email addresses for connections who have allowed their connections to see or download their email address using this setting https://www.linkedin.com/psettings/privacy/email. You can learn more here."
 
 First Name,Last Name,URL,Email Address,Company,Position,Connected On
-Sofia,Reyes,https://www.linkedin.com/in/sofia-demo,,Example Co (fictional),CEO,05 Dec 2026
+Runbo,Li,https://www.linkedin.com/in/runbo-demo,,Example Co (fictional),CEO,05 Dec 2026
 Avery,Chen,https://www.linkedin.com/in/avery-demo,avery.demo@example.com,Northlake Ventures (fictional),Partner,01 Jan 2025
 ,,https://www.linkedin.com/in/nobody,,,,
 """
@@ -21,10 +21,10 @@ Avery,Chen,https://www.linkedin.com/in/avery-demo,avery.demo@example.com,Northla
 class LinkedInParserTests(TestCase):
     def test_skips_note_lines_and_maps_columns(self) -> None:
         records, errors = importers.parse_linkedin_csv(LINKEDIN_CSV)
-        self.assertEqual([r.display_name for r in records], ["Sofia Reyes", "Avery Chen"])
-        sofia = records[0]
-        self.assertEqual((sofia.title, sofia.company, sofia.email), ("CEO", "Example Co (fictional)", ""))
-        self.assertEqual(sofia.profile_url, "https://www.linkedin.com/in/sofia-demo")
+        self.assertEqual([r.display_name for r in records], ["Runbo Li", "Avery Chen"])
+        runbo = records[0]
+        self.assertEqual((runbo.title, runbo.company, runbo.email), ("CEO", "Example Co (fictional)", ""))
+        self.assertEqual(runbo.profile_url, "https://www.linkedin.com/in/runbo-demo")
         self.assertEqual(len(errors), 1)
         self.assertEqual(errors[0]["error"], "Missing name.")
 
@@ -53,7 +53,7 @@ class GenericCsvTests(TestCase):
 
 class MergeTests(TestCase):
     def setUp(self) -> None:
-        self.scout = User.objects.create(username="liam")
+        self.scout = User.objects.create(username="adarsh")
 
     def test_google_then_linkedin_merge_with_provenance(self) -> None:
         upsert_records(
@@ -72,8 +72,8 @@ class MergeTests(TestCase):
         self.assertIsNotNone(contact.contact_hash)
 
     def test_name_only_match_merges(self) -> None:
-        upsert_records(self.scout, [ContactRecord("Sofia Reyes", email="sofia.demo@example.com")], "GOOGLE")
-        upsert_records(self.scout, [ContactRecord("sofia  REYES", title="CEO")], "LINKEDIN")
+        upsert_records(self.scout, [ContactRecord("Runbo Li", email="runbo.demo@example.com")], "GOOGLE")
+        upsert_records(self.scout, [ContactRecord("runbo  LI", title="CEO")], "LINKEDIN")
         self.assertEqual(Contact.objects.count(), 1)
         self.assertEqual(Contact.objects.get().title, "CEO")
 
@@ -121,7 +121,7 @@ class GoogleImportTests(TestCase):
     def test_reads_both_endpoints_with_paging(self) -> None:
         pages = {
             "connections": [
-                [{"names": [{"displayName": "Sofia Reyes"}], "emailAddresses": [{"value": "sofia.demo@example.com"}]}],
+                [{"names": [{"displayName": "Runbo Li"}], "emailAddresses": [{"value": "runbo.demo@example.com"}]}],
                 [
                     {
                         "names": [{"displayName": "Avery Chen"}],
@@ -133,7 +133,7 @@ class GoogleImportTests(TestCase):
         }
         client = httpx.Client(transport=google_transport(pages))
         records = importers.fetch_google_contacts("goog-token", client=client)
-        self.assertEqual([r.display_name for r in records], ["Sofia Reyes", "Avery Chen", "someone@example.com"])
+        self.assertEqual([r.display_name for r in records], ["Runbo Li", "Avery Chen", "someone@example.com"])
         self.assertEqual(records[1].title, "Partner")
 
     def test_missing_scope_gives_csv_fallback_message(self) -> None:
@@ -144,7 +144,7 @@ class GoogleImportTests(TestCase):
 
 class ContactsApiTests(TestCase):
     def setUp(self) -> None:
-        self.scout = User.objects.create(username="liam")
+        self.scout = User.objects.create(username="adarsh")
         self.client.force_login(self.scout)
 
     def test_linkedin_upload_then_summary_and_search(self) -> None:

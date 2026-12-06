@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the Requester's iOS app for a simulator, install it, and open it signed in as the test persona
-# (Emma), talking to a local backend. For trying the app by hand next to `make real-stack` (see DEMO.md).
+# (Rayan), talking to a local backend. For trying the app by hand next to `make real-stack` (see DEMO.md).
 #
 #   scripts/ios-run.sh http://127.0.0.1:8000 "iPhone 17e"      (or: make ios-run API=... SIM=...)
 #
@@ -38,4 +38,4 @@ open -a /Applications/Xcode.app/Contents/Applications/DeviceHub.app 2>/dev/null 
 xcrun simctl install "$udid" "$build/Build/Products/Debug-iphonesimulator/OneAway.app"
 xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
 xcrun simctl launch "$udid" "$bundle" --test-persona >/dev/null
-echo "OneAway is open in $sim, signed in as Emma, using $api"
+echo "OneAway is open in $sim, signed in as Rayan, using $api"

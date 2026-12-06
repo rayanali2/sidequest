@@ -87,7 +87,7 @@ class QuestTransitionTests(TestCase):
 class RouteTransitionTests(TestCase):
     def setUp(self) -> None:
         self.quest = make_quest(status=QS.SCOUTING)
-        self.scout = User.objects.create(username="liam")
+        self.scout = User.objects.create(username="adarsh")
         self.route = Route.objects.create(quest=self.quest, scout=self.scout)
 
     def test_happy_path_and_events_reference_route(self) -> None:

@@ -2597,7 +2597,7 @@ components:
         actor:
           type: string
           readOnly: true
-          description: Display name or role, e.g. 'Emma', 'QuestMaster'
+          description: Display name or role, e.g. 'Rayan', 'QuestMaster'
         actor_kind:
           allOf:
           - $ref: '#/components/schemas/ActorKindEnum'

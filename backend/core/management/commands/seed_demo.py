@@ -4,8 +4,8 @@
     python manage.py seed_demo --reset  # delete all test personas first, then seed
 
 Every seeded row is test data: users have is_test=True, contacts carry the "test-data" tag and
-use example.com / 555 details. The cast follows the demo on main: Emma asks, Liam Patel is
-the Scout, Sofia Reyes (a CEO Liam knows) is the Helper. Facts about real people stay minimal.
+use example.com / 555 details. The cast follows the demo on main: Rayan asks, Adarsh is
+the Scout, Runbo Li (a CEO Adarsh knows) is the Helper. Facts about real people stay minimal.
 """
 
 from __future__ import annotations
@@ -19,17 +19,17 @@ from contacts.models import Contact
 TEST_TAG = "test-data"
 
 PEOPLE = {
-    "demo_emma": {"display_name": "Emma", "email": "emma.demo@example.com"},
-    "demo_liam": {"display_name": "Liam Patel", "email": "liam.demo@example.com", "enrichment_allowed": True},
+    "demo_rayan": {"display_name": "Rayan", "email": "rayan.demo@example.com"},
+    "demo_adarsh": {"display_name": "Adarsh", "email": "adarsh.demo@example.com", "enrichment_allowed": True},
     "demo_jimmy": {"display_name": "Jimmy", "email": "jimmy.demo@example.com"},
 }
 
-# Liam's address book: the Helper plus near-misses so ranking has something to choose between.
-LIAM_CONTACTS = [
+# Adarsh's address book: the Helper plus near-misses so ranking has something to choose between.
+ADARSH_CONTACTS = [
     {
-        "display_name": "Sofia Reyes",
+        "display_name": "Runbo Li",
         "title": "CEO",
-        "email": "sofia.demo@example.com",
+        "email": "runbo.demo@example.com",
         "phone": "+1 416 555 0101",
         "tags": ["founder", "ceo"],
     },
@@ -64,6 +64,10 @@ LIAM_CONTACTS = [
 ]
 
 
+# Rayan's own address book: an ordinary friend, not a OneAway user, so he is never a Scout.
+RAYAN_CONTACTS = [{"display_name": "Rythm Panchal", "email": "rythm.demo@example.com", "tags": ["friend"]}]
+
+
 class Command(BaseCommand):
     help = "Create (or reset) labeled demo personas, a confirmed friendship with consent, and sample contacts."
 
@@ -83,8 +87,8 @@ class Command(BaseCommand):
             user.save(update_fields=["password"])
             users[username] = user
 
-        emma, liam, jimmy = users["demo_emma"], users["demo_liam"], users["demo_jimmy"]
-        for one, other in ((emma, liam), (emma, jimmy)):
+        rayan, adarsh, jimmy = users["demo_rayan"], users["demo_adarsh"], users["demo_jimmy"]
+        for one, other in ((rayan, adarsh), (rayan, jimmy)):
             a, b = Friendship.ordered(one, other)
             friendship, _ = Friendship.objects.get_or_create(user_a=a, user_b=b, defaults={"invited_via": "seed"})
             friendship.confirmed_by_a = friendship.confirmed_by_b = True
@@ -92,24 +96,32 @@ class Command(BaseCommand):
             friendship.save()
 
         RoutingConsent.objects.update_or_create(
-            scout=liam, requester=emma, defaults={"routing_allowed": True, "mention_allowed": True}
+            scout=adarsh, requester=rayan, defaults={"routing_allowed": True, "mention_allowed": True}
         )
         # Jimmy is a confirmed friend who has NOT allowed routing: shows consent filtering works.
         RoutingConsent.objects.update_or_create(
-            scout=jimmy, requester=emma, defaults={"routing_allowed": False, "mention_allowed": False}
+            scout=jimmy, requester=rayan, defaults={"routing_allowed": False, "mention_allowed": False}
         )
 
-        for row in LIAM_CONTACTS:
+        for row in ADARSH_CONTACTS:
             fields = {k: v for k, v in row.items() if k != "display_name"}
             fields["tags"] = sorted(set(fields.get("tags", [])) | {TEST_TAG})
             fields["provenance"] = {key: "MANUAL" for key in fields if key not in ("tags",)}
             Contact.objects.update_or_create(
-                owner=liam, display_name=row["display_name"], defaults={"source": Contact.Source.MANUAL, **fields}
+                owner=adarsh, display_name=row["display_name"], defaults={"source": Contact.Source.MANUAL, **fields}
+            )
+
+        for row in RAYAN_CONTACTS:
+            fields = {k: v for k, v in row.items() if k != "display_name"}
+            fields["tags"] = sorted(set(fields.get("tags", [])) | {TEST_TAG})
+            fields["provenance"] = {key: "MANUAL" for key in fields if key not in ("tags",)}
+            Contact.objects.update_or_create(
+                owner=rayan, display_name=row["display_name"], defaults={"source": Contact.Source.MANUAL, **fields}
             )
 
         self.stdout.write(
             self.style.SUCCESS(
                 f"Seeded {len(users)} test users, 2 confirmed friendships, "
-                f"{Contact.objects.filter(owner=liam).count()} contacts for {liam.display_name}."
+                f"{Contact.objects.filter(owner=adarsh).count()} contacts for {adarsh.display_name}."
             )
         )

@@ -223,3 +223,7 @@ Question: does the iOS segment after the web demo run on this Mac: the Requester
 | `scripts/check-secrets.sh` | ok |
 
 Not run here, so still open for the demo laptop: a real iPhone opening the QR (the headless phone stands in), `cloudflared` (its output parsing and the Wi-Fi fallback are unit-tested with a fake), the iPhone 17e, DeviceHub, live ranking. The Helper's **Claim your reward** cannot work from a phone: the page only leaves for Stripe's own domain or localhost, and the stand-in lives on the laptop, so the runbook has the phone stop at "Thank you."
+
+## Cast refresh after iOS redesign (2026-12-06)
+
+The agent-stack Scout reveal at 1280 and Django Scout page at 390 were recaptured with the CEO ask. Other historical screenshots have not been refreshed and may show the previous cast. Agent tests (97), web tests (33), the web production build, backend tests (430, nine skipped), the Django human flow (15 checks), and the two-simulator/real-phone stage flow (9 checks) passed locally. The Stripe card-form check requires a Stripe-enabled sandbox; the offline stack did not expose its hold panel.

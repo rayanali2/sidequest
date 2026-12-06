@@ -98,7 +98,7 @@ export function QuestRun() {
   const controller = useRef<AbortController | null>(null);
   const field = useRef<NetworkFieldApi>(null);
   const latest = useRef<{ scout?: Candidate; helper?: Candidate }>({});
-  const requesterName = useRef("Emma");
+  const requesterName = useRef("Rayan");
   // Seconds from the ask until the Scout, then the Helper, were named: the two hop times the receipt marks.
   const hopAt = useRef<{ scout?: number; helper?: number }>({});
   const echo = useRef<HTMLParagraphElement>(null);
@@ -154,7 +154,7 @@ export function QuestRun() {
   latest.current = { scout, helper };
   // What a live lookup found about the Helper: one line, shown only while they are being asked.
   const finding = events.flatMap((event) => (event.kind === "agent_act" && event.found ? [event.found] : []))[0];
-  const requester = sent?.requester || "Emma";
+  const requester = sent?.requester || "Rayan";
   requesterName.current = requester;
   const invite = sent?.invite;
   // Human mode: only a real phone accepts and checks in, so the requester reads the PIN out.

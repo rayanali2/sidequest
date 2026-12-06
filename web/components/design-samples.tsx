@@ -69,7 +69,7 @@ export function FaceSamples() {
   return (
     <div className="ds-row">
       <Drawn label="The crowd: out of focus" paint={(ctx, size) => drawSilhouette(ctx, size, 9173)} />
-      <Drawn label="No photo: a monogram" paint={(ctx, size) => drawMonogram(ctx, size, "Liam Patel")} />
+      <Drawn label="No photo: a monogram" paint={(ctx, size) => drawMonogram(ctx, size, "Adarsh")} />
       <Drawn
         label="A photo as it arrives"
         paint={(ctx, size) => {
@@ -115,7 +115,7 @@ function InTheCrowd() {
 export function CastSamples() {
   return (
     <div className="ds-row">
-      {["Emma", "Liam Patel", "Sofia Reyes"].map((name) => (
+      {["Rayan", "Adarsh", "Runbo Li"].map((name) => (
         <figure key={name}>
           <Portrait name={name} size="7.5rem" />
           <figcaption>{name}</figcaption>
@@ -158,8 +158,8 @@ export function RouteSample() {
       <Route
         label="Sample route"
         stops={[
-          { name: "Emma", reached: true },
-          { name: reached > 1 ? "Liam Patel" : "", label: reached > 1 ? "Liam" : "Scout", reached: reached > 1 },
+          { name: "Rayan", reached: true },
+          { name: reached > 1 ? "Adarsh" : "", label: reached > 1 ? "Adarsh" : "Scout", reached: reached > 1 },
           { name: "", label: "You", self: true, reached: reached > 2 },
         ]}
       />
@@ -178,7 +178,7 @@ export function PinSample() {
       <PinStep
         pin={pin}
         state={state}
-        from="Emma"
+        from="Rayan"
         onChange={(value) => { setPin(value); setState("idle"); }}
         onSubmit={() => setState(pin === "123456" ? "done" : "wrong")}
       />

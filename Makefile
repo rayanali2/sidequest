@@ -75,7 +75,7 @@ real-stack: ## The whole local stack for the genuine run, nothing delivered: Dja
 real-rehearsal: ## Rehearse the genuine two-hop run end to end in headless Chrome (laptop + two 390 px phones), every message to the local sink
 	cd web && npm run e2e:real
 
-stage-demo: ## The stage demo as three phones: Emma in the iOS app, Liam and Sofia on their pages, all on this Mac, no test-money wording, live AI ranking (STAGE_AI=rules for none). See DEMO.md
+stage-demo: ## The stage demo as three phones: Rayan in the iOS app, Adarsh and Runbo on their pages, all on this Mac, no test-money wording, live AI ranking (STAGE_AI=rules for none). See DEMO.md
 	node scripts/stage-demo.mjs
 
 stage-demo-ios: ## The iOS stage after the web demo: the Requester's app and the Scout's inbox on two simulators, the Helper on a real iPhone via a QR on this screen (cloudflared tunnel if installed, else the Wi-Fi). See DEMO.md
@@ -120,7 +120,7 @@ ios-ui-signin: ## Tap through email + password sign-in in a simulator, against t
 ios-ui-stage: ## Tap the stage demo's app (labels off) in a simulator against a stage stack it starts itself (SIM="iPhone 17")
 	node scripts/ios-ui-stage.mjs "$(or $(SIM),iPhone 17)"
 
-ios-run: ## Open the iOS app in a simulator, signed in as Emma, against a local backend (API=the URL `make real-stack` prints; SIM="iPhone 17e"). See DEMO.md
+ios-run: ## Open the iOS app in a simulator, signed in as Rayan, against a local backend (API=the URL `make real-stack` prints; SIM="iPhone 17e"). See DEMO.md
 	scripts/ios-run.sh "$(or $(API),http://localhost:8000)" "$(or $(SIM),iPhone 17e)"
 
 contract: ## Regenerate contract/openapi.yaml from the DRF code (commit the result)

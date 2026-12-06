@@ -16,9 +16,9 @@ from quests.test_helper import QUIET, accept, build_world, pick
 class CheckinTests(TestCase):
     def setUp(self) -> None:
         build_world(self)
-        self.token = pick(self, self.sofia)
+        self.token = pick(self, self.runbo)
         accept(self.token)
-        self.client.force_login(self.emma)
+        self.client.force_login(self.rayan)
 
     def code(self) -> dict:
         response = self.client.post(f"/api/quests/{self.quest.pk}/checkin-code")
@@ -35,7 +35,7 @@ class CheckinTests(TestCase):
         code = self.code()
         self.assertRegex(code["pin"], r"^\d{6}$")
         self.assertIn("/c/", code["url"])
-        self.assertEqual(code["message"], "Show this to Sofia to check in.")
+        self.assertEqual(code["message"], "Show this to Runbo to check in.")
         stored = Completion.objects.get(quest=self.quest)
         self.assertNotIn(code["pin"], stored.pin_hash)
         self.assertNotIn(code["url"].rsplit("/", 1)[-1], stored.checkin_token_hash)
@@ -49,7 +49,7 @@ class CheckinTests(TestCase):
         self.quest.refresh_from_db()
         self.assertEqual(self.quest.status, Quest.Status.CHECKED_IN)
         event = Event.objects.get(type="quest_checked_in")
-        self.assertEqual((event.data["method"], event.actor), ("PIN", "Sofia Reyes"))
+        self.assertEqual((event.data["method"], event.actor), ("PIN", "Runbo Li"))
         self.assertEqual(self.pin(pin).status_code, 200)
         self.assertEqual(Event.objects.filter(type="quest_checked_in").count(), 1)
         card = self.client.get(f"/api/helper/{self.token}").json()
@@ -86,7 +86,7 @@ class CheckinTests(TestCase):
         self.assertEqual(self.client.post("/api/checkin/not-a-code").status_code, 403)
 
     def test_code_needs_an_accepted_irl_quest(self) -> None:
-        other = Quest.objects.create(requester=self.emma, ask="x")
+        other = Quest.objects.create(requester=self.rayan, ask="x")
         self.assertEqual(self.client.post(f"/api/quests/{other.pk}/checkin-code").status_code, 409)
         Quest.objects.filter(pk=self.quest.pk).update(mode="REMOTE")
         self.assertEqual(self.client.post(f"/api/quests/{self.quest.pk}/checkin-code").status_code, 409)
@@ -96,9 +96,9 @@ class CheckinTests(TestCase):
 class ConfirmTests(TestCase):
     def setUp(self) -> None:
         build_world(self)
-        self.token = pick(self, self.sofia)
+        self.token = pick(self, self.runbo)
         accept(self.token)
-        self.client.force_login(self.emma)
+        self.client.force_login(self.rayan)
 
     def requester(self, **body):
         return self.client.post(f"/api/quests/{self.quest.pk}/confirm", body, content_type="application/json")
@@ -117,7 +117,7 @@ class ConfirmTests(TestCase):
 
     def test_both_confirm_completes_once(self) -> None:
         self.check_in()
-        first = self.requester(note="Great chat, email me at emma@example.com").json()
+        first = self.requester(note="Great chat, email me at rayan@example.com").json()
         self.assertEqual(first, {"status": "CHECKED_IN", "requester_confirmed": True, "helper_confirmed": False})
         self.requester()  # replay
         done = self.helper(done=True).json()
@@ -125,7 +125,7 @@ class ConfirmTests(TestCase):
         self.assertEqual(Event.objects.filter(type="confirmed").count(), 2)
         self.assertEqual(Event.objects.filter(type="quest_completed").count(), 1)
         note = Completion.objects.get(quest=self.quest).evidence["requester"]["note"]
-        self.assertNotIn("emma@example.com", note)
+        self.assertNotIn("rayan@example.com", note)
         self.assertEqual(self.helper().json()["status"], "COMPLETED")
 
     def test_not_done_is_recorded_and_leaves_the_quest_open(self) -> None:
@@ -142,10 +142,10 @@ class ConfirmTests(TestCase):
         self.check_in()
         quest = self.client.get(f"/api/quests/{self.quest.pk}").json()
         meetup = quest["meetup"]
-        self.assertEqual(meetup["helper"], {"display_name": "Sofia Reyes"})
+        self.assertEqual(meetup["helper"], {"display_name": "Runbo Li"})
         self.assertIn("Stan HQ", meetup["brief"]["brief"])
         self.assertIsNotNone(meetup["checked_in_at"])
-        self.assertNotIn("sofia@example.com", str(quest))
+        self.assertNotIn("runbo@example.com", str(quest))
 
     def test_unknown_link_cannot_confirm(self) -> None:
         other = self.client.post("/api/helper/not-a-token/confirm", {}, content_type="application/json")
@@ -156,8 +156,8 @@ class ConfirmTests(TestCase):
 class RemoteTests(TestCase):
     def setUp(self) -> None:
         build_world(self, mode="REMOTE", location="", call_link="https://meet.example.com/abc", duration_minutes=10)
-        self.token = pick(self, self.sofia)
-        self.client.force_login(self.emma)
+        self.token = pick(self, self.runbo)
+        self.client.force_login(self.rayan)
 
     def test_create_needs_https_call_link_and_defaults_to_ten_minutes(self) -> None:
         bad = self.client.post(
@@ -198,25 +198,25 @@ class StructuredEventTests(TestCase):
     def test_scout_and_helper_names_reach_events_at_the_right_time(self) -> None:
         build_world(self)
         picked = Event.objects.get(type="scout_picked").data
-        self.assertEqual(picked["scout"]["display_name"], "Liam Patel")
-        self.assertEqual([r["display_name"] for r in picked["ranked"]], ["Liam Patel", "Jimmy"])
-        token = pick(self, self.sofia)
+        self.assertEqual(picked["scout"]["display_name"], "Adarsh")
+        self.assertEqual([r["display_name"] for r in picked["ranked"]], ["Adarsh", "Jimmy"])
+        token = pick(self, self.runbo)
         vouched = Event.objects.get(type="route_vouched").data
         # The Requester sees who is being asked as soon as the Scout vouches; never contact details.
-        self.assertEqual(vouched["helper"], {"display_name": "Sofia Reyes", "title": "CEO", "company": None})
+        self.assertEqual(vouched["helper"], {"display_name": "Runbo Li", "title": "CEO", "company": None})
         self.assertNotIn("vouch", vouched)  # the vouch's words follow when the Helper says yes
-        self.assertEqual(Event.objects.get(type="route_vouched").summary, "Liam Patel vouched for Sofia Reyes.")
+        self.assertEqual(Event.objects.get(type="route_vouched").summary, "Adarsh vouched for Runbo Li.")
         accept(token)
         accepted = Event.objects.get(type="route_accepted").data
-        self.assertEqual(accepted["helper"]["display_name"], "Sofia Reyes")
-        self.assertEqual(accepted["vouch"], "Sofia Reyes fits")
+        self.assertEqual(accepted["helper"]["display_name"], "Runbo Li")
+        self.assertEqual(accepted["vouch"], "Runbo Li fits")
 
     def test_mention_setting_does_not_hide_helper_from_requester_after_accept(self) -> None:
         build_world(self)
         RoutingConsent.objects.update(mention_allowed=False)
-        accept(pick(self, self.sofia))
+        accept(pick(self, self.runbo))
         self.assertEqual(
-            checkin.requester_view(Quest.objects.get(pk=self.quest.pk))["helper"]["display_name"], "Sofia Reyes"
+            checkin.requester_view(Quest.objects.get(pk=self.quest.pk))["helper"]["display_name"], "Runbo Li"
         )
 
 
@@ -225,7 +225,7 @@ class StructuredEventTests(TestCase):
 class ConfirmRaceTests(TransactionTestCase):
     def test_both_confirm_at_once_completes_exactly_once(self) -> None:
         build_world(self)
-        token = pick(self, self.sofia)
+        token = pick(self, self.runbo)
         accept(token)
         code = checkin.issue_code(Quest.objects.get(pk=self.quest.pk))
         checkin.checkin_with_pin(token, code["pin"])
@@ -245,7 +245,7 @@ class ConfirmRaceTests(TransactionTestCase):
 
         threads = [
             threading.Thread(
-                target=run, args=(lambda: checkin.confirm(self.quest.pk, role="REQUESTER", done=True, actor="Emma"),)
+                target=run, args=(lambda: checkin.confirm(self.quest.pk, role="REQUESTER", done=True, actor="Rayan"),)
             ),
             threading.Thread(target=run, args=(lambda: checkin.helper_confirm(token, done=True),)),
         ]

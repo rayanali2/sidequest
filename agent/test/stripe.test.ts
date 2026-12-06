@@ -86,8 +86,8 @@ test("no account ids set: two test accounts are provisioned once, cached, and th
   const accounts = calls.filter((c) => c.url.endsWith("/accounts"));
   assert.equal(accounts.length, 2);
   assert.deepEqual(accounts.map((c) => [c.body.get("individual[first_name]"), c.body.get("type"), c.body.get("country")]), [
-    ["Liam", "custom", "CA"],
-    ["Sofia", "custom", "CA"],
+    ["Adarsh", "custom", "CA"],
+    ["Runbo", "custom", "CA"],
   ]);
   // Stripe keeps `transfers` inactive until these are given, which made every Transfer fail on the live sandbox.
   for (const account of accounts) {
