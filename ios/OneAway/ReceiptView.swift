@@ -1,103 +1,149 @@
 import OneAwayKit
 import SwiftUI
 
-/// The last screen: what actually happened. The real path, the vouch, the evidence, the outcome and
-/// the split, straight from the server's record. Stand-in steps are badged and money is always labeled.
+/// The last screen, the web's receipt: the lit route, "One hop away.", the ask, a hairline list of who got what,
+/// the vouch, how long it took, and one button. The full log lives behind "More" on the quest.
 struct ReceiptView: View {
     let questID: UUID
     @Environment(SessionStore.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.oaAskAgain) private var askAgain
 
     @State private var receipt: Receipt?
     @State private var problem: String?
 
+    private var me: Me? {
+        if case .signedIn(let me) = session.state { return me }
+        return nil
+    }
+
     var body: some View {
-        List {
+        VStack(alignment: .leading, spacing: 0) {
+            OATopBar(onBack: { dismiss() })
             if let receipt {
-                Section {
-                    VStack(alignment: .leading, spacing: 12) {
-                        StatusPill(status: receipt.outcome.status)
-                        Text(receipt.ask).oaDisplay(28, relativeTo: .title).foregroundStyle(OA.foreground)
-                        Text(receipt.summary.text).font(.oaBase).foregroundStyle(OA.muted)
-                    }
-                    .oaBareRow(EdgeInsets(top: 4, leading: 2, bottom: 8, trailing: 0))  // 2: room for the pill's edge
-                }
-
-                Section {
-                    PathRow(role: "Requester", name: receipt.path.requester.displayName, step: nil)
-                    if let scout = receipt.path.scout {
-                        PathRow(role: "Scout", name: scout.displayName, step: scout)
-                    }
-                    if let helper = receipt.path.helper {
-                        PathRow(role: "Helper", name: helper.displayName, step: helper)
-                    }
-                    if let note = receipt.path.note {
-                        Text(note).font(.oaXS).foregroundStyle(OA.quiet)
-                    }
-                } header: {
-                    OAHeader("Path")
-                }
-                .oaRow()
-
-                if let vouch = receipt.vouch {
-                    Section {
-                        HStack(alignment: .top) {
-                            Text("“\(vouch.text)”").font(.oaQuote(22)).foregroundStyle(OA.foreground)
-                            if vouch.byStandIn { StandInBadge() }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 24) {
+                        OARoute(people: route(receipt))
+                            .padding(.top, 24)
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text(receipt.outcome.status == .completed ? "One hop away." : receipt.outcome.label + ".")
+                                .oaHeadline(43, lineHeight: 1.02, tracking: -0.024)
+                                .foregroundStyle(receipt.outcome.status == .completed ? OA.accent : OA.foreground)
+                                .accessibilityIdentifier("receipt-headline")
+                                .accessibilityAddTraits(.isHeader)
+                            Text(receipt.ask).font(.oaLG).foregroundStyle(OA.muted)
                         }
-                        .padding(.vertical, 4)
-                    } header: {
-                        OAHeader("Vouch")
-                    }
-                    .oaRow()
-                }
-
-                Section {
-                    if let at = receipt.evidence.checkedInAt {
-                        LabeledContent("Checked in" + (receipt.evidence.checkinMethod.map { " (\($0))" } ?? ""), value: at, format: .dateTime.hour().minute())
-                    }
-                    if let at = receipt.evidence.requesterConfirmedAt {
-                        LabeledContent("You confirmed", value: at, format: .dateTime.hour().minute())
-                    }
-                    if let at = receipt.evidence.helperConfirmedAt {
-                        LabeledContent("Helper confirmed", value: at, format: .dateTime.hour().minute())
-                    }
-                    if let note = receipt.evidence.requesterNote { Text("You: \(note)").font(.oaSM).foregroundStyle(OA.muted) }
-                    if let note = receipt.evidence.helperNote { Text("Helper: \(note)").font(.oaSM).foregroundStyle(OA.muted) }
-                    if let seconds = receipt.outcome.secondsToEnd {
-                        LabeledContent(receipt.outcome.label, value: "\(max(seconds / 60, 1)) min after the ask")
-                    } else {
-                        Text(receipt.outcome.label).font(.oaSM)
-                    }
-                } header: {
-                    OAHeader("What happened")
-                }
-                .oaRow()
-
-                Section {
-                    if receipt.reward.type == .cash {
-                        Text(receipt.reward.label).font(.oaUI(17, .semibold)).foregroundStyle(OA.accent)
-                        ForEach(receipt.reward.shares, id: \.role) { share in
-                            Text(share.label).font(.oaSM).foregroundStyle(OA.foreground)
+                        list(receipt)
+                        if let vouch = receipt.vouch {
+                            HStack(alignment: .top, spacing: 14) {
+                                Rectangle().fill(OA.controlEdge).frame(width: 1)
+                                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                    Text("“\(vouch.text)”").oaQuoteLine(20).foregroundStyle(OA.foreground)
+                                    if vouch.byStandIn { StandInMark() }
+                                }
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
+                        }
+                        if let took = took(receipt) {
+                            Text(took).font(.oaXS).foregroundStyle(OA.quiet)
                         }
                     }
-                    Text(receipt.reward.message).font(.oaXS).foregroundStyle(OA.quiet)
-                } header: {
-                    OAHeader("Reward")
+                    .padding(.bottom, 24)
                 }
-                .oaRow()
+                .scrollIndicators(.hidden)
+                Button("Ask again") { askAgain(receipt.ask) }.buttonStyle(.oaSecondary).padding(.bottom, 12)
             } else if let problem {
-                OAEmptyState(title: "Couldn't load the receipt", message: problem) {
+                Spacer()
+                OAEmptyState(title: "Couldn't load it.", message: problem) {
                     Button("Try again") { Task { await load() } }.buttonStyle(.oaPrimary)
                 }
-                .oaBareRow(EdgeInsets(top: 16, leading: 0, bottom: 8, trailing: 0))
+                Spacer()
+            } else {
+                Spacer()
+                HStack { Spacer(); OAWaiting(); Spacer() }
+                Spacer()
             }
         }
-        .oaList()
-        .overlay { if receipt == nil && problem == nil { ProgressView().tint(OA.muted) } }
-        .navigationTitle("Receipt")
-        .navigationBarTitleDisplayMode(.inline)
-        .refreshable { await load() }
+        .padding(.horizontal, OA.gutter)
+        .background(OABackdrop(glow: false))
+        .toolbar(.hidden, for: .navigationBar)
         .task { await load() }
+    }
+
+    private func route(_ receipt: Receipt) -> [RoutePerson] {
+        let path = receipt.path
+        let scoutShare = receipt.reward.shares.first { $0.role == "SCOUT" }
+        let helperShare = receipt.reward.shares.first { $0.role == "HELPER" }
+        return [
+            RoutePerson(id: "you", name: path.requester.displayName, photo: me?.photoUrl, reached: true),
+            RoutePerson(
+                id: "scout", name: path.scout?.displayName ?? "", photo: nil, known: path.scout != nil,
+                reached: path.scout != nil, amount: scoutShare.map(amountText)
+            ),
+            RoutePerson(
+                id: "helper", name: path.helper?.displayName ?? "", photo: nil, known: path.helper != nil,
+                reached: path.helper != nil && path.helper?.accepted != false, amount: helperShare.map(amountText)
+            ),
+        ]
+    }
+
+    /// "$16.00": the currency is said once, on the total.
+    private func amountText(_ share: Share) -> String {
+        Money(cents: share.amountCents, currency: share.currency).text.replacingOccurrences(of: " \(share.currency)", with: "")
+    }
+
+    /// Name in the serif, role beside it, amount on the right; the total at the foot.
+    private func list(_ receipt: Receipt) -> some View {
+        let path = receipt.path
+        return VStack(spacing: 0) {
+            OARule()
+            if let helper = path.helper {
+                line(helper, role: "Helper", share: receipt.reward.shares.first { $0.role == "HELPER" })
+            }
+            if let scout = path.scout {
+                line(scout, role: "Scout", share: receipt.reward.shares.first { $0.role == "SCOUT" })
+            }
+            if receipt.reward.type == .cash {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Total reward").font(.oaUI(17, .semibold))
+                    Spacer()
+                    Text(Money(cents: receipt.reward.totalCents, currency: receipt.reward.currency).text)
+                        .font(.oaDisplay(24, relativeTo: .title2)).monospacedDigit().foregroundStyle(OA.accent)
+                }
+                .foregroundStyle(OA.foreground)
+                .padding(.vertical, 18)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("receipt-total")
+                OARule()
+            } else if !receipt.reward.label.isEmpty {
+                Text(receipt.reward.label).font(.oaLG).foregroundStyle(OA.muted).padding(.vertical, 16)
+                OARule()
+            }
+        }
+    }
+
+    private func line(_ step: Receipt.Step, role: String, share: Share?) -> some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(step.displayName).font(.oaDisplay(19, relativeTo: .headline)).foregroundStyle(OA.foreground)
+                Text(role).font(.oaSM).foregroundStyle(OA.muted)
+                if step.byStandIn { StandInMark() }
+                Spacer()
+                if let share {
+                    Text(amountText(share))
+                        .font(.oaFigures(19, .medium, relativeTo: .title3))
+                        .foregroundStyle(OA.foreground)
+                }
+            }
+            .padding(.vertical, 18)
+            .accessibilityElement(children: .combine)
+            OARule()
+        }
+    }
+
+    private func took(_ receipt: Receipt) -> String? {
+        guard let seconds = receipt.outcome.secondsToEnd else { return nil }
+        return seconds < 90 ? "It took \(max(seconds, 1)) seconds." : "It took \(Int((Double(seconds) / 60).rounded())) minutes."
     }
 
     private func load() async {
@@ -111,33 +157,14 @@ struct ReceiptView: View {
     }
 }
 
-private struct PathRow: View {
-    let role: String
-    let name: String
-    let step: Receipt.Step?
+private struct AskAgainKey: EnvironmentKey {
+    static let defaultValue: (String) -> Void = { _ in }
+}
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(role).font(.oaXS).foregroundStyle(OA.quiet).frame(width: 74, alignment: .leading)
-                Text(name).oaDisplay(19, relativeTo: .headline).foregroundStyle(OA.foreground)
-                if step?.byStandIn == true { StandInBadge() }
-            }
-            if let detail {
-                Text(detail).font(.oaXS).foregroundStyle(OA.muted).padding(.leading, 80)
-            }
-        }
-    }
-
-    private var detail: String? {
-        guard let step else { return nil }
-        var parts: [String] = []
-        let work = [step.title, step.company].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
-        if !work.isEmpty { parts.append(work) }
-        if let label = step.choiceLabel { parts.append(label) }
-        if step.accepted == false { parts.append("Asked, hasn't answered yet") }
-        if step.byStandIn { parts.append("An AI stand-in answered for them") }
-        if step.standInAnsweredFirst { parts.append("An AI stand-in answered first; then they answered themselves") }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+extension EnvironmentValues {
+    /// Back to the composer with the ask already typed (set by Home).
+    var oaAskAgain: (String) -> Void {
+        get { self[AskAgainKey.self] }
+        set { self[AskAgainKey.self] = newValue }
     }
 }

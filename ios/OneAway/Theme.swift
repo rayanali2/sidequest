@@ -23,8 +23,21 @@ enum OA {
     static let radius: CGFloat = 14  // --radius-md, every control
     static let controlHeight: CGFloat = 52  // --control-height
 
+    /// --dur-1 … --dur-4: press, a control changes state, something arrives, a line draws.
+    enum Dur {
+        static let press = 0.16
+        static let state = 0.32
+        static let arrive = 0.64
+        static let draw = 1.1
+    }
+
     /// --ease: things arrive fast and settle.
-    static let ease = Animation.timingCurve(0.16, 1, 0.3, 1, duration: 0.32)
+    static let ease = Animation.timingCurve(0.16, 1, 0.3, 1, duration: Dur.state)
+    static func ease(_ duration: Double) -> Animation { .timingCurve(0.16, 1, 0.3, 1, duration: duration) }
+    /// --ease-in-out: anything travelling between two places.
+    static func inOut(_ duration: Double) -> Animation { .timingCurve(0.76, 0, 0.24, 1, duration: duration) }
+    /// Anything arriving: opacity 0 to 1 with a 12 pt rise, siblings staggered by 60 ms.
+    static func arrive(_ index: Int = 0) -> Animation { ease(Dur.arrive).delay(0.06 * Double(index)) }
 }
 
 extension Color {
@@ -68,6 +81,11 @@ extension Font {
         .custom(weight.postScriptName, size: size, relativeTo: style)
     }
 
+    /// The interface sans with tabular figures: amounts, the PIN, countdowns. Never a system font.
+    static func oaFigures(_ size: CGFloat, _ weight: OAWeight = .medium, relativeTo style: Font.TextStyle = .body) -> Font {
+        oaUI(size, weight, relativeTo: style).monospacedDigit()
+    }
+
     // The web's scale at phone width (--text-xs … --text-lg).
     static let oaXS = oaUI(13, relativeTo: .footnote)
     static let oaSM = oaUI(15, relativeTo: .subheadline)
@@ -79,6 +97,19 @@ extension View {
     /// A line in the display serif, with the web's tight display tracking (-0.024em).
     func oaDisplay(_ size: CGFloat, relativeTo style: Font.TextStyle = .title) -> some View {
         font(.oaDisplay(size, relativeTo: style)).tracking(-0.024 * size)
+    }
+
+    /// A headline: serif at the web's size, line height and tracking (`.verdict-title` 39, `.stub-title` 43).
+    func oaHeadline(_ size: CGFloat = 39, lineHeight: CGFloat = 1.0, tracking: CGFloat = -0.03) -> some View {
+        font(.oaDisplay(size, relativeTo: .largeTitle))
+            .tracking(tracking * size)
+            .lineSpacing(max(0, (lineHeight - 1.2) * size))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// A person's own words: serif italic, a little looser than a headline.
+    func oaQuoteLine(_ size: CGFloat = 20) -> some View {
+        font(.oaQuote(size, relativeTo: .title3)).tracking(-0.01 * size)
     }
 }
 
@@ -109,9 +140,15 @@ struct OAButtonStyle: ButtonStyle {
                 configuration.label
                     .multilineTextAlignment(.center)
                 if style.arrow {
-                    Image(systemName: style.kind == .done ? "checkmark" : "arrow.right")
-                        .font(.system(size: style.compact ? 11 : 13, weight: .semibold))
-                        .accessibilityHidden(true)
+                    Group {
+                        if style.kind == .done {
+                            OACheck().stroke(style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+                        } else {
+                            OAArrow().stroke(style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+                        }
+                    }
+                    .frame(width: style.compact ? 12 : 14, height: style.compact ? 12 : 14)
+                    .accessibilityHidden(true)
                 }
             }
             .font(.oaUI(style.compact ? 15 : 16, .semibold, relativeTo: .headline))
@@ -268,27 +305,17 @@ struct Wordmark: View {
     }
 }
 
-/// A section's label, as the web labels a group: small, quiet, sentence case.
-struct OAHeader: View {
-    let title: String
-    init(_ title: String) { self.title = title }
-
-    var body: some View {
-        Text(title).font(.oaUI(13, .medium, relativeTo: .footnote)).foregroundStyle(OA.quiet).textCase(nil)
-    }
-}
-
-/// An empty or failed state: a serif line, a sentence, and what to do about it.
+/// An empty or failed state: one serif line, one lede, and what to do about it.
 struct OAEmptyState<Actions: View>: View {
     let title: String
     let message: String
     @ViewBuilder var actions: Actions
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).oaDisplay(30).foregroundStyle(OA.foreground)
-            Text(message).font(.oaBase).foregroundStyle(OA.muted)
-            actions.padding(.top, 10)
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).oaHeadline(37, lineHeight: 1.02, tracking: -0.024).foregroundStyle(OA.foreground)
+            Text(message).font(.oaLG).foregroundStyle(OA.muted)
+            actions.padding(.top, 12)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -300,60 +327,18 @@ extension OAEmptyState where Actions == EmptyView {
     }
 }
 
-/// A face, or the web's monogram when there's no photo: serif initials on a raised disc.
-struct OAFace: View {
-    let name: String
-    let photo: String?
-    var size: CGFloat = 40
-
-    var body: some View {
-        AsyncImage(url: photo.flatMap(URL.init(string:))) { image in
-            image.resizable().scaledToFill().grayscale(0.85)
-        } placeholder: {
-            ZStack {
-                Circle().fill(OA.surfaceRaised)
-                Text(initials).font(.oaDisplay(size * 0.42)).foregroundStyle(OA.muted)
-            }
-        }
-        .frame(width: size, height: size)
-        .clipShape(Circle())
-        .overlay(Circle().strokeBorder(OA.rule, lineWidth: 1))
-        .accessibilityHidden(true)
-    }
-
-    private var initials: String {
-        let letters = name.split(separator: " ").prefix(2).compactMap(\.first)
-        return letters.isEmpty ? "·" : String(letters).uppercased()
-    }
-}
-
 extension View {
     /// App-wide defaults: dark, the accent as tint, the interface sans as the body face.
     func oaChrome() -> some View {
         preferredColorScheme(.dark)
             .tint(OA.accent)
             .font(.oaBase)
+            .tracking(-0.012 * 17)
             .labeledContentStyle(OALabeledContentStyle())
-    }
-
-    /// A List or Form on the backdrop instead of the system's grey.
-    func oaList(glow: Bool = false) -> some View {
-        scrollContentBackground(.hidden)
-            .background(OABackdrop(glow: glow))
-    }
-
-    /// A row on a raised surface, divided by hairlines.
-    func oaRow() -> some View {
-        listRowBackground(OA.surface).listRowSeparatorTint(OA.rule)
-    }
-
-    /// A row with no card behind it: a headline, or a full-width button.
-    func oaBareRow(_ insets: EdgeInsets = EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0)) -> some View {
-        listRowBackground(Color.clear).listRowSeparator(.hidden).listRowInsets(insets)
     }
 }
 
-/// UIKit pieces SwiftUI styles through appearance: navigation bars and the segmented control.
+/// UIKit pieces SwiftUI styles through appearance: the navigation bar (hidden on every screen, but a pushed system view still wears it).
 enum OAAppearance {
     static func apply() {
         let ink = UIColor(OA.foreground)
@@ -373,12 +358,5 @@ enum OAAppearance {
         UINavigationBar.appearance().standardAppearance = bar
         UINavigationBar.appearance().compactAppearance = bar
         UINavigationBar.appearance().scrollEdgeAppearance = edge
-
-        let segments = UISegmentedControl.appearance()
-        segments.selectedSegmentTintColor = UIColor(OA.accent)
-        segments.backgroundColor = UIColor(OA.surface)
-        let segmentFont = UIFont(name: OAWeight.medium.postScriptName, size: 14) ?? .systemFont(ofSize: 14, weight: .medium)
-        segments.setTitleTextAttributes([.foregroundColor: UIColor(OA.onAccent), .font: segmentFont], for: .selected)
-        segments.setTitleTextAttributes([.foregroundColor: UIColor(OA.muted), .font: segmentFont], for: .normal)
     }
 }

@@ -3,7 +3,7 @@
 # the fake Supabase on :54322, a throwaway backend that trusts its tokens on :8020 (a fresh SQLite file,
 # every outside-service key blanked), then the app built pointed at both, running SignInFlowTests only.
 # Ports differ from `make fake-supabase` / `make backend` so it runs next to them.
-#   usage: scripts/ios-ui-signin.sh ["iPhone 17e"]
+#   usage: [SHOTS=folder] scripts/ios-ui-signin.sh ["iPhone 17e"]   (SHOTS saves a screenshot of the sign-in screen there)
 set -euo pipefail
 SIM=${1:-iPhone 17e}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -30,7 +30,7 @@ cd "$ROOT/ios"
 status=0  # pipefail: a failing xcodebuild fails the run even though grep matched lines
 # Signed to run locally, not unsigned: the Supabase SDK keeps the session in the Keychain, which an
 # unsigned simulator app can't use (it would sign up, then call the API with no token).
-TEST_RUNNER_FAKE_SUPABASE=1 xcodebuild test -project OneAway.xcodeproj -scheme OneAway \
+TEST_RUNNER_SCREENSHOT_DIR="${SHOTS:-}" TEST_RUNNER_FAKE_SUPABASE=1 xcodebuild test -project OneAway.xcodeproj -scheme OneAway \
   -destination "platform=iOS Simulator,name=$SIM" -only-testing:OneAwayUITests/SignInFlowTests \
   CODE_SIGN_IDENTITY=- API_BASE_URL="http://127.0.0.1:$API" \
   SUPABASE_URL="http://127.0.0.1:$FAKE" SUPABASE_ANON_KEY=anon-fake \

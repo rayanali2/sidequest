@@ -46,14 +46,14 @@ Terminal 2, paste the `iOS app` line it printed:
 make ios-run API=http://127.0.0.1:PORT
 ```
 
-The simulator opens with OneAway signed in as **Emma** ("Hi, Emma"). This builds the app with Supabase switched off for the test persona; your `ios/Config/Local.xcconfig` is not touched. The ports change on every `make real-stack`, so run `make ios-run` again after restarting it.
+The simulator opens with OneAway signed in as **Emma** (her face top right, the one line "What do you need?"). This builds the app with Supabase switched off for the test persona; your `ios/Config/Local.xcconfig` is not touched. The ports change on every `make real-stack`, so run `make ios-run` again after restarting it.
 
 ## The run
 
 | # | Who | Do | You should see |
 | -- | -- | -- | -- |
 | 1 | **Liam** (Incognito) | Open `<web>/onboarding`, tap **Continue as Liam**. Under payouts tap **Connect Stripe**, then **Back to your setup** | "Stripe is connected." and "Let Emma's quests come to me" switched on. Sofia is already in his contacts |
-| 2 | **Emma** (simulator) | **New quest**. Type `An intro to a founder or CEO, for a short chat`, choose **Cash**, amount `20`, tap **Find my person** | The split before the button: "$20.00 CAD → $16.00 CAD Helper / $4.00 CAD Scout" and "Stripe test mode. Not real money." |
+| 2 | **Emma** (simulator) | Type `An intro to a founder or CEO, for a short chat` on the line, tap **Add a reward or a time**, choose **Cash**, amount `20`, **Done**, then the arrow (**Find my person**) | The split before the button: "$20.00 CAD → $16.00 CAD Helper / $4.00 CAD Scout" and "Stripe test mode. Not real money." |
 | 3 | **Emma** | Tap **Hold $20.00 CAD on Stripe's test card** | The live timeline: Scout picked, sent to the Scout |
 | 4 | **Liam** | Open the **outbox** and find the email to Liam. Open its `/s/…` link in his Incognito window | The ask, his share, and Sofia picked first, from his own contacts |
 | 5 | **Liam** | Write one line of vouch, tap **Vouch**, then **Send it for me** | "Sent". Emma's timeline shows that Liam vouched and names Sofia |
@@ -76,7 +76,7 @@ The outbox page shows each text and email, newest first, and updates by itself. 
 
 ## Don't
 
-- Tap **Enter a card** in the app. That opens Stripe's real card form, which needs the real Stripe sandbox; this stack fakes Stripe. To test card entry, use `make ios-ui-card` (iOS) or `npm run e2e:card-form` (web) against the sandbox.
+- Tap **Hold** in the app with test-mode wording on. That opens Stripe's real card form, which needs the real Stripe sandbox; this stack fakes Stripe. To test card entry, use `make ios-ui-card` (iOS) or `npm run e2e:card-form` (web) against the sandbox.
 - Point this at the real Supabase project or real keys. `make real-stack` blanks every key on purpose.
 
 ## Stop and reset
