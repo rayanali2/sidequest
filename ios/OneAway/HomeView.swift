@@ -1,7 +1,8 @@
 import OneAwayKit
 import SwiftUI
 
-/// The Requester's quests, newest first.
+/// The web's first screen, not a list: the wordmark, the tagline, and one serif line to type the ask on. Past quests
+/// sit below as plain lines.
 struct HomeView: View {
     @Environment(SessionStore.self) private var session
     let me: Me
@@ -9,9 +10,11 @@ struct HomeView: View {
     @State private var quests: [Quest] = []
     @State private var loaded = false
     @State private var problem: String?
-    @State private var composing = false
+    @State private var composer = ComposerModel()
+    @State private var showingDetails = false
     @State private var showingFriends = false
     @State private var path: [Opened] = []
+    @FocusState private var typing: Bool
 
     /// A quest pushed onto the stack, with why its run didn't start (if it didn't).
     struct Opened: Hashable {
@@ -24,68 +27,95 @@ struct HomeView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            List {
-                if let problem {
-                    Section {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Label(problem, systemImage: "wifi.exclamationmark").font(.oaSM).foregroundStyle(OA.muted)
-                            Button("Try again") { Task { await load() } }
-                                .buttonStyle(.oa(.secondary, arrow: false, fullWidth: false, compact: true))
+            GeometryReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        OATopBar { account }
+                        Spacer(minLength: 24)
+                        VStack(alignment: .leading, spacing: 24) {
+                            tagline
+                            ComposerLine(model: composer, focused: $typing, send: send)
+                            VStack(alignment: .leading, spacing: 10) {
+                                Button(composer.detailsSummary) { showingDetails = true }.buttonStyle(.oaLink)
+                                if let message = composer.problem ?? composer.problems(for: "ask") {
+                                    Text(message).font(.oaSM).foregroundStyle(OA.warn)
+                                }
+                            }
                         }
-                        .oaBareRow(EdgeInsets(top: 8, leading: OA.gutter, bottom: 8, trailing: OA.gutter))
+                        .frame(minHeight: proxy.size.height * 0.5, alignment: .bottom)
+                        pastQuests.padding(.top, 48)
                     }
+                    .padding(.horizontal, OA.gutter)
+                    .padding(.bottom, 32)
+                    .frame(minHeight: proxy.size.height, alignment: .top)
                 }
-                if loaded && quests.isEmpty && problem == nil {
-                    OAEmptyState(
-                        title: "No quests yet",
-                        message: "Ask for one small favor and OneAway finds the friend who knows the right person."
-                    ) {
-                        Button("New quest") { composing = true }.buttonStyle(.oaPrimary)
-                    }
-                    .oaBareRow(EdgeInsets(top: 24, leading: OA.gutter, bottom: 8, trailing: OA.gutter))
-                }
-                ForEach(quests) { quest in
-                    NavigationLink(value: Opened(quest: quest)) { QuestRow(quest: quest) }
-                        .listRowBackground(Color.clear)
-                        .listRowSeparatorTint(OA.rule)
-                        .listRowInsets(EdgeInsets(top: 18, leading: OA.gutter, bottom: 18, trailing: OA.gutter))
-                }
+                .scrollDismissesKeyboard(.interactively)
             }
-            .listStyle(.plain)
-            .oaList(glow: true)
+            .background(OABackdrop(glow: false))
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: $showingFriends) { FriendsView() }
             .navigationDestination(for: Opened.self) { opened in
                 QuestView(model: QuestModel(quest: opened.quest, session: session, startProblem: opened.startProblem))
             }
-            .overlay { if !loaded { ProgressView().tint(OA.muted) } }
-            .navigationTitle("Hi, \(me.displayName.split(separator: " ").first.map(String.init) ?? "there")")
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button { composing = true } label: { Label("New quest", systemImage: "plus") }
-                        .foregroundStyle(OA.foreground)
-                }
-                ToolbarItem(placement: .topBarLeading) {
-                    Menu {
-                        Button("Friends", systemImage: "person.2") { showingFriends = true }
-                        Button("Sign out", role: .destructive) { Task { await session.signOut() } }
-                    } label: {
-                        Image(systemName: "person.crop.circle").foregroundStyle(OA.foreground)
-                    }
-                    .accessibilityLabel("Account")
-                }
-            }
+            .sheet(isPresented: $showingDetails) { DetailsSheet(model: composer) }
             .refreshable { await load() }
             .task { await load() }
             .onChange(of: path) { _, now in
                 if now.isEmpty { Task { await load() } }  // back from a quest: its status may have moved
             }
             .task(id: session.pendingLink) { await openPendingLink() }
-            .sheet(isPresented: $composing) {
-                NewQuestView { quest, startProblem in
-                    quests.insert(quest, at: 0)
-                    path = [Opened(quest: quest, startProblem: startProblem)]
-                }
+        }
+        .environment(\.oaAskAgain) { ask in
+            path = []
+            composer.startOver(ask: ask)
+            typing = true
+        }
+    }
+
+    // MARK: Pieces
+
+    private var account: some View {
+        Menu {
+            Button("Friends") { showingFriends = true }
+            Button("Sign out", role: .destructive) { Task { await session.signOut() } }
+        } label: {
+            OAFace(name: me.displayName, photo: me.photoUrl, size: 36)
+                .frame(width: 44, height: 44)
+        }
+        .accessibilityLabel("Account")
+    }
+
+    private var tagline: some View {
+        Text("You’re closer \(Text("than you think.").foregroundStyle(OA.accent))")
+            .font(.oaUI(19, .medium, relativeTo: .title3))
+            .foregroundStyle(OA.muted)
+    }
+
+    @ViewBuilder
+    private var pastQuests: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let problem {
+                Text(problem).font(.oaSM).foregroundStyle(OA.muted).padding(.bottom, 8)
+                Button("Try again") { Task { await load() } }.buttonStyle(.oaLink)
+            } else if !loaded {
+                HStack { Spacer(); OAWaiting(size: 44); Spacer() }
             }
+            ForEach(quests) { quest in
+                OARule()
+                Button { path = [Opened(quest: quest)] } label: { QuestRow(quest: quest) }.buttonStyle(.plain)
+            }
+            if !quests.isEmpty { OARule() }
+        }
+    }
+
+    // MARK: Actions
+
+    private func send() {
+        typing = false
+        Task {
+            guard let (quest, startProblem) = await composer.send(session) else { return }
+            quests.insert(quest, at: 0)
+            path = [Opened(quest: quest, startProblem: startProblem)]
         }
     }
 
@@ -97,7 +127,8 @@ struct HomeView: View {
         defer { session.pendingLink = nil }
         switch link.host {
         case "new":
-            composing = true
+            path = []
+            typing = true
         case "quest":
             guard let id = UUID(uuidString: link.lastPathComponent) else { return }
             do {
@@ -123,114 +154,39 @@ struct HomeView: View {
     }
 }
 
+/// A past quest as a plain line: the ask in the serif, one quiet fact under it.
 struct QuestRow: View {
     let quest: Quest
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
             Text(quest.ask)
-                .oaDisplay(21, relativeTo: .title3)
+                .font(.oaDisplay(21, relativeTo: .title3))
                 .foregroundStyle(OA.foreground)
+                .multilineTextAlignment(.leading)
                 .lineLimit(3)
-            HStack(spacing: 10) {
-                StatusPill(status: quest.status)
-                RewardLabel(quest: quest)
-            }
+            Text(quest.status.fact).font(.oaSM).foregroundStyle(OA.quiet)
         }
-    }
-}
-
-/// Where a quest stands. Only "a person said yes" states use the accent; waiting is quiet, ended is quieter.
-struct StatusPill: View {
-    let status: QuestStatus
-
-    var body: some View {
-        HStack(spacing: 6) {
-            if status.tone == .waiting {
-                Circle().fill(OA.muted).frame(width: 5, height: 5).accessibilityHidden(true)
-            }
-            Text(status.label)
-        }
-        .font(.oaUI(12, .semibold, relativeTo: .caption))
-        .padding(.horizontal, 9)
-        .padding(.vertical, 4)
-        .foregroundStyle(status.tone.ink)
-        .background(status.tone.fill, in: Capsule())
-        .overlay(Capsule().strokeBorder(status.tone.edge, lineWidth: 1))
-    }
-}
-
-/// The one place an amount is drawn in a list: always with what kind of money it is next to it.
-struct RewardLabel: View {
-    @Environment(SessionStore.self) private var session
-    let quest: Quest
-
-    var body: some View {
-        Group {
-            switch quest.rewardType {
-            case .cash:
-                Text(session.config.testModeLabels
-                    ? "\(quest.split.total.text) · \(quest.payment.required ? "Stripe test mode" : "simulated")"
-                    : quest.split.total.text)
-            case .perk:
-                Text(quest.perk)
-            default:
-                Text("Free")
-            }
-        }
-        .font(.oaXS)
-        .foregroundStyle(OA.quiet)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .padding(.vertical, 18)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 
 extension QuestStatus {
-    var label: String {
+    /// Where a quest stands, in a few quiet words.
+    var fact: String {
         switch self {
         case .created: "Not sent yet"
         case .scouting: "Finding a Scout"
         case .vouched: "Waiting for the Helper"
-        case .accepted: "Accepted"
+        case .accepted: "Said yes"
         case .checkedIn: "Checked in"
-        case .completed: "Completed"
+        case .completed: "Done"
         case .cancelled: "Cancelled"
-        case .expired: "Expired"
-        case .unknown: "In progress"
-        }
-    }
-
-    enum Tone {
-        case waiting, yes, ended
-
-        var ink: Color {
-            switch self {
-            case .waiting: OA.foreground
-            case .yes: OA.accent
-            case .ended: OA.quiet
-            }
-        }
-
-        var fill: Color {
-            switch self {
-            case .waiting: OA.surfaceRaised
-            case .yes: OA.accentWash
-            case .ended: .clear
-            }
-        }
-
-        var edge: Color {
-            switch self {
-            case .waiting: OA.rule
-            case .yes: OA.accent.opacity(0.35)
-            case .ended: OA.rule
-            }
-        }
-    }
-
-    var tone: Tone {
-        switch self {
-        case .accepted, .checkedIn, .completed: .yes
-        case .cancelled, .expired: .ended
-        default: .waiting
+        case .expired: "No one answered"
+        case .unknown: "On its way"
         }
     }
 }

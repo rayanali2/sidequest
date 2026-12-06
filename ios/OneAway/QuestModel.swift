@@ -34,6 +34,38 @@ final class QuestModel {
     /// The latest status: the log is ahead of the last fetch while events are streaming in.
     var status: QuestStatus { timeline.status ?? quest.status }
 
+    // MARK: Who is on the route
+
+    /// The Scout, from the link the Requester can send them or the step that picked them. Names and ids come from
+    /// the record, never from the screen; the API gives no photo, so the friends list is asked by id.
+    var scout: (id: Int?, name: String)? {
+        if let link = scoutLink { return (link.scout.id, link.scout.displayName) }
+        for event in timeline.events.reversed() {
+            if let named = event.data.scout, let name = named.displayName, !name.isEmpty { return (named.id, name) }
+        }
+        return nil
+    }
+
+    /// The Helper: named once the Scout has vouched for them, certain once they said yes.
+    var helperName: String? {
+        if let name = quest.meetup?.helper.displayName, !name.isEmpty { return name }
+        for event in timeline.events.reversed() {
+            if let name = event.data.helper?.displayName, !name.isEmpty { return name }
+        }
+        return nil
+    }
+
+    /// The Scout's own words about the Helper (the vouch), if they said any.
+    var vouch: String? {
+        for event in timeline.events.reversed() where event.type == "route_vouched" {
+            if let text = event.data.vouch, !text.isEmpty { return text }
+        }
+        return nil
+    }
+
+    /// Someone along the route was an AI stand-in (the mark shows in the log).
+    var yes: Bool { [.accepted, .checkedIn, .completed].contains(status) }
+
     // MARK: Live timeline
 
     /// Start (or resume) following the quest from the last event already held, so nothing is
