@@ -15,6 +15,7 @@ import { readEventStream } from "@/lib/event-stream";
 import { demoLink, money, type QuestEvent, steps } from "@/lib/quest";
 import { useReach } from "@/lib/reach";
 import { onWake } from "@/lib/wake-lock";
+import { stageHelperPath } from "@/lib/stage-helper-link";
 
 type LinkState = "connecting" | "live" | "ended" | "missing";
 type Stop = "" | "expired" | "stopped" | "cancelled";
@@ -30,8 +31,11 @@ export function StageView({ questId }: { questId: string }) {
   const [link, setLink] = useState<LinkState>("connecting");
   const [stop, setStop] = useState<Stop>("");
   const [loopOpen, setLoopOpen] = useState(false);
+  const [sharedLink, setSharedLink] = useState("");
+  const [linkInput, setLinkInput] = useState("");
+  const [linkError, setLinkError] = useState(false);
   // A phone can open a link to this page only on a LAN or hosted address, or when the server names a public one.
-  const { reachable } = useReach();
+  const { reachable, origin } = useReach();
   useLoopKey(() => setLoopOpen((open) => !open));
 
   useEffect(() => {
@@ -99,7 +103,15 @@ export function StageView({ questId }: { questId: string }) {
   // While the Helper has not answered, the room can scan the same link the requester screen offers and answer from a phone.
   const helperHref = sent?.invite
     ? demoLink("/helper", find("ask_understood")?.summary ?? "", { token: sent.invite, scout: sent.scout || scout?.name || "Scout", from: sent.requester || "Rayan" })
-    : "";
+    : sharedLink;
+  const canShare = sent?.mode === "human" && !sent.invite && !accepted && !stop && !reward;
+
+  function showSharedLink(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const path = stageHelperPath(linkInput, [window.location.origin, origin].filter(Boolean));
+    setLinkError(!path);
+    if (path) { setSharedLink(path); setLinkInput(""); }
+  }
   const scanning = Boolean(helperHref) && !accepted && !stop && !reward && reachable;
 
   let headline = "Finding a Scout";
@@ -137,6 +149,17 @@ export function StageView({ questId }: { questId: string }) {
         {/* Always there, so the headline does not jump when a line arrives under it. */}
         <p className="stage-detail" data-voice={quote ? "quote" : "plain"} key={detail}>{detail}{detail && standIn && <> <StandIn /></>}</p>
         {scanning && <div className="stage-qr"><InviteQr href={helperHref} /></div>}
+        {canShare && !sharedLink && (
+          <details className="stage-share">
+            <summary>Show Helper QR</summary>
+            <form onSubmit={showSharedLink}>
+              <label htmlFor="stage-helper-link">Paste the link the Scout copied</label>
+              <input id="stage-helper-link" type="url" value={linkInput} onChange={(event) => setLinkInput(event.target.value)} autoComplete="off" required />
+              <button type="submit">Show QR</button>
+              {linkError && <p role="alert">Use the Helper link from this app.</p>}
+            </form>
+          </details>
+        )}
       </section>
 
       <Route

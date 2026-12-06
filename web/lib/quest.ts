@@ -64,7 +64,7 @@ export interface Candidate {
 // The bundled run names only real people (their photos are in public/people/). Nothing is made up about the
 // runners-up: they are people the requester knows, and the screen shows their name and face, no claims.
 const scouts: Candidate[] = [
-  { id: "adarsh", name: "Adarsh", role: "Scout", rank: 1, evidence: "Rayan's friend, and works with Runbo Li.", detail: "Software engineer · Magic Hour", photo: "" },
+  { id: "adarsh", name: "Adarsh", role: "Scout", rank: 1, evidence: "Rayan's friend, and works with Runbo Li.", detail: "Software engineer · Magic Hour", photo: "adarsh.jpg" },
   { id: "rythm", name: "Rythm Panchal", role: "Scout", rank: 2, evidence: "", detail: "", photo: "rythm.png" },
   { id: "nitya", name: "Nitya", role: "Scout", rank: 3, evidence: "", detail: "", photo: "nitya.png" },
   { id: "jack", name: "Jack", role: "Scout", rank: 4, evidence: "", detail: "", photo: "jack.jpg" },

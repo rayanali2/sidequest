@@ -584,6 +584,12 @@ body > .masthead { position: relative; inset: auto; }
 .stage-detail .stand-in { font-size: clamp(0.75rem, 1.1vw, 1.0625rem); }
 /* The Helper link as a code to scan from the back of the room, beside the headline until someone answers. */
 .stage-qr { display: none; }
+.stage-share { color: var(--muted-foreground); font: 500 var(--text-sm)/1.4 var(--font-ui); }
+.stage-share summary { cursor: pointer; }
+.stage-share form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2); }
+.stage-share input { min-width: min(24rem, 100%); padding: 0.5rem; color: var(--foreground); background: var(--background); border: 1px solid var(--rule); }
+.stage-share button { padding: 0.5rem; color: var(--foreground); border: 1px solid var(--rule); cursor: pointer; }
+.stage-share p { width: 100%; }
 @media (min-width: 48rem) {
   .stage-hero[data-qr="true"] { grid-template-columns: minmax(0, 1fr) auto; column-gap: clamp(2rem, 5vw, 6rem); align-items: center; }
   .stage-hero[data-qr="true"] .stage-headline { font-size: clamp(3.25rem, 7.5vw, 8.5rem); }

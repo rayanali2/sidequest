@@ -95,6 +95,8 @@ Ctrl-C in terminal 1 stops everything and deletes the scratch database. The next
 
 The same run is automated as `make real-rehearsal` (web, 17 checks) and `make ios-ui` (the app's own taps).
 
+For a Django quest on the web stage, after the Scout chooses **Copy link**, open the stage view, choose **Show Helper QR**, and paste that copied Helper link. The QR opens the existing Helper page and disappears when the Helper answers. The link stays in that stage page's memory; it is not added to the stage URL.
+
 ## Stage: three people on one screen
 
 The same real two-hop, shown so a room can follow it: three phones on the projector, each running what a real user runs, all on this Mac.

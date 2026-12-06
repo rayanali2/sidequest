@@ -93,6 +93,7 @@ try {
   const scoutHref = new URL(await handoff.getAttribute("href"), origin).toString();
   clock.lap("Scout link shown to the requester");
   check("Scout link is on the web origin", scoutHref.startsWith(origin + "/s/"));
+  if (process.env.PARITY_SCREENSHOT_DIR) await requester.screenshot({ path: `${process.env.PARITY_SCREENSHOT_DIR}/parity-django-run.png` });
 
   // Scout phone: open, pick the first suggestion, vouch, copy the Helper link.
   await scout.goto(scoutHref, { waitUntil: "domcontentloaded" });
@@ -125,6 +126,19 @@ try {
   clock.lap("Scout copied the Helper link");
   check("Helper link is /h/<token>", /\/h\/[^/]+$/.test(helperHref), helperHref.replace(/[A-Za-z0-9_-]{12,}/, "…"));
 
+  // The Scout explicitly supplies the same copied link to the stage; no Helper token is in the quest stream.
+  const stage = await requesterContext.newPage();
+  const stagePath = await requester.getByRole("link", { name: "Stage view" }).getAttribute("href");
+  await stage.goto(origin + stagePath, { waitUntil: "domcontentloaded" });
+  await stage.getByText("Show Helper QR").waitFor({ timeout: 30000 });
+  await stage.getByText("Show Helper QR").click();
+  await stage.getByLabel("Paste the link the Scout copied").fill(helperHref);
+  await stage.getByRole("button", { name: "Show QR" }).click();
+  const stageCode = stage.locator('.stage-qr [role="img"]');
+  await stageCode.waitFor({ timeout: 30000 });
+  check("stage QR carries the Scout's Helper link", await stageCode.getAttribute("data-href") === helperHref);
+  if (process.env.PARITY_SCREENSHOT_DIR) await stage.screenshot({ path: `${process.env.PARITY_SCREENSHOT_DIR}/parity-django-stage.png` });
+
   // Helper phone: open it, double tap yes (a second tap must not break it).
   await helper.goto(helperHref, { waitUntil: "domcontentloaded" });
   const yes = helper.getByRole("button", { name: /Yes, I.ll help/ });
@@ -134,6 +148,8 @@ try {
   await yes.evaluate((el) => { el.click(); el.click(); }); // a double tap: two clicks before the page can redraw
   await helper.locator("#pin").waitFor({ timeout: 30000 });
   clock.lap("Helper said yes");
+  await stageCode.waitFor({ state: "hidden", timeout: 30000 });
+  check("stage QR disappears after the Helper answers", true);
   check("double tap on Yes still lands on the PIN step", (await helper.getByText("Already taken or expired.").count()) === 0);
 
   // Requester reads the PIN; Helper types it (wrong first, then right, then a double tap).
@@ -173,6 +189,7 @@ try {
   // The receipt is the backend's own record of this quest, not values carried in the link.
   check("receipt is read from the backend by quest id", /\/receipt\?quest=q_[0-9a-f]{16}$/.test(requester.url()), requester.url());
   check("receipt names the real Scout and the Helper they picked", text.includes("Adarsh") && text.includes(pickedHelper), pickedHelper);
+  if (process.env.PARITY_SCREENSHOT_DIR) await requester.screenshot({ path: `${process.env.PARITY_SCREENSHOT_DIR}/parity-django-receipt.png` });
   check("receipt shows the Scout's own vouch", text.includes("Great at this, and he owes me one."));
   check("receipt shows the check-in and both confirmations", /Checked in \(PIN\)/.test(text) && (text.match(/confirmed/g) ?? []).length >= 2);
   check("receipt marks every amount as test money", (text.match(/test money/gi) ?? []).length >= 3);

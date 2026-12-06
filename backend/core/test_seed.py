@@ -16,7 +16,15 @@ class SeedDemoTests(TestCase):
         self.assertEqual(Friendship.objects.filter(status=Friendship.Status.CONFIRMED).count(), 2)
         adarsh = User.objects.get(username="demo_adarsh")
         contacts = Contact.objects.filter(owner=adarsh)
-        self.assertEqual(contacts.count(), 5)
+        self.assertEqual(contacts.count(), 7)
+        self.assertEqual(contacts.get(display_name="Runbo Li").company, "Magic Hour")
+        self.assertEqual(
+            set(Contact.objects.filter(owner__username="demo_jimmy").values_list("display_name", flat=True)),
+            {"Jack", "Sammy"},
+        )
+        self.assertTrue(User.objects.get(username="demo_rayan").photo_url.endswith("/people/rayan.jpg"))
+        self.assertTrue(User.objects.get(username="demo_adarsh").photo_url.endswith("/people/adarsh.jpg"))
+        self.assertTrue(User.objects.get(username="demo_jimmy").photo_url.endswith("/people/jimmy.jpg"))
         self.assertTrue(all("test-data" in c.tags for c in contacts))
         self.assertTrue(all(c.email.endswith("@example.com") for c in contacts if c.email))
         self.assertTrue(RoutingConsent.objects.get(scout=adarsh).routing_allowed)

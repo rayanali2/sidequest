@@ -44,6 +44,45 @@ function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+/** A file under /people/ only. A full URL is reduced to that file name; anything else is dropped. */
+function photoFile(value: unknown): string {
+  const raw = text(value);
+  if (!/\/people\//i.test(raw)) return "";
+  const name = (raw.split("/").pop() ?? "").split("?")[0];
+  return /^[\w.-]{1,80}\.(jpe?g|png|webp|avif)$/i.test(name) ? name : "";
+}
+
+/** Ranking bookkeeping is not a line a person would read. */
+function humanReason(value: string): string {
+  const line = value.replace(/\s+/g, " ").trim();
+  if (!line || line.length > 160) return "";
+  if (/contact\(s\) match|no clear match|no keyword|matched:|model score/i.test(line)) return "";
+  return line;
+}
+
+/** Public names from a Django list (display_name, title, company). No contact details. */
+function people(value: unknown): Record<string, string>[] {
+  if (!Array.isArray(value)) return [];
+  const out: Record<string, string>[] = [];
+  for (const row of value) {
+    const item = record(row);
+    const name = text(item.display_name) || text(item.name);
+    if (!name) continue;
+    const person: Record<string, string> = { name };
+    const reason = humanReason(text(item.reason));
+    const role = text(item.title) || text(item.role);
+    const company = text(item.company);
+    const photo = photoFile(item.photo_url) || photoFile(item.photo);
+    if (reason) person.reason = reason;
+    if (role) person.role = role;
+    if (company) person.company = company;
+    if (photo) person.photo = photo;
+    out.push(person);
+    if (out.length === 5) break;
+  }
+  return out;
+}
+
 /**
  * The Scout's name: `scout_picked.data.scout.display_name` since PR #25, and the summary
  * ("Adarsh picked as Scout.") for a log written before that.
@@ -62,9 +101,16 @@ export function createTranslator(facts: QuestFacts) {
   const done = new Set<Stage>();
   let seq = 0;
   let scout = "";
+  let scoutReason = "";
+  let scoutPhoto = "";
+  let scoutRanked: Record<string, string>[] = [];
   let helper = "";
   let helperRole = "";
   let helperCompany = "";
+  let helperPhoto = "";
+  let helperRanked: Record<string, string>[] = [];
+  let inviteVouch = "";
+  let inviteVouchBy = "";
   let standIn = false;
   let channel = "";
   let method = "PIN";
@@ -92,12 +138,37 @@ export function createTranslator(facts: QuestFacts) {
   function evidence(stage: Stage): Record<string, unknown> {
     switch (stage) {
       case "scouts":
-        return { chosen: { name: scoutName(), reason: "A friend who agreed to make introductions." }, ranked: [] };
-      case "helpers":
-        return { chosen: { name: helperName(), role: helperRole, company: helperCompany, reason: `${scoutName()} vouched for them.` }, ranked: [] };
+        return {
+          chosen: {
+            name: scoutName(),
+            reason: scoutReason || "A friend who agreed to make introductions.",
+            ...(scoutPhoto ? { photo: scoutPhoto } : {}),
+          },
+          ranked: scoutRanked.filter((person) => person.name !== scoutName()),
+        };
+      case "helpers": {
+        const line = helperRole && helperCompany ? `${helperRole} at ${helperCompany}` : helperRole || `${scoutName()} vouched for them.`;
+        return {
+          chosen: {
+            name: helperName(),
+            role: helperRole,
+            company: helperCompany,
+            reason: line,
+            ...(helperPhoto ? { photo: helperPhoto } : {}),
+          },
+          ranked: helperRanked.filter((person) => person.name !== helperName()),
+        };
+      }
       case "invite":
         // Django keeps the Helper link with the Scout, so the requester has none to show.
-        return { mode: "human", link: "", via: channel === "SEND_FOR_ME" ? "email" : "link", requester: facts.requester };
+        // The Scout's own words, once the invite has gone out, are the line under the wait.
+        return {
+          mode: "human",
+          link: "",
+          via: channel === "SEND_FOR_ME" ? "email" : "link",
+          requester: facts.requester,
+          ...(inviteVouch ? { vouch: inviteVouch, ...(inviteVouchBy ? { vouch_by: inviteVouchBy } : {}) } : {}),
+        };
       case "accept":
         return { actor: standIn ? "model" : "human" };
       case "checkin":
@@ -181,6 +252,9 @@ export function createTranslator(facts: QuestFacts) {
         case "scout_picked":
           if (!done.has("scouts")) {
             scout = scoutNameFrom(event);
+            scoutReason = humanReason(text(event.data?.reason));
+            scoutPhoto = photoFile(record(event.data?.scout).photo_url);
+            scoutRanked = people(event.data?.ranked);
             reach("scouts", out);
           } else {
             // The first Scout passed and QuestMaster moved on. The run does not restart, but from here on
@@ -200,6 +274,8 @@ export function createTranslator(facts: QuestFacts) {
           helper = text(who.display_name) || helper;
           helperRole = text(who.title);
           helperCompany = text(who.company);
+          helperPhoto = photoFile(who.photo_url) || helperPhoto;
+          helperRanked = people(event.data?.ranked);
           reach("helpers", out);
           break;
         }
@@ -207,10 +283,17 @@ export function createTranslator(facts: QuestFacts) {
           helper = text(record(event.data?.helper).display_name) || helper;
           standIn = event.actor_kind === "STAND_IN" || event.data?.stand_in === true || standIn;
           break;
-        case "invite_sent":
+        case "invite_sent": {
           channel = String(event.data?.channel ?? "");
+          // The Scout's own words, up to the 280 the API stores. Ranking filters do not apply.
+          const words = text(event.data?.vouch);
+          if (words) {
+            inviteVouch = words;
+            inviteVouchBy = event.data?.stand_in === true ? "" : "scout";
+          }
           reach("invite", out);
           break;
+        }
         case "quest_accepted":
           standIn = event.data?.stand_in === true || event.actor_kind === "STAND_IN" || standIn;
           // Hold a stand-in's yes for its words (stand_in_reply); a person's yes shows at once.

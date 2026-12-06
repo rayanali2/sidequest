@@ -204,7 +204,10 @@ class StructuredEventTests(TestCase):
         vouched = Event.objects.get(type="route_vouched").data
         # The Requester sees who is being asked as soon as the Scout vouches; never contact details.
         self.assertEqual(vouched["helper"], {"display_name": "Runbo Li", "title": "CEO", "company": None})
-        self.assertNotIn("vouch", vouched)  # the vouch's words follow when the Helper says yes
+        self.assertNotIn("vouch", vouched)  # the vouch's words go out with the invite, not here
+        self.assertIn("Runbo Li", [row["display_name"] for row in vouched["ranked"]])
+        self.assertNotIn("runbo@example.com", str(vouched["ranked"]))
+        self.assertTrue(all(set(row) <= {"display_name", "title", "company"} for row in vouched["ranked"]))
         self.assertEqual(Event.objects.get(type="route_vouched").summary, "Adarsh vouched for Runbo Li.")
         accept(token)
         accepted = Event.objects.get(type="route_accepted").data

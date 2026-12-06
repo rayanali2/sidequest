@@ -21,6 +21,23 @@ make deploy-webhook   # once (or after the IP changes): Stripe sandbox webhooks 
 
 `PROJECT`, `ZONE`, `VM`, `REF` and `ENV_FILE` override the defaults. `make deploy` ships committed code only (`git archive`), never your working tree.
 
+## Refresh the demo seed
+
+After deploying, Jimmy can refresh the labeled demo users and contacts on the VM without deleting quests:
+
+```sh
+sudo systemd-run --wait --pipe --collect \
+  -p User=oneaway -p Group=oneaway \
+  -p WorkingDirectory=/opt/oneaway/app/backend \
+  -p EnvironmentFile=/etc/oneaway/backend.env \
+  -p EnvironmentFile=/etc/oneaway/secret.env \
+  -p EnvironmentFile=-/etc/oneaway/stripe.env \
+  -p EnvironmentFile=-/etc/oneaway/demo.env \
+  /opt/oneaway/app/backend/.venv/bin/python manage.py seed_demo
+```
+
+The command updates only the labeled demo personas and contacts. `seed_demo --reset` deletes all test users and their data, including quests; use it only when a clean slate is intended. Photos already in `web/public/people/` are matched by name in the web field. Rayan, Adarsh, and Jimmy get `photo_url` pointing at `rayan.jpg`, `adarsh.jpg`, and `jimmy.jpg` on the web origin. Run `seed_demo` again after a deploy that adds a portrait, so an existing demo user picks up the new URL.
+
 ## Keys and settings
 
 `push.sh` builds the server's env files from `.env`, taking only the service keys and tunables (OpenRouter, Exa, Brave, Resend, Supabase, Stripe test keys, timeouts). It refuses a Stripe key that isn't `sk_test_`. Everything that describes a laptop is set for the server instead:
