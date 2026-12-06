@@ -13,8 +13,8 @@ export default async function HelperPage({
   const params = await searchParams;
   const ask = cleanAsk(params.ask) || sampleAsk;
   const token = validInviteToken(params.token) ? params.token : undefined;
-  const scout = cleanAsk(params.scout) || "Rythm Panchal";
-  const from = cleanAsk(params.from) || "Rayan";
+  const scout = cleanAsk(params.scout) || "Liam Patel";
+  const from = cleanAsk(params.from) || "Emma";
   // The quest's own share, place and time ride on the link. The demo's $16 and Toronto only stand in when a link carries none.
   const share = queryCents(params.share, demoReward.helper);
   const place = cleanAsk(params.place) || "Toronto";

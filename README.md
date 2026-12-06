@@ -14,7 +14,7 @@ Plan and tickets: Linear project **OneAway v5** (team SideQuest). Coordination t
 | `contract/` | Generated `openapi.yaml` shared by web and iOS. Never edited by hand. |
 | `agent/` | TypeScript stage/demo loop service. This is the stable default demo path; the Django backend is the fuller backend path. |
 | `scripts/` | Local stand-ins (Stripe, Supabase Auth, message delivery), the secrets check, the clean-start check and the iOS sign-in test. |
-| `submission/` | Devpost, pitch, video script, runbook, test evidence, build-in-public drafts, public deployment notes (`deploy.md`). |
+| `submission/` | Devpost, pitch, video script, sofiaok, test evidence, build-in-public drafts, public deployment notes (`deploy.md`). |
 
 ## How it fits together
 
@@ -246,7 +246,7 @@ The stable stage demo is the `agent/` + `web/` path. The one-command rehearsal c
 cd web && npm run smoke    # or `make smoke` from the repo root
 ```
 
-Google Chrome must be installed. See `submission/demo-runbook.md` for the stage setup and `submission/test-evidence.md` for the evidence and risks.
+Google Chrome must be installed. See `submission/demo-sofiaok.md` for the stage setup and `submission/test-evidence.md` for the evidence and risks.
 
 ## Quest rules the backend enforces
 

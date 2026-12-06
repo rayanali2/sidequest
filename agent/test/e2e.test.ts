@@ -222,9 +222,9 @@ test("simulated mode: the AI stand-ins accept and check in, and the quest comple
   const id = await startRun(agent);
   const done = await waitFor(agent, id, "COMPLETED", (quest) => quest.status === "COMPLETED");
   assertSplit(done);
-  assert.equal(done.scout?.name, "Rythm Panchal");
-  assert.equal(done.helper?.name, "Runbo Li");
-  assert.equal(done.helper?.company, "Magic Hour");
+  assert.equal(done.scout?.name, "Liam Patel");
+  assert.equal(done.helper?.name, "Sofia Reyes");
+  assert.equal(done.helper?.company, "Northwind Labs");
 
   const { frames, ended } = await readStream(agent, id);
   assert.equal(ended, true);
@@ -255,7 +255,7 @@ test("simulated mode: the AI stand-ins accept and check in, and the quest comple
   assert.equal(actsOf("scouts")[0].live, false);
   // The Helper is ranked against the rest of the Scout's contacts, so the pick is a real choice.
   const ranked = frames.find((frame) => frame.data.stage === "helpers")?.data.evidence?.ranked as { name: string; reason: string }[];
-  assert.equal(ranked[0].name, "Runbo Li");
+  assert.equal(ranked[0].name, "Sofia Reyes");
   assert.ok(ranked.length >= 3);
   assert.ok(ranked.every((person) => person.reason.length > 0));
   // The drafted Helper message and the vouch reach the invite as text.
@@ -378,7 +378,7 @@ test("human mode: nothing accepts or checks in until a phone does, then the ques
   const id = await startRun(agent);
   const nominated = await waitFor(agent, id, "an invite", (quest) => quest.status === "NOMINATED" && Boolean(quest.invite_url));
   assert.equal(nominated.waiting, "accept");
-  assert.equal(nominated.helper?.name, "Runbo Li");
+  assert.equal(nominated.helper?.name, "Sofia Reyes");
 
   // Long enough that a stand-in would have accepted ten times over.
   await sleep(3000);

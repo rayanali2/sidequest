@@ -42,10 +42,10 @@ class DeadlineTests(TestCase):
 
     def test_deadlines_follow_the_steps(self) -> None:
         self.assertEqual(open_steps(self.quest), ["SCOUT"])
-        self.client.force_login(self.rayan)
+        self.client.force_login(self.emma)
         countdown = self.client.get(f"/api/quests/{self.quest.pk}").json()["deadline"]
         self.assertEqual(countdown["step"], "SCOUT")
-        token = pick(self, self.runbo)
+        token = pick(self, self.sofia)
         self.assertEqual(open_steps(self.quest), ["HELPER"])
         accept(token)
         self.assertEqual(open_steps(self.quest), ["CHECKIN"])
@@ -53,15 +53,15 @@ class DeadlineTests(TestCase):
         self.assertEqual(open_steps(self.quest), [])
 
     def test_helper_decline_restarts_the_scout_clock_and_cancel_stops_everything(self) -> None:
-        helper.decline_helper(pick(self, self.runbo))
+        helper.decline_helper(pick(self, self.sofia))
         self.assertEqual(open_steps(self.quest), ["SCOUT"])
-        self.client.force_login(self.rayan)
+        self.client.force_login(self.emma)
         self.client.post(f"/api/quests/{self.quest.pk}/cancel")
         self.assertEqual(open_steps(self.quest), [])
 
     def test_fires_once_and_does_nothing_if_the_step_already_finished(self) -> None:
         expire("SCOUT")
-        pick(self, self.runbo)  # the Scout answered just in time: the deadline was cancelled
+        pick(self, self.sofia)  # the Scout answered just in time: the deadline was cancelled
         self.assertEqual(run_due(), 0)
         StepDeadline.objects.create(
             quest=self.quest, route=self.route, step="SCOUT", due_at=timezone.now() - timedelta(seconds=1)
@@ -87,22 +87,22 @@ class StandInsOffTests(TestCase):
         run_due()
         self.assertEqual(Route.objects.get(pk=self.route.pk).status, "ESCALATED")
         self.assertEqual(Route.objects.get(quest=self.quest, status="PENDING").scout, self.jimmy)
-        self.assertEqual(Event.objects.get(type="step_timed_out").summary, "Rythm didn't answer in time.")
+        self.assertEqual(Event.objects.get(type="step_timed_out").summary, "Liam didn't answer in time.")
         self.assertFalse(Event.objects.filter(actor_kind="STAND_IN").exists())
 
     def test_helper_timeout_goes_back_to_the_scout(self) -> None:
-        pick(self, self.runbo)
+        pick(self, self.sofia)
         expire("HELPER")
         run_due()
         route = Route.objects.get(pk=self.route.pk)
-        self.assertEqual((route.status, route.declined_helpers), ("PENDING", [self.runbo.pk]))
+        self.assertEqual((route.status, route.declined_helpers), ("PENDING", [self.sofia.pk]))
         self.assertEqual(Quest.objects.get(pk=self.quest.pk).status, "SCOUTING")
         self.assertFalse(Event.objects.filter(actor_kind="STAND_IN").exists())
 
     def test_check_in_timeout_nudges_both_then_expires_well_after_the_meetup(self) -> None:
         ends = timezone.now() + timedelta(hours=2)
         Quest.objects.filter(pk=self.quest.pk).update(window_end=ends)
-        token = pick(self, self.runbo)
+        token = pick(self, self.sofia)
         accept(token)
         expire("CHECKIN")
         with mock.patch("quests.lifecycle.send_email", return_value=SendResult(True, "EMAIL")) as email:
@@ -110,7 +110,7 @@ class StandInsOffTests(TestCase):
         quest = Quest.objects.get(pk=self.quest.pk)
         self.assertEqual(quest.status, "ACCEPTED")  # nothing is cancelled by the first timeout
         self.assertIn("Show a fresh code", Event.objects.get(type="step_timed_out").summary)
-        self.assertEqual({call.args[0] for call in email.call_args_list}, {"rayan@example.com", "runbo@example.com"})
+        self.assertEqual({call.args[0] for call in email.call_args_list}, {"emma@example.com", "sofia@example.com"})
         nudge = Event.objects.get(type="notified", data__about="checkin")
         self.assertEqual(nudge.data["told"], ["REQUESTER", "HELPER"])
         # The quest expires 30 minutes after the time window, not on a short timer.
@@ -129,7 +129,7 @@ class StandInsOffTests(TestCase):
         self.assertEqual(open_steps(self.quest), [])
 
     def test_checking_in_or_rescheduling_stops_the_no_show_clock(self) -> None:
-        token = pick(self, self.runbo)
+        token = pick(self, self.sofia)
         accept(token)
         expire("CHECKIN")
         run_due()
@@ -140,12 +140,12 @@ class StandInsOffTests(TestCase):
         self.assertEqual(Quest.objects.get(pk=self.quest.pk).status, "CHECKED_IN")
 
     def test_a_helper_who_opted_out_isnt_nudged(self) -> None:
-        accept(pick(self, self.runbo))
-        Suppression.suppress(self.runbo.email, None)
+        accept(pick(self, self.sofia))
+        Suppression.suppress(self.sofia.email, None)
         expire("CHECKIN")
         with mock.patch("quests.lifecycle.send_email", return_value=SendResult(True, "EMAIL")) as email:
             run_due()
-        self.assertEqual([call.args[0] for call in email.call_args_list], ["rayan@example.com"])
+        self.assertEqual([call.args[0] for call in email.call_args_list], ["emma@example.com"])
 
     def test_stand_in_service_refuses_when_off(self) -> None:
         with self.assertRaises(standin.StandInsOff):
@@ -162,11 +162,11 @@ class StandInTests(TestCase):
         expire("SCOUT")
         run_due()
         route = Route.objects.get(pk=self.route.pk)
-        self.assertEqual((route.status, route.actor, route.helper_contact), ("VOUCHED", "STAND_IN", self.runbo))
+        self.assertEqual((route.status, route.actor, route.helper_contact), ("VOUCHED", "STAND_IN", self.sofia))
         self.assertTrue(route.vouch.startswith("AI stand-in:"))
         self.assertEqual(Event.objects.get(type="route_vouched").actor_kind, "STAND_IN")
-        self.assertEqual(Event.objects.get(type="route_vouched").actor, "AI stand-in for Rythm")
-        self.assertNotIn("Runbo", Event.objects.get(type="stand_in_reply").summary)  # no name before accept
+        self.assertEqual(Event.objects.get(type="route_vouched").actor, "AI stand-in for Liam")
+        self.assertNotIn("Sofia", Event.objects.get(type="stand_in_reply").summary)  # no name before accept
 
         expire("HELPER")
         run_due()
@@ -179,17 +179,17 @@ class StandInTests(TestCase):
         self.assertIsNotNone(token)
 
     def test_ungrounded_model_vouch_falls_back_and_grounded_one_is_kept(self) -> None:
-        made_up = {"action": "vouch", "contact_id": None, "vouch": "Runbo led a Series B at Stripe in 2021."}
+        made_up = {"action": "vouch", "contact_id": None, "vouch": "Sofia led a Series B at Stripe in 2021."}
         with use_model(TestModel(custom_output_args=made_up)):
             standin.act_for_scout(self.route.pk)
         reply = Event.objects.get(type="stand_in_reply")
         self.assertEqual(reply.data["source"], "template")
         self.assertNotIn("Stripe", Route.objects.get(pk=self.route.pk).vouch)
-        self.assertTrue(standin.grounded("Runbo Li is a CEO and a founder.", self.runbo, self.quest.ask))
-        self.assertFalse(standin.grounded("Runbo Li ran Acme for 10 years.", self.runbo, self.quest.ask))
+        self.assertTrue(standin.grounded("Sofia Reyes is a CEO and a founder.", self.sofia, self.quest.ask))
+        self.assertFalse(standin.grounded("Sofia Reyes ran Acme for 10 years.", self.sofia, self.quest.ask))
 
     def test_stand_in_never_overrides_a_person(self) -> None:
-        pick(self, self.runbo)  # the real Scout vouched
+        pick(self, self.sofia)  # the real Scout vouched
         self.assertEqual(standin.act_for_scout(self.route.pk), {"status": "NOOP"})
         self.assertEqual(Route.objects.get(pk=self.route.pk).actor, "HUMAN")
 
@@ -198,7 +198,7 @@ class StandInTests(TestCase):
             scout.vouch(self.route, contact_id=self.priya.pk, new_person=None, text="Priya fits")
             from questmaster.fallbacks import stand_in_scout_fallback
 
-            return stand_in_scout_fallback([{"contact_id": self.runbo.pk, "display_name": "Runbo Li"}]), True
+            return stand_in_scout_fallback([{"contact_id": self.sofia.pk, "display_name": "Sofia Reyes"}]), True
 
         with mock.patch("quests.standin.with_fallback", side_effect=real_scout_first):
             self.assertEqual(standin.act_for_scout(self.route.pk), {"status": "NOOP"})
@@ -211,7 +211,7 @@ class DemoCheckinTimeoutTests(TestCase):
     def test_a_demo_quest_is_only_logged_never_nudged_or_expired(self) -> None:
         build_world(self)
         stand_ins_on(self)
-        accept(pick(self, self.runbo))
+        accept(pick(self, self.sofia))
         expire("CHECKIN")
         with mock.patch("quests.lifecycle.send_email") as email:
             run_due()
@@ -226,16 +226,16 @@ class TakeoverTests(TestCase):
     def setUp(self) -> None:
         build_world(self)
         stand_ins_on(self)
-        standin.act_for_scout(self.route.pk)  # the stand-in vouched for Runbo
+        standin.act_for_scout(self.route.pk)  # the stand-in vouched for Sofia
 
-    def runbo_token(self) -> str:
+    def sofia_token(self) -> str:
         from quests.tokens import mint_invite
 
         _, raw = mint_invite(Route.objects.select_related("helper_contact").get(pk=self.route.pk), "HELPER")
         return raw
 
     def test_real_scout_replaces_the_vouch_and_helper_before_accept(self) -> None:
-        old = Invite.objects.get(role="HELPER", contact=self.runbo, revoked_at=None)
+        old = Invite.objects.get(role="HELPER", contact=self.sofia, revoked_at=None)
         result = scout.vouch(self.route, contact_id=self.priya.pk, new_person=None, text="Priya fits, I know her")
         self.assertTrue(result["took_over"])
         route = Route.objects.get(pk=self.route.pk)
@@ -264,16 +264,16 @@ class TakeoverTests(TestCase):
 
     def test_real_scout_after_the_helper_accepted_only_changes_the_words(self) -> None:
         standin.act_for_helper(self.route.pk)
-        scout.vouch(self.route, contact_id=self.priya.pk, new_person=None, text="Runbo is great, from me")
+        scout.vouch(self.route, contact_id=self.priya.pk, new_person=None, text="Sofia is great, from me")
         route = Route.objects.get(pk=self.route.pk)
         self.assertEqual(
-            (route.helper_contact, route.vouch, route.status), (self.runbo, "Runbo is great, from me", "ACCEPTED")
+            (route.helper_contact, route.vouch, route.status), (self.sofia, "Sofia is great, from me", "ACCEPTED")
         )
         self.assertEqual(Event.objects.filter(type="quest_accepted").count(), 1)
 
     def test_real_helper_yes_after_stand_in_yes_is_one_accept(self) -> None:
         standin.act_for_helper(self.route.pk)
-        helper.accept_helper(self.runbo_token(), qualified=True, available=True)
+        helper.accept_helper(self.sofia_token(), qualified=True, available=True)
         route = Route.objects.get(pk=self.route.pk)
         self.assertEqual(route.helper_confirmation["by"], "HUMAN")
         self.assertEqual(Event.objects.filter(type="quest_accepted").count(), 1)
@@ -281,10 +281,10 @@ class TakeoverTests(TestCase):
 
     def test_real_helper_no_after_stand_in_yes_wins(self) -> None:
         standin.act_for_helper(self.route.pk)
-        result = helper.decline_helper(self.runbo_token())
+        result = helper.decline_helper(self.sofia_token())
         self.assertEqual(result["status"], "DECLINED")
         route = Route.objects.get(pk=self.route.pk)
-        self.assertEqual((route.status, route.declined_helpers), ("PENDING", [self.runbo.pk]))
+        self.assertEqual((route.status, route.declined_helpers), ("PENDING", [self.sofia.pk]))
         self.assertEqual(Quest.objects.get(pk=self.quest.pk).status, "SCOUTING")
         self.assertEqual(
             Event.objects.get(type="takeover").summary, "The Helper answered themselves: they can't make it."
@@ -295,7 +295,7 @@ class TakeoverTests(TestCase):
 class CreateTests(TestCase):
     def setUp(self) -> None:
         build_world(self)
-        self.client.force_login(self.rayan)
+        self.client.force_login(self.emma)
 
     def create(self, **extra):
         body = {"ask": "Intro chat with a founder"} | extra

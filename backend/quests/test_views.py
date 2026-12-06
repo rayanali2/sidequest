@@ -32,9 +32,7 @@ class PollingTests(TestCase):
         self.quest = make_quest()
         self.token = viewer_token(self.quest)
         transition(self.quest.pk, Quest.Status.SCOUTING, **SYSTEM)
-        record_event(
-            quest=self.quest, type="scout_picked", actor="QuestMaster", actor_kind="AI", summary="Picked Rythm"
-        )
+        record_event(quest=self.quest, type="scout_picked", actor="QuestMaster", actor_kind="AI", summary="Picked Liam")
 
     def url(self, **params) -> str:
         query = "&".join(f"{k}={v}" for k, v in params.items())
@@ -165,7 +163,7 @@ class MetricsTests(TestCase):
         for step in (Quest.Status.SCOUTING, Quest.Status.VOUCHED, Quest.Status.ACCEPTED, Quest.Status.COMPLETED):
             transition(quest.pk, step, **SYSTEM)
         record_event(quest=quest, type="stand_in_reply", actor="AI stand-in", actor_kind="STAND_IN")
-        record_event(quest=quest, type="confirmed", actor="Rayan", actor_kind="HUMAN")
+        record_event(quest=quest, type="confirmed", actor="Emma", actor_kind="HUMAN")
         Quest.objects.filter(pk=quest.pk).update(created_at=quest.created_at - timedelta(seconds=30))
         make_quest(status=Quest.Status.EXPIRED)
         make_quest(status=Quest.Status.COMPLETED, is_test=True)

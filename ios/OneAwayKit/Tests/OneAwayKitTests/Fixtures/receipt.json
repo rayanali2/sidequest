@@ -22,18 +22,18 @@
    "choice": "SUGGESTED",
    "choice_label": "Suggested by QuestMaster, picked by the Scout",
    "company": null,
-   "display_name": "Runbo Li",
+   "display_name": "Sofia Reyes",
    "stand_in_answered_first": false,
    "title": "CEO"
   },
   "note": null,
   "requester": {
-   "display_name": "Rayan"
+   "display_name": "Emma"
   },
   "reroutes": 0,
   "scout": {
    "by_stand_in": false,
-   "display_name": "Rythm Panchal",
+   "display_name": "Liam Patel",
    "stand_in_answered_first": false
   }
  },
@@ -70,10 +70,10 @@
  "stand_in_used": false,
  "summary": {
   "source": "template",
-  "text": "Rayan asked, Rythm vouched for Runbo, and both confirmed it happened in 1 min. $16.00 CAD Helper / $4.00 CAD Scout (simulated)."
+  "text": "Emma asked, Liam vouched for Sofia, and both confirmed it happened in 1 min. $16.00 CAD Helper / $4.00 CAD Scout (simulated)."
  },
  "vouch": {
   "by_stand_in": false,
-  "text": "Runbo Li fits"
+  "text": "Sofia Reyes fits"
  }
 }

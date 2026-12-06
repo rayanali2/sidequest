@@ -13,7 +13,7 @@ SUPABASE_URL =
 SUPABASE_ANON_KEY =
 
 // DEBUG builds only, and only against a DEBUG backend with DEV_AUTH_ENABLED: a seeded test persona.
-DEV_USER = demo_rayan
+DEV_USER = demo_emma
 
 // "Stripe test mode" / "not real money" next to amounts. off only for the stage demo (`make stage-demo`), where
 // everyone on screen is us; keep it on for any build a real person uses.

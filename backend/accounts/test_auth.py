@@ -12,8 +12,8 @@ SECRET = "test-supabase-jwt-secret-at-least-32-bytes-long"
 
 
 def make_token(sub="7f1c-sub", exp_in=3600, key=SECRET, alg="HS256", aud="authenticated", **extra) -> str:
-    claims = {"sub": sub, "aud": aud, "exp": int(time.time()) + exp_in, "email": "rayan@example.com"}
-    claims |= {"user_metadata": {"full_name": "Rayan A", "avatar_url": "https://example.com/r.png"}} | extra
+    claims = {"sub": sub, "aud": aud, "exp": int(time.time()) + exp_in, "email": "emma@example.com"}
+    claims |= {"user_metadata": {"full_name": "Emma A", "avatar_url": "https://example.com/r.png"}} | extra
     return jwt.encode(claims, key, algorithm=alg)
 
 
@@ -25,7 +25,7 @@ class SupabaseJWTTests(TestCase):
     def test_first_sign_in_creates_user_then_reuses_it(self) -> None:
         response = self.get_me(make_token())
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["display_name"], "Rayan A")
+        self.assertEqual(response.json()["display_name"], "Emma A")
         self.get_me(make_token())
         self.assertEqual(User.objects.filter(supabase_sub="7f1c-sub").count(), 1)
 
@@ -68,18 +68,18 @@ class SupabaseJWKSTests(TestCase):
 
 class DevUserAuthTests(TestCase):
     def setUp(self) -> None:
-        self.persona = User.objects.create(username="demo_rayan", display_name="Rayan", is_test=True)
+        self.persona = User.objects.create(username="demo_emma", display_name="Emma", is_test=True)
         self.real = User.objects.create(username="real", display_name="Real")
 
     @override_settings(DEBUG=True, DEV_AUTH_ENABLED=True)
     def test_dev_header_works_for_test_personas_only(self) -> None:
-        ok = self.client.get("/api/me", headers={"X-Dev-User": "demo_rayan"})
-        self.assertEqual(ok.json()["display_name"], "Rayan")
+        ok = self.client.get("/api/me", headers={"X-Dev-User": "demo_emma"})
+        self.assertEqual(ok.json()["display_name"], "Emma")
         self.assertEqual(self.client.get("/api/me", headers={"X-Dev-User": "real"}).status_code, 401)
 
     @override_settings(DEBUG=False, DEV_AUTH_ENABLED=True)
     def test_dev_header_ignored_when_debug_off(self) -> None:
-        self.assertEqual(self.client.get("/api/me", headers={"X-Dev-User": "demo_rayan"}).status_code, 401)
+        self.assertEqual(self.client.get("/api/me", headers={"X-Dev-User": "demo_emma"}).status_code, 401)
 
 
 @override_settings(SUPABASE_JWT_SECRET=SECRET, SUPABASE_URL="", SUPABASE_JWKS_URL="")

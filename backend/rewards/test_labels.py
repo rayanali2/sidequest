@@ -31,8 +31,8 @@ class LabelsOff(TestCase):
 @override_settings(**STRIPE, **OFF)
 class LabelsOffMoneyTests(PayoutsBase, LabelsOff):
     def test_a_paid_quest_says_nothing_about_test_money_anywhere(self) -> None:
-        ready_account(self, self.stripe, contact=self.runbo)
-        ready_account(self, self.stripe, user=self.rythm)
+        ready_account(self, self.stripe, contact=self.sofia)
+        ready_account(self, self.stripe, user=self.liam)
         complete(self, self.token)
         events = Event.objects.filter(quest=self.quest).exclude(type__in=["ai_call", "ai_fallback_used"])
         for summary in events.values_list("summary", flat=True):
@@ -43,9 +43,9 @@ class LabelsOffMoneyTests(PayoutsBase, LabelsOff):
         )
         self.assertEqual(
             set(Event.objects.filter(quest=self.quest, type="reward_transferred").values_list("summary", flat=True)),
-            {"$16.00 CAD sent to Runbo.", "$4.00 CAD sent to Rythm."},
+            {"$16.00 CAD sent to Sofia.", "$4.00 CAD sent to Liam."},
         )
-        self.client.force_login(self.rayan)
+        self.client.force_login(self.emma)
         quest = self.client.get(f"/api/quests/{self.quest.pk}").json()
         self.assertEqual(
             [share["label"] for share in quest["payment"]["shares"]],
@@ -64,19 +64,19 @@ class LabelsOffMoneyTests(PayoutsBase, LabelsOff):
         self.assertEqual(
             [e.summary for e in waiting],
             [
-                "Runbo's $16.00 CAD is waiting until they connect Stripe from their link.",
-                "Rythm's $4.00 CAD is waiting until they connect Stripe in the app.",
+                "Liam's $4.00 CAD is waiting until they connect Stripe in the app.",
+                "Sofia's $16.00 CAD is waiting until they connect Stripe from their link.",
             ],
         )
         _, _, body = self.mail.call_args.args
         self.assertIn("Your $16.00 CAD share is waiting. Claim it here:\n", body)
         self.assertClean(body)
-        self.client.force_login(self.rythm)
+        self.client.force_login(self.liam)
         self.assertEqual(self.client.get("/api/me/payouts").json()["label"], "")
 
     def test_cancelling_releases_the_hold_in_plain_words(self) -> None:
         with self.captureOnCommitCallbacks(execute=True):
-            lifecycle.cancel(Quest.objects.get(pk=self.quest.pk), actor="Rayan")
+            lifecycle.cancel(Quest.objects.get(pk=self.quest.pk), actor="Emma")
         self.assertEqual(
             Event.objects.get(quest=self.quest, type="payment_released").summary,
             "Card hold of $20.00 CAD released: the quest was cancelled. Nothing was charged.",
@@ -92,12 +92,12 @@ class LabelsOffMoneyTests(PayoutsBase, LabelsOff):
 class LabelsOffMessageTests(LabelsOff):
     def setUp(self) -> None:
         build_world(self)
-        Route.objects.filter(pk=self.route.pk).update(helper_contact=self.runbo, vouch="fits")
+        Route.objects.filter(pk=self.route.pk).update(helper_contact=self.sofia, vouch="fits")
         self.route = Route.objects.select_related("quest__requester", "scout", "helper_contact").get(pk=self.route.pk)
 
     def test_texts_and_emails_name_the_share_without_test_mode(self) -> None:
         until = timezone.now() + timedelta(hours=48)
-        scout_mail = emails.scout_email(self.quest, self.rythm, "https://x/s/t", until)
+        scout_mail = emails.scout_email(self.quest, self.liam, "https://x/s/t", until)
         helper_mail = emails.helper_invite(self.route, "https://x/h/t", until)
         for text in (scout_mail.text, helper_mail.text):
             self.assertClean(text)
@@ -114,11 +114,11 @@ class LabelsOffMessageTests(LabelsOff):
         prompt, _ = llm.load_prompt.__wrapped__("outcome_summary")
         self.assertNotIn('say "test mode"', prompt)
         self.assertIn("Don't say whether it is test money.", prompt)
-        self.assertFalse(_labels_kept("Rayan asked; $16.00 CAD goes to Runbo (Stripe test mode)."))
-        self.assertTrue(_labels_kept("Rayan asked; $16.00 CAD goes to Runbo."))
+        self.assertFalse(_labels_kept("Emma asked; $16.00 CAD goes to Sofia (Stripe test mode)."))
+        self.assertTrue(_labels_kept("Emma asked; $16.00 CAD goes to Sofia."))
         with override_settings(TEST_MODE_LABELS=True):
             self.assertIn('say "test mode" with it.', llm.load_prompt.__wrapped__("outcome_summary")[0])
-            self.assertTrue(_labels_kept("$16.00 CAD goes to Runbo (Stripe test mode)."))
+            self.assertTrue(_labels_kept("$16.00 CAD goes to Sofia (Stripe test mode)."))
 
 
 @override_settings(**STRIPE, **OFF)

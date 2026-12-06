@@ -317,7 +317,7 @@ paths:
   /api/health:
     get:
       operationId: health
-      description: Liveness + database check for docker compose and the demo runbook.
+      description: Liveness + database check for docker compose and the demo sofiaok.
       tags:
       - system
       security:
@@ -2597,7 +2597,7 @@ components:
         actor:
           type: string
           readOnly: true
-          description: Display name or role, e.g. 'Rayan', 'QuestMaster'
+          description: Display name or role, e.g. 'Emma', 'QuestMaster'
         actor_kind:
           allOf:
           - $ref: '#/components/schemas/ActorKindEnum'

@@ -24,21 +24,21 @@ def befriend(a: User, b: User, routing: bool = True) -> None:
 
 class RoutingFixture(TestCase):
     def setUp(self) -> None:
-        self.rayan = User.objects.create(username="rayan", display_name="Rayan", email="rayan@example.com")
-        self.rythm = User.objects.create(username="rythm", display_name="Rythm", email="rythm@example.com")
+        self.emma = User.objects.create(username="emma", display_name="Emma", email="emma@example.com")
+        self.liam = User.objects.create(username="liam", display_name="Liam", email="liam@example.com")
         self.jimmy = User.objects.create(username="jimmy", display_name="Jimmy", email="jimmy@example.com")
-        befriend(self.rayan, self.rythm)
-        befriend(self.rayan, self.jimmy)
-        self.runbo = Contact.objects.create(
-            owner=self.rythm,
+        befriend(self.emma, self.liam)
+        befriend(self.emma, self.jimmy)
+        self.sofia = Contact.objects.create(
+            owner=self.liam,
             source="MANUAL",
-            display_name="Runbo Li",
+            display_name="Sofia Reyes",
             title="CEO",
-            email="runbo@example.com",
+            email="sofia@example.com",
             tags=["founder"],
         )
         self.avery = Contact.objects.create(
-            owner=self.rythm,
+            owner=self.liam,
             source="MANUAL",
             display_name="Avery",
             title="Partner",
@@ -47,7 +47,7 @@ class RoutingFixture(TestCase):
         )
         Contact.objects.create(owner=self.jimmy, source="MANUAL", display_name="Sam", title="Engineer")
         self.quest = Quest.objects.create(
-            requester=self.rayan,
+            requester=self.emma,
             ask="Need a 5-min intro chat with a founder or CEO",
             structured={"tags": ["founder", "ceo"], "qualifications": []},
         )
@@ -55,47 +55,47 @@ class RoutingFixture(TestCase):
 
 class EligibilityTests(RoutingFixture):
     def test_consent_and_contacts_required(self) -> None:
-        self.assertEqual({u.username for u in eligible_scouts(self.rayan)}, {"rythm", "jimmy"})
+        self.assertEqual({u.username for u in eligible_scouts(self.emma)}, {"liam", "jimmy"})
         RoutingConsent.objects.filter(scout=self.jimmy).update(routing_allowed=False)
-        self.assertEqual([u.username for u in eligible_scouts(self.rayan)], ["rythm"])
-        Contact.objects.filter(owner=self.rythm).delete()
-        self.assertEqual(eligible_scouts(self.rayan), [])
+        self.assertEqual([u.username for u in eligible_scouts(self.emma)], ["liam"])
+        Contact.objects.filter(owner=self.liam).delete()
+        self.assertEqual(eligible_scouts(self.emma), [])
 
     def test_pending_friendship_not_eligible(self) -> None:
         nitya = User.objects.create(username="nitya")
-        x, y = Friendship.ordered(self.rayan, nitya)
+        x, y = Friendship.ordered(self.emma, nitya)
         Friendship.objects.create(user_a=x, user_b=y, confirmed_by_a=True)
-        RoutingConsent.objects.create(scout=nitya, requester=self.rayan, routing_allowed=True)
+        RoutingConsent.objects.create(scout=nitya, requester=self.emma, routing_allowed=True)
         Contact.objects.create(owner=nitya, source="MANUAL", display_name="X")
-        self.assertNotIn("nitya", {u.username for u in eligible_scouts(self.rayan)})
+        self.assertNotIn("nitya", {u.username for u in eligible_scouts(self.emma)})
 
     def test_already_tried_scout_skipped(self) -> None:
-        Route.objects.create(quest=self.quest, scout=self.rythm, status=Route.Status.DECLINED)
-        self.assertEqual([u.username for u in eligible_scouts(self.rayan, self.quest)], ["jimmy"])
+        Route.objects.create(quest=self.quest, scout=self.liam, status=Route.Status.DECLINED)
+        self.assertEqual([u.username for u in eligible_scouts(self.emma, self.quest)], ["jimmy"])
 
 
 class PoolTests(RoutingFixture):
     def test_excludes_requester_scout_suppressed_and_invited(self) -> None:
-        Contact.objects.create(owner=self.rythm, source="GOOGLE", display_name="Rayan again", email="RAYAN@example.com")
-        Contact.objects.create(owner=self.rythm, source="GOOGLE", display_name="Myself", email="rythm@example.com")
+        Contact.objects.create(owner=self.liam, source="GOOGLE", display_name="Emma again", email="EMMA@example.com")
+        Contact.objects.create(owner=self.liam, source="GOOGLE", display_name="Myself", email="liam@example.com")
         opted_out = Contact.objects.create(
-            owner=self.rythm, source="GOOGLE", display_name="No thanks", phone="416-555-0199"
+            owner=self.liam, source="GOOGLE", display_name="No thanks", phone="416-555-0199"
         )
         Suppression.suppress(None, "+1 416 555 0199")
         Route.objects.create(
             quest=self.quest, scout=self.jimmy, helper_contact=self.avery, status=Route.Status.DECLINED
         )
 
-        pool = candidate_pool(self.quest, [self.rythm])
-        names = {c.display_name for c in pool[self.rythm.pk]}
-        self.assertEqual(names, {"Runbo Li"})
-        self.assertNotIn(opted_out.pk, {c.pk for c in pool[self.rythm.pk]})
+        pool = candidate_pool(self.quest, [self.liam])
+        names = {c.display_name for c in pool[self.liam.pk]}
+        self.assertEqual(names, {"Sofia Reyes"})
+        self.assertNotIn(opted_out.pk, {c.pk for c in pool[self.liam.pk]})
 
     def test_fallback_ranking_cites_matching_fields(self) -> None:
         ranking = fallback_ranking(self.quest)
         top = ranking["scouts"][0]
-        self.assertEqual(top["scout_id"], self.rythm.pk)
-        self.assertEqual(top["helpers"][0]["contact_id"], self.runbo.pk)
+        self.assertEqual(top["scout_id"], self.liam.pk)
+        self.assertEqual(top["helpers"][0]["contact_id"], self.sofia.pk)
         fields = {e["field"] for e in top["helpers"][0]["evidence"]}
         self.assertTrue({"title", "tags"} <= fields)
         self.assertTrue(all(e["type"] == "field" for e in top["helpers"][0]["evidence"]))
@@ -103,7 +103,7 @@ class PoolTests(RoutingFixture):
 
 class TokenTests(RoutingFixture):
     def test_hash_only_role_scoped_and_expiring(self) -> None:
-        route = Route.objects.create(quest=self.quest, scout=self.rythm)
+        route = Route.objects.create(quest=self.quest, scout=self.liam)
         invite, raw = mint_invite(route, Invite.Role.SCOUT)
         self.assertNotEqual(invite.token_hash, raw)
         self.assertEqual(invite.token_hash, hash_token(raw))
@@ -117,11 +117,11 @@ class TokenTests(RoutingFixture):
     def test_expiry_capped_by_quest_expiry(self) -> None:
         self.quest.expiry = timezone.now() + timedelta(hours=2)
         self.quest.save()
-        invite, _ = mint_invite(Route.objects.create(quest=self.quest, scout=self.rythm), Invite.Role.SCOUT)
+        invite, _ = mint_invite(Route.objects.create(quest=self.quest, scout=self.liam), Invite.Role.SCOUT)
         self.assertLessEqual(invite.expires_at, self.quest.expiry)
 
     def test_first_open_marks_redeemed(self) -> None:
-        invite, raw = mint_invite(Route.objects.create(quest=self.quest, scout=self.rythm), Invite.Role.SCOUT)
+        invite, raw = mint_invite(Route.objects.create(quest=self.quest, scout=self.liam), Invite.Role.SCOUT)
         resolve_invite(raw, Invite.Role.SCOUT)
         invite.refresh_from_db()
         self.assertIsNotNone(invite.redeemed_at)
@@ -131,7 +131,7 @@ class TokenTests(RoutingFixture):
 class DispatchTests(RoutingFixture):
     def test_dispatch_to_top_scout_with_copy_link_when_email_not_configured(self) -> None:
         route, link = start_scouting(self.quest, fallback_ranking(self.quest))
-        self.assertEqual(route.scout, self.rythm)
+        self.assertEqual(route.scout, self.liam)
         self.assertIn("/s/", link)
         self.quest.refresh_from_db()
         self.assertEqual(self.quest.status, Quest.Status.SCOUTING)
@@ -145,7 +145,7 @@ class DispatchTests(RoutingFixture):
         start_scouting(self.quest, fallback_ranking(self.quest))
         nxt = move_to_next_scout(self.quest, reason="Scout declined.", declined=True)
         self.assertEqual(nxt[0].scout, self.jimmy)
-        self.assertEqual(Route.objects.get(scout=self.rythm).status, Route.Status.DECLINED)
+        self.assertEqual(Route.objects.get(scout=self.liam).status, Route.Status.DECLINED)
         self.assertIsNone(move_to_next_scout(self.quest, reason="Timed out."))
         self.quest.refresh_from_db()
         self.assertEqual(self.quest.status, Quest.Status.EXPIRED)
@@ -170,7 +170,7 @@ class DispatchTests(RoutingFixture):
         with mock.patch("core.messaging.httpx.post", return_value=fake) as post:
             start_scouting(self.quest, fallback_ranking(self.quest))
         sent = post.call_args.kwargs["json"]
-        self.assertEqual(sent["to"], ["rythm@example.com"])
+        self.assertEqual(sent["to"], ["liam@example.com"])
         self.assertIn("/s/", sent["text"])
         self.assertEqual(Event.objects.get(type="dispatched").data["channel"], "EMAIL")
 
@@ -178,9 +178,9 @@ class DispatchTests(RoutingFixture):
 @override_settings(RESEND_API_KEY="", RESEND_FROM="")
 class ManualPickTests(RoutingFixture):
     def test_manual_pick_api(self) -> None:
-        self.client.force_login(self.rayan)
+        self.client.force_login(self.emma)
         scouts = self.client.get(f"/api/quests/{self.quest.pk}/scouts").json()
-        self.assertEqual({s["display_name"] for s in scouts}, {"Rythm", "Jimmy"})
+        self.assertEqual({s["display_name"] for s in scouts}, {"Liam", "Jimmy"})
         response = self.client.post(
             f"/api/quests/{self.quest.pk}/scout", {"scout_id": self.jimmy.pk}, content_type="application/json"
         )
@@ -188,7 +188,7 @@ class ManualPickTests(RoutingFixture):
         self.assertEqual(response.json()["scout"]["display_name"], "Jimmy")
         self.assertEqual(Event.objects.get(type="scout_picked").actor_kind, "HUMAN")
         again = self.client.post(
-            f"/api/quests/{self.quest.pk}/scout", {"scout_id": self.rythm.pk}, content_type="application/json"
+            f"/api/quests/{self.quest.pk}/scout", {"scout_id": self.liam.pk}, content_type="application/json"
         )
         self.assertEqual(again.status_code, 409)
 
@@ -197,12 +197,12 @@ class ManualPickTests(RoutingFixture):
         from core.errors import InvalidTransition
 
         with self.assertRaises(InvalidTransition):
-            manual_pick(self.quest, self.jimmy, self.rayan)
+            manual_pick(self.quest, self.jimmy, self.emma)
 
     def test_other_requester_cannot_pick(self) -> None:
         self.client.force_login(self.jimmy)
         response = self.client.post(
-            f"/api/quests/{self.quest.pk}/scout", {"scout_id": self.rythm.pk}, content_type="application/json"
+            f"/api/quests/{self.quest.pk}/scout", {"scout_id": self.liam.pk}, content_type="application/json"
         )
         self.assertEqual(response.status_code, 404)
 

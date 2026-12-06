@@ -98,7 +98,7 @@ export function StageView({ questId }: { questId: string }) {
   const done = Boolean(reward);
   // While the Helper has not answered, the room can scan the same link the requester screen offers and answer from a phone.
   const helperHref = sent?.invite
-    ? demoLink("/helper", find("ask_understood")?.summary ?? "", { token: sent.invite, scout: sent.scout || scout?.name || "Scout", from: sent.requester || "Rayan" })
+    ? demoLink("/helper", find("ask_understood")?.summary ?? "", { token: sent.invite, scout: sent.scout || scout?.name || "Scout", from: sent.requester || "Emma" })
     : "";
   const scanning = Boolean(helperHref) && !accepted && !stop && !reward && reachable;
 
@@ -142,7 +142,7 @@ export function StageView({ questId }: { questId: string }) {
       <Route
         label="Quest route"
         stops={[
-          { name: sent?.requester || "Rayan", label: sent?.requester || "Rayan", reached: reached[0] },
+          { name: sent?.requester || "Emma", label: sent?.requester || "Emma", reached: reached[0] },
           { name: scout?.name ?? "", label: scout?.name ?? "Scout", note: reward ? share("SCOUT", reward.scout) : undefined, reached: reached[1] },
           { name: helper?.name ?? "", label: helper?.name ?? "Helper", note: reward ? share("HELPER", reward.helper) : undefined, reached: reached[2] },
         ]}

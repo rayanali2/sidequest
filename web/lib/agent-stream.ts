@@ -84,8 +84,8 @@ export function firstSentence(value: string, limit = 96): string {
 }
 
 /**
- * The line under a name must not say the name again. "Runbo Li is a CEO of Magic Hour and personally known to Rayan."
- * under the headline "Runbo Li" reads as "CEO of Magic Hour and personally known to Rayan." The words are the agent's;
+ * The line under a name must not say the name again. "Sofia Reyes is a CEO of Northwind Labs and personally known to Emma."
+ * under the headline "Sofia Reyes" reads as "CEO of Northwind Labs and personally known to Emma." The words are the agent's;
  * only the repeated subject and a leading article go.
  */
 export function tidyReason(name: string, reason: string): string {

@@ -7,7 +7,7 @@ from quests.models import Event, Quest, Route
 
 class DeleteContactsTests(TestCase):
     def setUp(self) -> None:
-        self.scout = User.objects.create(username="rythm")
+        self.scout = User.objects.create(username="liam")
         self.other = User.objects.create(username="other")
         self.client.force_login(self.scout)
         self.google = Contact.objects.create(owner=self.scout, source="GOOGLE", display_name="G", email="g@example.com")

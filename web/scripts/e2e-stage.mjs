@@ -1,4 +1,4 @@
-// The stage demo (`make stage-demo`), rehearsed headless: Rayan on a laptop, Rythm and Runbo on 390 px phones that
+// The stage demo (`make stage-demo`), rehearsed headless: Emma on a laptop, Liam and Sofia on 390 px phones that
 // read their own inbox page, the same stack the launcher boots (127.0.0.1, TEST_MODE_LABELS=off), but with no model
 // so it runs offline and the same way every time.
 //
@@ -27,39 +27,39 @@ try {
   stack = await bootRealStack({ host: "127.0.0.1", labels: false, liveAI: false });
   const origin = stack.webOrigin;
   const inbox = (to, name) => `${stack.sink}/outbox?to=${encodeURIComponent(to)}&name=${name}`;
-  // As the launcher does: Rythm's payouts connected before the show.
-  const asRythm = { "X-Dev-User": "demo_rythm", "Content-Type": "application/json" };
-  const started = await (await fetch(`${stack.backend}/api/me/payouts`, { method: "POST", headers: asRythm, body: "{}" })).json();
+  // As the launcher does: Liam's payouts connected before the show.
+  const asLiam = { "X-Dev-User": "demo_liam", "Content-Type": "application/json" };
+  const started = await (await fetch(`${stack.backend}/api/me/payouts`, { method: "POST", headers: asLiam, body: "{}" })).json();
   await fetch(started.onboarding_url, { redirect: "manual" });
-  const payouts = await (await fetch(`${stack.backend}/api/me/payouts`, { headers: asRythm })).json();
-  check("Rythm's payouts are connected before the show", payouts.status === "READY", payouts.status);
+  const payouts = await (await fetch(`${stack.backend}/api/me/payouts`, { headers: asLiam })).json();
+  check("Liam's payouts are connected before the show", payouts.status === "READY", payouts.status);
 
   browser = await launch();
   const requester = await (await browser.newContext(laptop)).newPage();
   const scout = await (await browser.newContext({ ...phone })).newPage();
   const helper = await (await browser.newContext({ ...phone })).newPage();
-  await scout.goto(inbox("rythm.demo@example.com", "Rythm") + `&setup=${encodeURIComponent(`${origin}/onboarding?as=demo_rythm`)}`, { waitUntil: "domcontentloaded" });
-  await helper.goto(inbox("+14165550101,runbo.demo@example.com", "Runbo"), { waitUntil: "domcontentloaded" });
-  check("each phone shows its own inbox", (await scout.locator("h1").innerText()) === "Rythm’s messages" && (await helper.locator("h1").innerText()) === "Runbo’s messages");
+  await scout.goto(inbox("liam.demo@example.com", "Liam") + `&setup=${encodeURIComponent(`${origin}/onboarding?as=demo_liam`)}`, { waitUntil: "domcontentloaded" });
+  await helper.goto(inbox("+14165550101,sofia.demo@example.com", "Sofia"), { waitUntil: "domcontentloaded" });
+  check("each phone shows its own inbox", (await scout.locator("h1").innerText()) === "Liam’s messages" && (await helper.locator("h1").innerText()) === "Sofia’s messages");
   clock.lap("stack up");
 
-  // --- The setup beat: from her inbox, Rythm's setup page opens already signed in as her, then back. ---
+  // --- The setup beat: from his inbox, Liam's setup page opens already signed in as him, then back. ---
   await scout.getByRole("link", { name: /Your OneAway setup/ }).tap();
-  const consent = scout.getByRole("checkbox", { name: /Let Rayan.s quests come to me/ });
+  const consent = scout.getByRole("checkbox", { name: /Let Emma.s quests come to me/ });
   await consent.waitFor({ timeout: 30000 });
-  const setupText = await read(scout, "Rythm's setup");
-  check("Rythm's setup page opens signed in, with her contacts, the consent on and payouts connected",
-    /Signed in as Rythm Panchal/.test(setupText) && (await consent.isChecked()) && /Stripe is connected/.test(setupText),
+  const setupText = await read(scout, "Liam's setup");
+  check("Liam's setup page opens signed in, with his contacts, the consent on and payouts connected",
+    /Signed in as Liam Patel/.test(setupText) && (await consent.isChecked()) && /Stripe is connected/.test(setupText),
     setupText.match(/\d+ contacts?/)?.[0] ?? "");
   await scout.goBack({ waitUntil: "domcontentloaded" });
-  await scout.locator("h1").filter({ hasText: "Rythm’s messages" }).waitFor({ timeout: 10000 });
+  await scout.locator("h1").filter({ hasText: "Liam’s messages" }).waitFor({ timeout: 10000 });
   clock.lap("setup beat");
 
-  // --- Rayan asks and holds the reward. ---
+  // --- Emma asks and holds the reward. ---
   await requester.goto(origin + "/", { waitUntil: "domcontentloaded" });
   check("the page is told the labels are off", (await requester.locator("html").getAttribute("data-labels")) === "off");
   await requester.locator("#ask").fill("I want an intro to a CEO");
-  // The reward is Rayan's choice, with the split shown before Start.
+  // The reward is Emma's choice, with the split shown before Start.
   const reward = requester.getByRole("group", { name: "Reward" });
   await reward.getByRole("button", { name: "$100" }).click();
   check("the split shows before Start", /\$100\.00: \$80\.00 to the Helper, \$20\.00 to the Scout/.test(await reward.innerText()), (await reward.innerText()).replace(/\s+/g, " "));
@@ -67,41 +67,41 @@ try {
   const hold = requester.locator('aside[aria-label="Hold the reward"]');
   await hold.waitFor({ timeout: 120000 });
   const holdText = await read(requester, "hold panel");
-  check("the hold is for the $100 Rayan picked", /\$100\.00/.test(holdText));
+  check("the hold is for the $100 Emma picked", /\$100\.00/.test(holdText));
   check("the hold panel has only the one-tap hold", !(await hold.getByRole("button", { name: /Enter a card|declined/ }).first().isVisible().catch(() => false)), holdText.replace(/\s+/g, " ").slice(0, 120));
   await hold.getByRole("button", { name: "Hold the reward" }).click();
   clock.lap("reward held");
 
-  // --- Rythm's email arrives in her inbox; her link opens her Scout page. ---
+  // --- Liam's email arrives in his inbox; his link opens his Scout page. ---
   const openScout = scout.getByRole("link", { name: "Open Scout link" });
   await openScout.waitFor({ timeout: 60000 });
-  await read(scout, "Rythm's inbox");
-  check("Rythm's inbox has only her messages", (await scout.locator("article").count()) === 1);
+  await read(scout, "Liam's inbox");
+  check("Liam's inbox has only his messages", (await scout.locator("article").count()) === 1);
   await openScout.tap();
   await scout.locator("#vouch").waitFor({ timeout: 30000 });
   const offered = ((await scout.locator('.pick[aria-pressed="true"] .pick-name').textContent()) ?? "").trim();
-  check("Rythm is offered Runbo, from her own contacts", offered === "Runbo Li", offered);
+  check("Liam is offered Sofia, from his own contacts", offered === "Sofia Reyes", offered);
   await read(scout, "Scout page");
-  const vouchWords = "Runbo is the person for this, and he will make time for you.";
+  const vouchWords = "Sofia is the person for this, and she will make time for you.";
   await scout.locator("#vouch").fill(vouchWords);
   await scout.getByRole("button", { name: /^Vouch/ }).tap();
   await scout.getByRole("button", { name: /Send it for me/ }).tap();
   await scout.getByRole("button", { name: /^Sent/ }).waitFor({ timeout: 30000 });
   await read(scout, "Scout page, sent");
-  clock.lap("Rythm vouched and sent it");
+  clock.lap("Liam vouched and sent it");
 
-  // --- Runbo's text arrives in his inbox; he says yes, checks in with the PIN, confirms, claims. ---
+  // --- Sofia's text arrives in her inbox; she says yes, checks in with the PIN, confirms, claims. ---
   const openHelper = helper.getByRole("link", { name: "Open Helper link" });
   await openHelper.waitFor({ timeout: 30000 });
-  await read(helper, "Runbo's inbox");
+  await read(helper, "Sofia's inbox");
   await openHelper.tap();
   const yes = helper.getByRole("button", { name: /Yes, I.ll help/ });
   await yes.waitFor({ timeout: 30000 });
-  check("Runbo sees Rythm's own words", (await read(helper, "Helper page")).includes(vouchWords));
+  check("Sofia sees Liam's own words", (await read(helper, "Helper page")).includes(vouchWords));
   await yes.tap();
   await helper.locator("#pin").waitFor({ timeout: 30000 });
   const pin = ((await requester.locator(".pin-code").textContent({ timeout: 60000 })) ?? "").trim();
-  check("Rayan's screen shows a six-digit PIN", /^\d{6}$/.test(pin));
+  check("Emma's screen shows a six-digit PIN", /^\d{6}$/.test(pin));
   await helper.locator("#pin").fill(pin);
   await helper.getByRole("button", { name: /^Check in/ }).tap();
   const happened = helper.getByRole("button", { name: /It happened/ });
@@ -119,9 +119,9 @@ try {
   await helper.getByRole("link", { name: /Back to your reward/ }).tap();
   await helper.getByText(/Helper share: .* · sent/).waitFor({ timeout: 30000 });
   await read(helper, "Helper share sent");
-  clock.lap("Runbo's share sent");
+  clock.lap("Sofia's share sent");
 
-  // --- Rayan's receipt. ---
+  // --- Emma's receipt. ---
   await requester.getByRole("link", { name: /Receipt/ }).click();
   await requester.waitForURL(/\/receipt/);
   // The Transfers are written just after the quest completes: reload until both ids are there.
@@ -130,8 +130,8 @@ try {
     await requester.reload({ waitUntil: "networkidle" });
   }
   const receipt = await read(requester, "receipt");
-  check("the receipt names Rythm and Runbo and Rythm's own vouch", receipt.includes("Rythm Panchal") && receipt.includes("Runbo Li") && receipt.includes(vouchWords));
-  check("the receipt splits the $100: $80 to Runbo, $20 to Rythm", /\$80\.00/.test(receipt) && /\$20\.00/.test(receipt));
+  check("the receipt names Liam and Sofia and Liam's own vouch", receipt.includes("Liam Patel") && receipt.includes("Sofia Reyes") && receipt.includes(vouchWords));
+  check("the receipt splits the $100: $80 to Sofia, $20 to Liam", /\$80\.00/.test(receipt) && /\$20\.00/.test(receipt));
   check("both people were paid by Stripe transfer", /Helper transfer\s*tr_/.test(receipt) && /Scout transfer\s*tr_/.test(receipt));
 
   // --- Nothing anyone read says it was test money. ---

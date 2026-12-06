@@ -1,16 +1,16 @@
 # Try OneAway locally
 
-The whole loop on one Mac, by hand: Rayan asks in the **iOS app**, Rythm (the Scout) and Runbo (the Helper) answer on the **web**, like they would on their phones. Nothing reaches a real person or service: texts and emails land in a local outbox, Stripe is a local stand-in, the database is a scratch copy with seeded test people, and every AI step uses its rule (no model).
+The whole loop on one Mac, by hand: Emma asks in the **iOS app**, Liam (the Scout) and Sofia (the Helper) answer on the **web**, like they would on their phones. Nothing reaches a real person or service: texts and emails land in a local outbox, Stripe is a local stand-in, the database is a scratch copy with seeded test people, and every AI step uses its rule (no model).
 
-**For the stage, see [Stage: three people on one screen](#stage-three-people-on-one-screen) below.** The agent-stack demo in `submission/demo-runbook.md` is the fallback. For a run with real phones, real texts and the Stripe sandbox, see `submission/real-run.md`.
+**For the stage, see [Stage: three people on one screen](#stage-three-people-on-one-screen) below.** The agent-stack demo in `submission/demo-sofiaok.md` is the fallback. For a run with real phones, real texts and the Stripe sandbox, see `submission/real-run.md`.
 
 ## Who uses what
 
 | Person | Client | On this Mac |
 | -- | -- | -- |
-| **Rayan**, the Requester | iOS app | the iPhone simulator |
-| **Rythm Panchal**, the Scout (Rayan's friend) | web, on her phone | a Chrome **Incognito** window |
-| **Runbo Li**, the Helper (a CEO in Rythm's contacts) | web link, no account, no app | **Safari** (or another browser) |
+| **Emma**, the Requester | iOS app | the iPhone simulator |
+| **Liam Patel**, the Scout (Emma's friend) | web, on his phone | a Chrome **Incognito** window |
+| **Sofia Reyes**, the Helper (a CEO in Liam's contacts) | web link, no account, no app | **Safari** (or another browser) |
 
 Each person needs their own browser window because the web remembers who is signed in.
 
@@ -34,7 +34,7 @@ make real-stack
 After about 15 seconds (a minute if it has to build the web), it prints:
 
 ```
-web      http://192.168.x.x:PORT          ← open this for Rythm and Runbo
+web      http://192.168.x.x:PORT          ← open this for Liam and Sofia
 outbox   http://127.0.0.1:PORT/outbox     ← every text and email the stack "sent", as an inbox page
 backend  http://127.0.0.1:PORT
 iOS app  make ios-run API=http://127.0.0.1:PORT
@@ -46,33 +46,33 @@ Terminal 2, paste the `iOS app` line it printed:
 make ios-run API=http://127.0.0.1:PORT
 ```
 
-The simulator opens with OneAway signed in as **Rayan** ("Hi, Rayan"). This builds the app with Supabase switched off for the test persona; your `ios/Config/Local.xcconfig` is not touched. The ports change on every `make real-stack`, so run `make ios-run` again after restarting it.
+The simulator opens with OneAway signed in as **Emma** ("Hi, Emma"). This builds the app with Supabase switched off for the test persona; your `ios/Config/Local.xcconfig` is not touched. The ports change on every `make real-stack`, so run `make ios-run` again after restarting it.
 
 ## The run
 
 | # | Who | Do | You should see |
 | -- | -- | -- | -- |
-| 1 | **Rythm** (Incognito) | Open `<web>/onboarding`, tap **Continue as Rythm**. Under payouts tap **Connect Stripe**, then **Back to your setup** | "Stripe is connected." and "Let Rayan's quests come to me" switched on. Runbo is already in her contacts |
-| 2 | **Rayan** (simulator) | **New quest**. Type `An intro to a founder or CEO, for a short chat`, choose **Cash**, amount `20`, tap **Find my person** | The split before the button: "$20.00 CAD → $16.00 CAD Helper / $4.00 CAD Scout" and "Stripe test mode. Not real money." |
-| 3 | **Rayan** | Tap **Hold $20.00 CAD on Stripe's test card** | The live timeline: Scout picked, sent to the Scout |
-| 4 | **Rythm** | Open the **outbox** and find the email to Rythm. Open its `/s/…` link in her Incognito window | The ask, her share, and Runbo picked first, from her own contacts |
-| 5 | **Rythm** | Write one line of vouch, tap **Vouch**, then **Send it for me** | "Sent". Rayan's timeline shows that Rythm vouched and names Runbo |
-| 6 | **Runbo** (Safari) | Refresh the outbox and find the text to Runbo. Open its `/h/…` link | Who referred him, Rythm's own words, his $16.00 share marked as test money |
-| 7 | **Runbo** | **Yes, I'll help** | A PIN box. Rayan's timeline: Runbo said yes |
-| 8 | **Rayan** | **Show check-in code** | A QR code and a 6-digit PIN |
-| 9 | **Runbo** | Type the PIN, tap **Check in** | **It happened** |
-| 10 | **Both** | Tap **It happened** in the app and on Runbo's page | Runbo: "Thank you." The app: the quest completes and **Receipt** appears |
-| 11 | **Runbo** | **Claim your reward**, then **Back to your reward** | His share reads "sent" |
-| 12 | **Rayan** | Open **Receipt** | Rayan → Rythm → Runbo, Rythm's vouch, the check-in, both confirmations, $16.00 and $4.00, each marked test money |
+| 1 | **Liam** (Incognito) | Open `<web>/onboarding`, tap **Continue as Liam**. Under payouts tap **Connect Stripe**, then **Back to your setup** | "Stripe is connected." and "Let Emma's quests come to me" switched on. Sofia is already in his contacts |
+| 2 | **Emma** (simulator) | **New quest**. Type `An intro to a founder or CEO, for a short chat`, choose **Cash**, amount `20`, tap **Find my person** | The split before the button: "$20.00 CAD → $16.00 CAD Helper / $4.00 CAD Scout" and "Stripe test mode. Not real money." |
+| 3 | **Emma** | Tap **Hold $20.00 CAD on Stripe's test card** | The live timeline: Scout picked, sent to the Scout |
+| 4 | **Liam** | Open the **outbox** and find the email to Liam. Open its `/s/…` link in his Incognito window | The ask, his share, and Sofia picked first, from his own contacts |
+| 5 | **Liam** | Write one line of vouch, tap **Vouch**, then **Send it for me** | "Sent". Emma's timeline shows that Liam vouched and names Sofia |
+| 6 | **Sofia** (Safari) | Refresh the outbox and find the text to Sofia. Open its `/h/…` link | Who referred her, Liam's own words, her $16.00 share marked as test money |
+| 7 | **Sofia** | **Yes, I'll help** | A PIN box. Emma's timeline: Sofia said yes |
+| 8 | **Emma** | **Show check-in code** | A QR code and a 6-digit PIN |
+| 9 | **Sofia** | Type the PIN, tap **Check in** | **It happened** |
+| 10 | **Both** | Tap **It happened** in the app and on Sofia's page | Sofia: "Thank you." The app: the quest completes and **Receipt** appears |
+| 11 | **Sofia** | **Claim your reward**, then **Back to your reward** | Her share reads "sent" |
+| 12 | **Emma** | Open **Receipt** | Emma → Liam → Sofia, Liam's vouch, the check-in, both confirmations, $16.00 and $4.00, each marked test money |
 
-The outbox page shows each text and email, newest first, and updates by itself. Each link has **Open** and **Copy link** buttons (copy Runbo's into Safari). Rythm's link arrives by email because the seeded Rythm has no phone number; save one on her setup page and it comes by text instead.
+The outbox page shows each text and email, newest first, and updates by itself. Each link has **Open** and **Copy link** buttons (copy Sofia's into Safari). Liam's link arrives by email because the seeded Liam has no phone number; save one on his setup page and it comes by text instead.
 
 ## Also try
 
-- **Runbo says "Not this time".** The quest goes back to Rythm, who picks someone else.
-- **Rayan cancels** (in the app, **More**, then **Cancel quest**) at any point before it completes. Every link stops working and the hold is released.
-- **Rayan reschedules** after Runbo said yes. Runbo's same link asks him again with the new time.
-- **A real phone as Runbo or Rythm.** A phone on the same Wi-Fi can open the `192.168…` links. Send the link from the outbox to the phone (AirDrop, Messages). Runbo's phone can also scan the QR on the simulator screen instead of typing the PIN.
+- **Sofia says "Not this time".** The quest goes back to Liam, who picks someone else.
+- **Emma cancels** (in the app, **More**, then **Cancel quest**) at any point before it completes. Every link stops working and the hold is released.
+- **Emma reschedules** after Sofia said yes. Sofia's same link asks her again with the new time.
+- **A real phone as Sofia or Liam.** A phone on the same Wi-Fi can open the `192.168…` links. Send the link from the outbox to the phone (AirDrop, Messages). Sofia's phone can also scan the QR on the simulator screen instead of typing the PIN.
 
 ## Don't
 
@@ -88,10 +88,10 @@ Ctrl-C in terminal 1 stops everything and deletes the scratch database. The next
 | Symptom | Fix |
 | -- | -- |
 | `make ios-run` says "No backend at …" | Start `make real-stack` first and use the `API=` URL it printed |
-| The app shows a sign-in screen | Tap **Continue as test persona "demo_rayan"**, or run `make ios-run` again |
+| The app shows a sign-in screen | Tap **Continue as test persona "demo_emma"**, or run `make ios-run` again |
 | No simulator window | Xcode 27 has no Simulator.app: open `/Applications/Xcode.app/Contents/Applications/DeviceHub.app` |
 | A web page looks older than the code | Stop the stack, `rm -rf web/.next`, `make real-stack` |
-| No Xcode | Use the web's run screen as Rayan instead: open `<web>/` in a normal Chrome window. It has the same hold, PIN and receipt |
+| No Xcode | Use the web's run screen as Emma instead: open `<web>/` in a normal Chrome window. It has the same hold, PIN and receipt |
 
 The same run is automated as `make real-rehearsal` (web, 17 checks) and `make ios-ui` (the app's own taps).
 
@@ -106,42 +106,42 @@ make stage-demo        # STAGE_AI=rules make stage-demo for no model at all
 | On screen | Who | What it is |
 | -- | -- | -- |
 | Opening shot | | the website ("You're closer than you think."), in its own window, in front |
-| Left | **Rayan**, the Requester | the **iOS app** on the iPhone 17e simulator, signed in as Rayan |
-| Middle | **Rythm**, the Scout | iPhone 17 simulator: her inbox, then her Scout page |
-| Right | **Runbo**, the Helper | iPhone Air simulator: his inbox, then his Helper page |
+| Left | **Emma**, the Requester | the **iOS app** on the iPhone 17e simulator, signed in as Emma |
+| Middle | **Liam**, the Scout | iPhone 17 simulator: his inbox, then his Scout page |
+| Right | **Sofia**, the Helper | iPhone Air simulator: her inbox, then her Helper page |
 
 What `make stage-demo` sets up:
 - **Everything on 127.0.0.1.** Venue Wi-Fi can't break it.
-- **Rayan's app is built against this stack.** Allow about a minute the first time.
+- **Emma's app is built against this stack.** Allow about a minute the first time.
 - **Texts and emails stay in the local outbox.** Each simulator shows only that person's messages, and a link opens right there.
-- **Stripe is the local stand-in.** Rythm's payouts are connected before the show, so both shares are sent at the end.
+- **Stripe is the local stand-in.** Liam's payouts are connected before the show, so both shares are sent at the end.
 - **No "Stripe test mode", "test money" or "no real bank details" wording** (`TEST_MODE_LABELS=off`) in the app, the pages or the messages, since everyone on screen is us. Say "test money" out loud in the pitch.
 - **The ranking agent is live:** it uses the model and search keys in `.env`. If the network drops, each AI step falls back to its rule.
 
-Arrange the windows once: Rayan left, Rythm middle, Runbo right. Then:
+Arrange the windows once: Emma left, Liam middle, Sofia right. Then:
 
 | # | Who | Tap | The room sees |
 | -- | -- | -- | -- |
 | 0 | Presenter | Open on the website, full screen if you like. Don't type in it. Then switch to the three phones | "You're closer than you think." and the field of faces |
-| Setup | Rythm | **Your OneAway setup** (top of her messages), scroll, then Safari's back arrow | Why she can be asked and where Runbo comes from: her own contacts (Runbo among them), "Let Rayan's quests come to me" switched on, payouts connected |
-| 1 | Rayan | **New quest**, type `I want an intro to a CEO`, **Cash**, `100` | The split before the button: $100.00 → $80.00 Helper / $20.00 Scout |
-| 2 | Rayan | **Find my person**, then **Hold $100.00 CAD** | The money held before anyone is asked. With live AI, about 8 s while the agent picks Rythm, then Runbo, on the live timeline |
-| 3 | Rythm | Her email arrives: **Open Scout link** | Runbo picked first, from her own contacts |
-| 4 | Rythm | Type one line of vouch, **Vouch**, then **Send it for me** | Her words; "Sent". Rayan's timeline: Rythm vouched for Runbo |
-| 5 | Runbo | His text arrives: **Open Helper link**, then **Yes, I'll help** | Who vouched for him and what she said; Rayan's timeline: Runbo said yes |
-| 6 | Rayan, then Runbo | **Show check-in code**; Runbo types the PIN, **Check in** | They met |
-| 7 | Both | **It happened** in Rayan's app and on Runbo's page | Completed |
-| 8 | Runbo | **Claim your reward**, then **Back to your reward** | His share: sent |
-| 9 | Rayan | **Receipt** | Rayan → Rythm → Runbo, her vouch, the split |
+| Setup | Liam | **Your OneAway setup** (top of his messages), scroll, then Safari's back arrow | Why he can be asked and where Sofia comes from: his own contacts (Sofia among them), "Let Emma's quests come to me" switched on, payouts connected |
+| 1 | Emma | **New quest**, type `I want an intro to a CEO`, **Cash**, `100` | The split before the button: $100.00 → $80.00 Helper / $20.00 Scout |
+| 2 | Emma | **Find my person**, then **Hold $100.00 CAD** | The money held before anyone is asked. With live AI, about 8 s while the agent picks Liam, then Sofia, on the live timeline |
+| 3 | Liam | His email arrives: **Open Scout link** | Sofia picked first, from his own contacts |
+| 4 | Liam | Type one line of vouch, **Vouch**, then **Send it for me** | His words; "Sent". Emma's timeline: Liam vouched for Sofia |
+| 5 | Sofia | Her text arrives: **Open Helper link**, then **Yes, I'll help** | Who vouched for her and what he said; Emma's timeline: Sofia said yes |
+| 6 | Emma, then Sofia | **Show check-in code**; Sofia types the PIN, **Check in** | They met |
+| 7 | Both | **It happened** in Emma's app and on Sofia's page | Completed |
+| 8 | Sofia | **Claim your reward**, then **Back to your reward** | Her share: sent |
+| 9 | Emma | **Receipt** | Emma → Liam → Sofia, his vouch, the split |
 
 Don't tap **Not now** or **Cancel quest**: they cancel the quest.
 
-**What to say:** "Three people on three phones: Rayan asks in the app, Rythm vouches from her own contacts, Runbo says yes." The Scout and the Helper are people here (us), not AI.
+**What to say:** "Three people on three phones: Emma asks in the app, Liam vouches from his own contacts, Sofia says yes." The Scout and the Helper are people here (us), not AI.
 
 **Between runs:** Ctrl-C, then `make stage-demo` again for a clean database.
 
 **Automated checks:**
-- `make ios-ui-stage` taps Rayan's app with the labels off: the reward, the split, the one-tap hold, and the quest sent to the Scout, with no test-money wording.
+- `make ios-ui-stage` taps Emma's app with the labels off: the reward, the split, the one-tap hold, and the quest sent to the Scout, with no test-money wording.
 - `cd web && npm run e2e:stage` runs the rest of the flow headless (with the web as the Requester), and checks that no page and no message mentions test money and that each inbox shows only its person's messages.
 
-**If something breaks:** fall back to the agent-stack demo in `submission/demo-runbook.md`.
+**If something breaks:** fall back to the agent-stack demo in `submission/demo-sofiaok.md`.
