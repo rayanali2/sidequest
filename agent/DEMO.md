@@ -25,7 +25,7 @@ The OpenRouter stages have a 6 second budget (`STAGE_TIMEOUT_MS`). The Grok stag
 - Draft Liam's vouch and Sofia's accept line with the draft model (`OPENROUTER_DRAFT_MODEL`, default the structure model).
 
 The helper link uses the LAN address, and the terminal prints that URL as a QR code.
-Then the process waits `SIM_DELAY_MS` (default 3 seconds; the stage sofiaok uses 30). The wait ends the moment a phone accepts.
+Then the process waits `SIM_DELAY_MS` (default 3 seconds; the stage runbook uses 30). The wait ends the moment a phone accepts.
 If the quest is still `NOMINATED`, the model accepts as Sofia and, after another wait, checks in with the PIN.
 A phone that accepts during the first wait keeps the quest and is the Helper: the model does not check in for it, and the run waits for the phone to check in with the PIN. A phone that has opened the link gets `SIM_OPEN_GRACE_MS` more. With no phone, the model accepts and checks in so the requester always reaches the receipt.
 `DEMO_MODE=human` turns the stand-ins off: nothing accepts or checks in until a real phone does, and a wait nobody answers within `HUMAN_TIMEOUT_MS` expires the quest. See `README.md`.

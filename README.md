@@ -247,7 +247,7 @@ The stable stage demo is the `agent/` + `web/` path. The one-command rehearsal c
 cd web && npm run smoke    # or `make smoke` from the repo root
 ```
 
-Google Chrome must be installed. See `submission/demo-sofiaok.md` for the stage setup and `submission/test-evidence.md` for the evidence and risks.
+Google Chrome must be installed. See `submission/demo-runbook.md` for the stage setup and `submission/test-evidence.md` for the evidence and risks.
 
 ## Quest rules the backend enforces
 
