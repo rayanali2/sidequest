@@ -28,16 +28,16 @@ QUIET = {
 
 
 def build_world(t, **quest_fields) -> None:
-    """Rayan asks; Rythm (Runbo, Priya) is the top Scout; Jimmy (Sam) is next."""
+    """Rayan asks; Adarsh (Runbo, Priya) is the top Scout; Jimmy (Sam) is next."""
     t.rayan = User.objects.create(username="rayan", display_name="Rayan", email="rayan@example.com")
-    t.rythm = User.objects.create(username="rythm", display_name="Rythm Panchal", email="rythm@example.com")
+    t.adarsh = User.objects.create(username="adarsh", display_name="Adarsh", email="adarsh@example.com")
     t.jimmy = User.objects.create(username="jimmy", display_name="Jimmy", email="jimmy@example.com")
-    for friend in (t.rythm, t.jimmy):
+    for friend in (t.adarsh, t.jimmy):
         x, y = Friendship.ordered(t.rayan, friend)
         Friendship.objects.create(user_a=x, user_b=y, confirmed_by_a=True, confirmed_by_b=True, status="CONFIRMED")
         RoutingConsent.objects.create(scout=friend, requester=t.rayan, routing_allowed=True)
     t.runbo = Contact.objects.create(
-        owner=t.rythm,
+        owner=t.adarsh,
         source="MANUAL",
         display_name="Runbo Li",
         title="CEO",
@@ -47,7 +47,7 @@ def build_world(t, **quest_fields) -> None:
         tags=["founder"],
     )
     t.priya = Contact.objects.create(
-        owner=t.rythm, source="MANUAL", display_name="Priya", title="Founder", email="priya@example.com"
+        owner=t.adarsh, source="MANUAL", display_name="Priya", title="Founder", email="priya@example.com"
     )
     Contact.objects.create(owner=t.jimmy, source="MANUAL", display_name="Sam", title="CEO", tags=["founder"])
     fields = {
@@ -93,15 +93,15 @@ class HelperCardTests(TestCase):
         self.assertEqual(card["qualifications"], ["Founder or CEO", "Has founded a company"])
         self.assertEqual((card["location"], card["call_link"]), ("Stan HQ", None))
         self.assertIsNone(card["scout"])  # mention_allowed off: "Someone vouched for you"
-        for secret in ("runbo@example.com", "5550101", "example.com/runbo", "rythm@example.com", "rayan@example.com"):
+        for secret in ("runbo@example.com", "5550101", "example.com/runbo", "adarsh@example.com", "rayan@example.com"):
             self.assertNotIn(secret, str(card))
 
     def test_first_open_recorded_once_and_mention_names_scout(self) -> None:
-        RoutingConsent.objects.filter(scout=self.rythm).update(mention_allowed=True)
+        RoutingConsent.objects.filter(scout=self.adarsh).update(mention_allowed=True)
         card = self.client.get(f"/api/helper/{self.token}").json()
         self.client.get(f"/api/helper/{self.token}")
-        self.assertEqual(card["referred_by"], "Rythm Panchal (a friend of Rayan)")
-        self.assertEqual(card["scout"], {"display_name": "Rythm Panchal"})
+        self.assertEqual(card["referred_by"], "Adarsh (a friend of Rayan)")
+        self.assertEqual(card["scout"], {"display_name": "Adarsh"})
         self.assertEqual(Event.objects.filter(type="helper_opened").count(), 1)
 
     def test_unknown_and_expired_links(self) -> None:
@@ -280,7 +280,7 @@ class DeclineTests(TestCase):
         self.assertEqual((self.route.status, self.quest.status), ("PENDING", "SCOUTING"))
         self.assertEqual(self.route.declined_helpers, [self.runbo.pk])
         to, subject, body = send.call_args.args
-        self.assertEqual(to, "rythm@example.com")
+        self.assertEqual(to, "adarsh@example.com")
         self.assertIn("Runbo can't make it", subject)
         self.assertIn("/s/", body)
         suggested = [h["display_name"] for h in scout.scout_card(self.route)["suggested_helpers"]]

@@ -23,7 +23,7 @@ npm run demo
 ```
 
 `npm run demo` checks `demo/scenario.json`, listens on `0.0.0.0`, runs that scenario, and prints the LAN URL plus a terminal QR code for the helper invite.
-The preset cast is Rayan asking for an intro to a CEO, friend Rythm Panchal as the Scout, and Runbo Li (CEO, Magic Hour) as the Helper. Rythm works at Magic Hour too.
+The preset cast is Rayan asking for an intro to a CEO, friend Adarsh as the Scout, and Runbo Li (CEO, Magic Hour) as the Helper. Adarsh works at Magic Hour too.
 Edit those names in the scenario before you show it.
 After the invite is up, the models wait `SIM_DELAY_MS` (default 3 seconds), then accept, wait `SIM_CHECKIN_MS` (default 4 seconds) and check in. A phone that accepts ends the wait at once and becomes the Helper: the model does not check in for it, and the run waits for the phone's PIN (a quest whose phone never checks in expires after `HUMAN_TIMEOUT_MS`). A phone that has only opened the link (`POST /invite/:token/open`) gets `SIM_OPEN_GRACE_MS` (default 20000) more before the model answers.
 `npm start` serves the same API and does not auto-run the scenario.
@@ -191,9 +191,9 @@ There is no approval call between stages.
 CSV columns are `name, role, company, notes, email, phone, linkedin_url, tags, profile_url, x_handle`.
 Tags in a CSV cell are separated with `|`.
 
-The demo seeds Rayan and Rythm Panchal as onboarded users.
-Rayan's contacts include Rythm.
-Rythm's contacts include Runbo Li, the CEO of Magic Hour, with a placeholder email.
+The demo seeds Rayan and Adarsh as onboarded users.
+Rayan's contacts include Adarsh.
+Adarsh's contacts include Runbo Li, the CEO of Magic Hour, with a placeholder email.
 An older database with the previous cast is migrated on boot: the seeded rows are replaced and quests are kept.
 Hop one ranks Rayan's onboarded contacts and picks the Scout.
 Hop two ranks that Scout's own contacts and picks the Helper.

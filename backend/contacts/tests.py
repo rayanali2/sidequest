@@ -29,7 +29,7 @@ class IdentityTests(TestCase):
 
 class ContactTests(TestCase):
     def setUp(self) -> None:
-        self.scout = User.objects.create(username="rythm")
+        self.scout = User.objects.create(username="adarsh")
 
     def test_save_normalizes_and_hashes(self) -> None:
         contact = Contact.objects.create(

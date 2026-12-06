@@ -53,7 +53,7 @@ class GenericCsvTests(TestCase):
 
 class MergeTests(TestCase):
     def setUp(self) -> None:
-        self.scout = User.objects.create(username="rythm")
+        self.scout = User.objects.create(username="adarsh")
 
     def test_google_then_linkedin_merge_with_provenance(self) -> None:
         upsert_records(
@@ -144,7 +144,7 @@ class GoogleImportTests(TestCase):
 
 class ContactsApiTests(TestCase):
     def setUp(self) -> None:
-        self.scout = User.objects.create(username="rythm")
+        self.scout = User.objects.create(username="adarsh")
         self.client.force_login(self.scout)
 
     def test_linkedin_upload_then_summary_and_search(self) -> None:

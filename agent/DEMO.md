@@ -7,9 +7,9 @@ You're closer than you think.
 `demo/scenario.json` is the preset.
 
 Rayan asks for an intro to a CEO.
-The agent picks Rayan's friend Rythm Panchal as the Scout.
-The Helper is Runbo Li, CEO of Magic Hour, named in that file and in Rythm's seeded contacts.
-Rayan knows both, and Rythm works at Magic Hour. Rythm's role is blank and editable in `demo/scenario.json`.
+The agent picks Rayan's friend Adarsh as the Scout.
+The Helper is Runbo Li, CEO of Magic Hour, named in that file and in Adarsh's seeded contacts.
+Rayan knows both, and Adarsh works at Magic Hour. Adarsh's role is blank and editable in `demo/scenario.json`.
 
 ## What is live
 
@@ -22,7 +22,7 @@ The OpenRouter stages have a 6 second budget (`STAGE_TIMEOUT_MS`). The Grok stag
 - Hop one ranks the requester's onboarded contacts and picks the Scout.
 - Hop two ranks that Scout's own contacts and picks the Helper.
 - Grok enriches the Helper's public profile, web search on.
-- Draft Rythm's vouch and Runbo's accept line with the draft model (`OPENROUTER_DRAFT_MODEL`, default the structure model).
+- Draft Adarsh's vouch and Runbo's accept line with the draft model (`OPENROUTER_DRAFT_MODEL`, default the structure model).
 
 The helper link uses the LAN address, and the terminal prints that URL as a QR code.
 Then the process waits `SIM_DELAY_MS` (default 3 seconds; the stage runbook uses 30). The wait ends the moment a phone accepts.
@@ -64,7 +64,7 @@ npm run record-demo
 That command calls OpenRouter and the Grok CLI with `RECORD_TIMEOUT_MS` (default 120000) and overwrites `fixtures/discovery.json`.
 It does not use the 6 second demo budget.
 If Grok returns nobody, the file keeps an empty candidate list and the demo still uses the scenario Helper.
-The fixture shipped here is that case: the `rythmpanchal` search named nobody, and OpenRouter was not set, so `llm` holds the scenario script.
+The fixture shipped here is that case: the `adarsh` search named nobody, and OpenRouter was not set, so `llm` holds the scenario script.
 A successful run replaces the file in one write at the end.
 
 ## Metrics

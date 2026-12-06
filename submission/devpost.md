@@ -38,14 +38,14 @@ For the demo reward, a $20 CAD amount is represented as $16 to the Helper and $4
 
 Demo cast disclosure to verify and paste with the final evidence:
 
-In the demo scenario, Rayan asks for an introduction to a CEO. The route is Rayan → Rythm Panchal, a Magic Hour Scout Rayan knows personally → Runbo Li, CEO of Magic Hour and a Helper Rayan also knows personally. Rythm and Runbo are pre-arranged, consenting participants because a live room demo cannot wait for cold outreach. The routing, signed links, state transitions, check-in, and receipt are real product flow. If Rythm's vouch or Runbo's acceptance does not arrive inside the relevant demo window, OneAway may answer with an AI stand-in in simulated/stand-in mode; a person who scans the Helper QR in that window is the Helper instead, and in agent human mode no stand-in accepts or checks in for the Helper. The demo screens carry no AI or test-money marks, so the video and the live pitch say which steps were stand-ins, and this text says the reward is Stripe test mode. The final submission evidence states exactly which steps were human and which were AI stand-ins.
+In the demo scenario, Rayan asks for an introduction to a CEO. The route is Rayan → Adarsh, a Magic Hour Scout Rayan knows personally → Runbo Li, CEO of Magic Hour and a Helper Rayan also knows personally. Adarsh and Runbo are pre-arranged, consenting participants because a live room demo cannot wait for cold outreach. The routing, signed links, state transitions, check-in, and receipt are real product flow. If Adarsh's vouch or Runbo's acceptance does not arrive inside the relevant demo window, OneAway may answer with an AI stand-in in simulated/stand-in mode; a person who scans the Helper QR in that window is the Helper instead, and in agent human mode no stand-in accepts or checks in for the Helper. The demo screens carry no AI or test-money marks, so the video and the live pitch say which steps were stand-ins, and this text says the reward is Stripe test mode. The final submission evidence states exactly which steps were human and which were AI stand-ins.
 
 Real-test evidence to insert before submission:
 
 - Judged real end-to-end run: `[[FILL: date/time and duration from created to completed]]`
 - Devices used: `[[FILL: exact devices and which browser each used]]`
 - Time from invite/QR appearing to Helper accept: `[[FILL: measured time]]`
-- Human participant steps: `[[FILL: exact steps performed by Rythm Panchal and Runbo Li]]`
+- Human participant steps: `[[FILL: exact steps performed by Adarsh and Runbo Li]]`
 - AI stand-in steps: `[[FILL: exact steps that were AI stand-ins, or “none”]]`
 - Real favor completed: `[[FILL: exactly what the Helper did or what introduction/next step happened]]`
 - Most useful real feedback or next step received: `[[FILL: one concrete sentence or paraphrase, with permission]]`
@@ -56,7 +56,7 @@ Verified rehearsal evidence we can already state:
 
 - `npm run smoke` boots the agent and production web build, drives three browser contexts with real clicks/taps, and passed 13/13 checks in 27.6 seconds on 2026-12-05 (`912e1a2`), including the no-match ask and a check that no AI, simulated or test-money text is on the receipt, the requester screen or the stage view. It passed 8/8 in 34.7 seconds from a fresh clone including the initial build.
 - `npm run smoke:takeover` (a phone that scans the stage QR becomes the Helper and checks in with the PIN; with no phone the stand-in answers) passed 10/10, and `npm run e2e:sound` (the five cues, the green flood on a yes, reduced motion) 4/4.
-- Each preset ask reached its route (CEO: Rythm Panchal → Runbo Li; Designer: Jimmy Chung → Sammy; Video: Rythm Panchal → Nitya) and the pastry-chef ask ended on the no-match line, checked with no model keys, so on the recorded scores.
+- Each preset ask reached its route (CEO: Adarsh → Runbo Li; Designer: Jimmy Chung → Sammy; Video: Adarsh → Nitya) and the pastry-chef ask ended on the no-match line, checked with no model keys, so on the recorded scores.
 - One simulated run with a Stripe test key completed in 16.6 seconds with a 2000 CAD PaymentIntent and two Transfers of 1600 and 400 cents CAD.
 - Four agent human-mode browser-driven runs completed in 28.6–34.7 seconds. They used real clicks/taps in three contexts and no shell/API completion of the Helper flow.
 - A Stripe test-mode run confirmed a 2000 CAD PaymentIntent; one live sandbox check completed in 877 ms. A later run on the agent stack made two test Transfers (1600 and 400 cents CAD) to test connected accounts; evidence in `submission/test-evidence.md`.
@@ -124,7 +124,7 @@ Verified build lessons:
 
 Insert only lessons supported by the judged run:
 
-- `[[FILL: what happened when Rythm Panchal received or was represented on the Scout step]]`
+- `[[FILL: what happened when Adarsh received or was represented on the Scout step]]`
 - `[[FILL: what confused or reassured Runbo Li on the Helper step]]`
 - `[[FILL: whether the reward, specificity, time limit, or personal vouch mattered most in the test]]`
 - `[[FILL: whether naming an AI stand-in increased or reduced trust in the demo]]`

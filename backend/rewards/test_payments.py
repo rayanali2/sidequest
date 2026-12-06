@@ -442,7 +442,7 @@ class HoldBeforeDispatchTests(TestCase):
     def setUp(self) -> None:
         self.stripe = FakeStripe()
         self.stripe.install(self)
-        build_world(self)  # Rythm and Jimmy are eligible Scouts for Rayan
+        build_world(self)  # Adarsh and Jimmy are eligible Scouts for Rayan
         self.quest = Quest.objects.create(
             requester=self.rayan,
             ask="10-minute call with a seed investor",
@@ -469,7 +469,7 @@ class HoldBeforeDispatchTests(TestCase):
         self.assertEqual((self.quest.status, self.quest.run_started_at), ("CREATED", None))
         self.assertFalse(Route.objects.filter(quest=self.quest).exists())
         manual = self.client.post(
-            f"/api/quests/{self.quest.pk}/scout", {"scout_id": self.rythm.pk}, content_type="application/json"
+            f"/api/quests/{self.quest.pk}/scout", {"scout_id": self.adarsh.pk}, content_type="application/json"
         )
         self.assertEqual(manual.status_code, 402)
 

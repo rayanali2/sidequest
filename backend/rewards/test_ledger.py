@@ -56,7 +56,7 @@ class StandInShareTests(TestCase):
         event = Event.objects.get(type="reward_allocated")
         self.assertEqual(
             event.summary,
-            "Reward split (simulated): $16.00 CAD to Runbo. Rythm's $4.00 CAD isn't given or charged: "
+            "Reward split (simulated): $16.00 CAD to Runbo. Adarsh's $4.00 CAD isn't given or charged: "
             "an AI stand-in answered for them.",
         )
         self.assertEqual((event.data["withheld"], event.data["charged_cents"]), (["SCOUT"], 1600))
@@ -90,7 +90,7 @@ class StandInShareTests(TestCase):
         self.assertEqual(ledger.payable_cents(self.quest.pk), 0)  # not completed yet
         with mock.patch("rewards.ledger.settle"):
             self.finish(token)
-        User.objects.filter(pk=self.rythm.pk).update(email="rayan@example.com")  # self-reward: refused
+        User.objects.filter(pk=self.adarsh.pk).update(email="rayan@example.com")  # self-reward: refused
         self.assertEqual(ledger.payable_cents(self.quest.pk), 0)
 
 
@@ -104,11 +104,11 @@ class AllocateTests(TestCase):
         rows = {r.recipient_role: r for r in LedgerEntry.objects.filter(quest=self.quest)}
         self.assertEqual(set(rows), {"HELPER", "SCOUT"})
         self.assertEqual((rows["HELPER"].amount_cents, rows["HELPER"].recipient_contact), (1600, self.runbo))
-        self.assertEqual((rows["SCOUT"].amount_cents, rows["SCOUT"].recipient_user), (400, self.rythm))
+        self.assertEqual((rows["SCOUT"].amount_cents, rows["SCOUT"].recipient_user), (400, self.adarsh))
         self.assertTrue(all(r.simulated and r.status == "ALLOCATED" and r.currency == "CAD" for r in rows.values()))
         self.assertEqual(rows["HELPER"].idempotency_key, f"{self.quest.pk}:HELPER")
         event = Event.objects.get(type="reward_allocated")
-        self.assertIn("$16.00 CAD to Runbo, $4.00 CAD to Rythm", event.summary)
+        self.assertIn("$16.00 CAD to Runbo, $4.00 CAD to Adarsh", event.summary)
         self.assertEqual(
             (event.data["helper_cents"], event.data["scout_cents"], event.data["stand_in"]), (1600, 400, False)
         )
@@ -156,7 +156,7 @@ class VoidTests(TestCase):
         stray = LedgerEntry.objects.create(
             quest=self.quest,
             recipient_role="SCOUT",
-            recipient_user=self.rythm,
+            recipient_user=self.adarsh,
             amount_cents=400,
             currency="CAD",
             idempotency_key=f"{self.quest.pk}:SCOUT",

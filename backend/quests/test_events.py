@@ -37,7 +37,7 @@ class RecordEventTests(TestCase):
                 type="scout_picked",
                 actor="QuestMaster",
                 actor_kind=Event.ActorKind.AI,
-                summary="Picked Rythm; reach her at rythm@example.com",
+                summary="Picked Adarsh; reach him at adarsh@example.com",
                 data={"phone": "+14165550100", "reason": "knows founders"},
             )
             self.assertEqual(received, [])  # nothing announced before commit

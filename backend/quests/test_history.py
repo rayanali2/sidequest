@@ -28,7 +28,7 @@ class HistoryCounterTests(TestCase):
     def test_no_history_changes_nothing(self) -> None:
         self.assertEqual(history.contact_history([self.runbo.contact_hash]), {})
         self.assertEqual(
-            history.scout_history([self.rythm.pk])[self.rythm.pk].as_dict(),
+            history.scout_history([self.adarsh.pk])[self.adarsh.pk].as_dict(),
             {"invited": 1, "accepted": 0, "completed": 0},
         )
         self.assertEqual(history.History().bonus(0.5), 0.0)
@@ -37,7 +37,7 @@ class HistoryCounterTests(TestCase):
     def test_a_completed_quest_counts_for_the_scout_and_the_helper(self) -> None:
         complete(self, pick(self, self.runbo))
         self.assertEqual(
-            history.scout_history([self.rythm.pk])[self.rythm.pk].as_dict(),
+            history.scout_history([self.adarsh.pk])[self.adarsh.pk].as_dict(),
             {"invited": 1, "accepted": 1, "completed": 1},
         )
         runbo = history.contact_history([self.runbo.contact_hash])[self.runbo.contact_hash]
@@ -50,7 +50,7 @@ class HistoryCounterTests(TestCase):
         )
         scout.forward(self.route, channel="COPY", stand_in=True)
         complete(self, result["helper_link"].rsplit("/", 1)[-1])  # the Helper is real, the Scout's vouch isn't
-        self.assertEqual(history.scout_history([self.rythm.pk])[self.rythm.pk].completed, 0)
+        self.assertEqual(history.scout_history([self.adarsh.pk])[self.adarsh.pk].completed, 0)
         self.assertEqual(history.contact_history([self.runbo.contact_hash])[self.runbo.contact_hash].completed, 1)
 
     def test_a_stand_in_yes_doesnt_count_for_the_helper(self) -> None:
@@ -59,12 +59,12 @@ class HistoryCounterTests(TestCase):
         token = pick(self, self.runbo)
         helper.accept_helper(token, actor_kind="STAND_IN")
         self.assertEqual(history.contact_history([self.runbo.contact_hash])[self.runbo.contact_hash].accepted, 0)
-        self.assertEqual(history.scout_history([self.rythm.pk])[self.rythm.pk].accepted, 0)
+        self.assertEqual(history.scout_history([self.adarsh.pk])[self.adarsh.pk].accepted, 0)
 
     def test_test_quests_are_left_out(self) -> None:
         Quest.objects.filter(pk=self.quest.pk).update(is_test=True)
         complete(self, pick(self, self.runbo))
-        self.assertEqual(history.scout_history([self.rythm.pk]), {})
+        self.assertEqual(history.scout_history([self.adarsh.pk]), {})
         self.assertEqual(history.contact_history([self.runbo.contact_hash]), {})
 
     def test_the_same_person_in_two_scouts_contacts_has_one_history(self) -> None:
@@ -81,9 +81,9 @@ class HistoryNudgeTests(TestCase):
 
     def setUp(self) -> None:
         build_world(self)
-        # Two equally good fits in Rythm's contacts: same title and tags as Runbo.
+        # Two equally good fits in Adarsh's contacts: same title and tags as Runbo.
         self.dana = Contact.objects.create(
-            owner=self.rythm,
+            owner=self.adarsh,
             source="MANUAL",
             display_name="Dana Park",
             title="CEO",
@@ -103,7 +103,7 @@ class HistoryNudgeTests(TestCase):
         best = ranking["scouts"][0]["helpers"][0]
         self.assertEqual(best["contact_id"], self.dana.pk)
         self.assertTrue(best["reason"].endswith("Completed 1 of 1 past quest."))
-        self.assertEqual(ranking["scouts"][0]["scout_id"], self.rythm.pk)
+        self.assertEqual(ranking["scouts"][0]["scout_id"], self.adarsh.pk)
         self.assertIn("Completed 1 of 1 past quest.", ranking["scouts"][0]["reason"])
 
     def test_a_better_fit_still_wins_over_a_good_record(self) -> None:
@@ -112,7 +112,7 @@ class HistoryNudgeTests(TestCase):
 
     def test_a_record_never_makes_a_non_match_a_match(self) -> None:
         chef = Contact.objects.create(
-            owner=self.rythm, source="MANUAL", display_name="Zed", title="Chef", email="zed@example.com"
+            owner=self.adarsh, source="MANUAL", display_name="Zed", title="Chef", email="zed@example.com"
         )
         complete(self, pick(self, chef))
         quest = new_quest(self)

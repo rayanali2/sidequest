@@ -22,7 +22,7 @@
     "position": 0,
     "ranked": [
      {
-      "display_name": "Rythm Panchal",
+      "display_name": "Adarsh",
       "id": 2,
       "reason": "2 contact(s) match the ask."
      },
@@ -34,7 +34,7 @@
     ],
     "reason": "2 contact(s) match the ask.",
     "scout": {
-     "display_name": "Rythm Panchal",
+     "display_name": "Adarsh",
      "id": 2,
      "photo_url": null
     },
@@ -43,7 +43,7 @@
    "id": 2,
    "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "521e94e8-4e45-4285-9559-f6297c587403",
-   "summary": "Rythm Panchal picked as Scout.",
+   "summary": "Adarsh picked as Scout.",
    "timestamp": "2026-12-05T17:16:55.523073Z",
    "type": "scout_picked"
   },
@@ -64,7 +64,7 @@
    "id": 3,
    "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "521e94e8-4e45-4285-9559-f6297c587403",
-   "summary": "Sent to Rythm Panchal by link.",
+   "summary": "Sent to Adarsh by link.",
    "timestamp": "2026-12-05T17:16:55.523404Z",
    "type": "dispatched"
   },
@@ -114,7 +114,7 @@
    "type": "vouch_checked"
   },
   {
-   "actor": "Rythm Panchal",
+   "actor": "Adarsh",
    "actor_kind": "HUMAN",
    "data": {
     "from": "PENDING",
@@ -131,12 +131,12 @@
    "id": 11,
    "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "521e94e8-4e45-4285-9559-f6297c587403",
-   "summary": "Rythm Panchal vouched for Runbo Li.",
+   "summary": "Adarsh vouched for Runbo Li.",
    "timestamp": "2026-12-05T17:16:55.543457Z",
    "type": "route_vouched"
   },
   {
-   "actor": "Rythm Panchal",
+   "actor": "Adarsh",
    "actor_kind": "HUMAN",
    "data": {
     "from": "SCOUTING",
@@ -150,7 +150,7 @@
    "type": "quest_vouched"
   },
   {
-   "actor": "Rythm Panchal",
+   "actor": "Adarsh",
    "actor_kind": "HUMAN",
    "data": {
     "channel": "COPY",
@@ -339,7 +339,7 @@
    "id": 24,
    "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "",
-   "summary": "Reward split (simulated): $16.00 CAD to Runbo, $4.00 CAD to Rythm.",
+   "summary": "Reward split (simulated): $16.00 CAD to Runbo, $4.00 CAD to Adarsh.",
    "timestamp": "2026-12-05T17:16:55.564542Z",
    "type": "reward_allocated"
   },
@@ -383,7 +383,7 @@
    "id": 27,
    "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "",
-   "summary": "Rayan asked, Rythm vouched for Runbo, and both confirmed it happened in 1 min. $16.00 CAD Helper / $4.00 CAD Scout (simulated).",
+   "summary": "Rayan asked, Adarsh vouched for Runbo, and both confirmed it happened in 1 min. $16.00 CAD Helper / $4.00 CAD Scout (simulated).",
    "timestamp": "2026-12-05T17:16:55.573721Z",
    "type": "outcome_summary"
   }

@@ -33,7 +33,7 @@ class PollingTests(TestCase):
         self.token = viewer_token(self.quest)
         transition(self.quest.pk, Quest.Status.SCOUTING, **SYSTEM)
         record_event(
-            quest=self.quest, type="scout_picked", actor="QuestMaster", actor_kind="AI", summary="Picked Rythm"
+            quest=self.quest, type="scout_picked", actor="QuestMaster", actor_kind="AI", summary="Picked Adarsh"
         )
 
     def url(self, **params) -> str:

@@ -11,7 +11,7 @@ const stages = (frames) => frames.map((frame) => (frame.event === "end" ? `end:$
 const find = (frames, stage) => frames.find((frame) => frame.data.stage === stage);
 
 const untilAccepted = () => [
-  ev("scout_picked", { scout: { display_name: "Rythm Panchal" } }),
+  ev("scout_picked", { scout: { display_name: "Adarsh" } }),
   ev("route_vouched", { helper: { display_name: "Runbo Li", title: "CEO", company: "Magic Hour" }, helper_choice: "SUGGESTED" }),
   ev("invite_sent", { channel: "COPY" }),
   ev("route_accepted", { helper: { display_name: "Runbo Li" } }),
@@ -27,7 +27,7 @@ test("the Helper is named from the Scout's vouch on", () => {
 });
 
 test("a log from before names were sent still reads as 'Helper'", () => {
-  const { frames } = run([ev("scout_picked", { scout: { display_name: "Rythm Panchal" } }), ev("route_vouched", { helper: { title: "CEO" } })]);
+  const { frames } = run([ev("scout_picked", { scout: { display_name: "Adarsh" } }), ev("route_vouched", { helper: { title: "CEO" } })]);
   assert.equal(find(frames, "helpers").data.evidence.chosen.name, "Helper");
 });
 
@@ -94,7 +94,7 @@ test("with a card hold that is released (no share earned), the run ends without 
 
 test("a second Scout after a decline is named from then on and the screen is told", () => {
   const picked = (name) => ev("scout_picked", { scout: { display_name: name } });
-  const { frames, translator } = run([ev("quest_created"), ev("quest_scouting"), picked("Rythm Panchal")]);
+  const { frames, translator } = run([ev("quest_created"), ev("quest_scouting"), picked("Adarsh")]);
   assert.deepEqual(stages(frames), ["scouts"]);
   const next = [ev("route_declined"), picked("Jimmy"), picked("Jimmy")].flatMap((event) => translator.push(event));
   assert.deepEqual(stages(next), ["reroute"]); // once, and no second "scouts" step

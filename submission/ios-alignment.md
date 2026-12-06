@@ -94,7 +94,7 @@ Data note: the API gives the app no photo for the Scout or Helper on a quest (`M
 **Home** (`HomeView.swift`). This becomes the web's first screen, not a list.
 - Remove the large title and the toolbar. Wordmark top-left; one quiet account control top-right that opens Friends and Sign out.
 - The centre of the screen is the tagline, "You're closer than you think." (Sans 500 at 19, muted, the last three words in accent), over the composer line: Newsreader 43, placeholder at 46% bone, a 1 pt `OA.controlEdge` rule underneath that fills with accent from the left over 1.1 s on focus, and a 52 pt accent circle with an arrow that appears only once there is text. Sit it in the lower half so the thumb reaches it.
-- Past quests go below as plain lines: the ask in Newsreader 21, one muted fact under it ("Runbo said yes", "Waiting for Rythm", "Cancelled"). No chip, no reward label, no disclosure chevron. Hairlines between them.
+- Past quests go below as plain lines: the ask in Newsreader 21, one muted fact under it ("Runbo said yes", "Waiting for Adarsh", "Cancelled"). No chip, no reward label, no disclosure chevron. Hairlines between them.
 - Optional and last: a still field of faces behind the composer, your friends' faces among them. Ship without it first.
 
 **New quest** (`NewQuestView.swift`). Delete as a separate form. The composer on Home is the new-quest screen. Send starts the quest with defaults, as the web does. Reward, place and time move to one quiet link under the line, "Add a reward or a time", opening a short sheet built from the same row style as the Helper page's detail list (label left, value right, hairlines; `globals.css:341-354`). Replace the segmented control with three quiet outlined pills. The split is one line beside the amount.
@@ -102,8 +102,8 @@ Data note: the API gives the app no photo for the Scout or Helper on a quest (`M
 **Quest** (`QuestView.swift`). The biggest change. Top to bottom:
 1. The headline for the current state, 39 pt, replacing the nav title, the status pill and the countdown label: "Finding a Scout.", "Asking Runbo.", "Runbo said yes.", "Checking in.", and for endings "No one answered in time.", "Quest cancelled."
 2. The route: you, the Scout, the Helper. Empty dashed rings until each is known. The line draws as each hop is reached.
-3. One line under it. Before the yes: the ask, in muted Sans 19. After the yes: the Helper's or Scout's words in serif italic 20 with quote marks. A deadline, if any, is a single muted line ("Rythm has 2 min"), no icon.
-4. One action pinned at the bottom, and only the one that applies now: "Send Rythm their link", "Show check-in code", "It happened", "Receipt". Everything else goes behind a single quiet "More" link (reschedule, cancel).
+3. One line under it. Before the yes: the ask, in muted Sans 19. After the yes: the Helper's or Scout's words in serif italic 20 with quote marks. A deadline, if any, is a single muted line ("Adarsh has 2 min"), no icon.
+4. One action pinned at the bottom, and only the one that applies now: "Send Adarsh their link", "Show check-in code", "It happened", "Receipt". Everything else goes behind a single quiet "More" link (reschedule, cancel).
 5. The timeline is removed from this screen. Put the full log behind "More" as "What happened", for anyone who wants it. In it, bullets are `OA.controlEdge`; only the yes row is accent.
 6. The stand-in mark is the web's (`web/components/stand-in.tsx`): the word "AI" in Sans 600 at 11 pt, tracked 0.04 em, a 1 pt `OA.controlEdge` capsule, muted ink, with the accessibility label "AI stand-in". One per line it applies to.
 
@@ -137,7 +137,7 @@ Remove the status pill, every section header, the "What happened" timestamps blo
 
 - **UI tests will break and must be updated in the same PR.** `ios/OneAwayUITests/` finds elements by labels this spec removes: `staticTexts["Timeline"]`, `["Scout picked"]`, `["Sent to the Scout"]`, `["Helper accepted"]`, `["Reward split"]`, `["Path"]`, `["Finding a Scout"]`, `["AI stand-in"]`, `navigationBars["Hi, Pat"]`, `buttons["Cash"]`, `buttons["New quest"]`, `textFields["20"]`, and the split and reward strings. Keep the button words the tests and users rely on where they still exist ("Find my person" may stay as the accessibility label of the arrow, "It happened", "Show check-in code", "Receipt", "Invite a friend", "Enter a card"), keep `accessibilityIdentifier("checkin-pin")` and the "Check-in QR code" label, and give the route and headline stable identifiers for the tests to read.
 - No behaviour changes: the same API calls, the same states, the same Stripe flow, the same deep links.
-- Dynamic Type still scales every style; VoiceOver reads the headline, then the route as "You, Rythm, Runbo", then the action.
+- Dynamic Type still scales every style; VoiceOver reads the headline, then the route as "You, Adarsh, Runbo", then the action.
 - Do not edit `web/`. If the web changes a token, change `Theme.swift` to match and say so in the PR.
 
 ### 3.7 Done means

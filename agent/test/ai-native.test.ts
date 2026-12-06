@@ -93,7 +93,7 @@ function completedQuest(db: ReturnType<typeof openDatabase>) {
     db,
     quest.id,
     {
-      scout_json: JSON.stringify({ name: "Rythm Panchal" }),
+      scout_json: JSON.stringify({ name: "Adarsh" }),
       helper_json: JSON.stringify({ name: "Runbo Li" }),
       step: "completed",
     },
@@ -110,21 +110,21 @@ test("the outcome sentence comes from the model once, and from a template when t
   const llm: LlmRunner = {
     complete: async (request) => {
       prompts.push(request);
-      return JSON.stringify({ summary: "Rythm Panchal got Rayan to Runbo Li, and the CAD 20 split paid Runbo 16 and Rythm 4." });
+      return JSON.stringify({ summary: "Adarsh got Rayan to Runbo Li, and the CAD 20 split paid Runbo 16 and Adarsh 4." });
     },
   };
   await summarizeOutcome(db, env, id, llm);
   await summarizeOutcome(db, env, id, llm);
   const summaries = listEvents(db, id).filter((event) => event.stage === "summary");
   assert.equal(summaries.length, 1);
-  assert.match(summaries[0].summary, /Rythm Panchal got Rayan/);
+  assert.match(summaries[0].summary, /Adarsh got Rayan/);
   assert.equal((summaries[0].evidence as { acts: { live: boolean }[] }).acts[0].live, true);
   assert.equal(prompts.length, 1);
 
   const second = completedQuest(db);
   await summarizeOutcome(db, env, second, { complete: () => Promise.reject(new Error("down")) });
   const fallback = listEvents(db, second).find((event) => event.stage === "summary");
-  assert.equal(fallback?.summary, fallbackOutcome({ requester: "the requester", scout: "Rythm Panchal", helper: "Runbo Li", helper_pay: "16.00 CAD", scout_pay: "4.00 CAD" }));
+  assert.equal(fallback?.summary, fallbackOutcome({ requester: "the requester", scout: "Adarsh", helper: "Runbo Li", helper_pay: "16.00 CAD", scout_pay: "4.00 CAD" }));
   assert.equal((fallback?.evidence as { acts: { live: boolean }[] }).acts[0].live, false);
 });
 

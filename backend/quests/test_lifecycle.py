@@ -33,14 +33,14 @@ class CancelTests(TestCase):
         self.assertEqual(Route.objects.get(pk=self.route.pk).status, Route.Status.EXPIRED)
         self.assertFalse(Invite.objects.filter(route__quest=self.quest, revoked_at__isnull=True).exists())
         self.assertEqual(self.client.get(f"/api/helper/{token}").json()["status"], "CANCELLED")
-        self.assertEqual({c.args[0] for c in send.call_args_list}, {"rythm@example.com", "runbo@example.com"})
+        self.assertEqual({c.args[0] for c in send.call_args_list}, {"adarsh@example.com", "runbo@example.com"})
         self.assertEqual(Event.objects.get(type="notified").data["told"], ["SCOUT", "HELPER"])
         self.assertEqual(Event.objects.get(type="reward_voided").summary, "No reward paid: the quest was cancelled.")
 
     def test_helper_not_told_before_they_got_the_link(self) -> None:
         with mock.patch("quests.lifecycle.send_email", return_value=SENT) as send:
             self.cancel()
-        self.assertEqual([c.args[0] for c in send.call_args_list], ["rythm@example.com"])
+        self.assertEqual([c.args[0] for c in send.call_args_list], ["adarsh@example.com"])
 
     def test_cancel_twice_is_a_no_op_and_completed_cannot_cancel(self) -> None:
         self.cancel()
@@ -80,7 +80,7 @@ class RescheduleTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()["location"], "Stan HQ, 2nd floor")
         self.assertEqual(Event.objects.get(type="rescheduled").data["changed"], ["location", "window_start"])
-        self.assertEqual([c.args[0] for c in send.call_args_list], ["rythm@example.com"])
+        self.assertEqual([c.args[0] for c in send.call_args_list], ["adarsh@example.com"])
 
     def test_after_accept_the_helper_must_accept_the_new_time(self) -> None:
         token = pick(self, self.runbo)
@@ -129,7 +129,7 @@ class ScoutLinkTests(TestCase):
         build_world(self)
         self.client.force_login(self.rayan)
         result = self.client.post(f"/api/quests/{self.quest.pk}/scout-link").json()
-        self.assertEqual(result["scout"]["display_name"], "Rythm Panchal")
+        self.assertEqual(result["scout"]["display_name"], "Adarsh")
         token = result["scout_link"].rsplit("/", 1)[-1]
         self.assertEqual(self.client.get(f"/api/scout/{token}").json()["status"], "OPEN")
         pick(self, self.runbo)  # forwarded: the Scout is done

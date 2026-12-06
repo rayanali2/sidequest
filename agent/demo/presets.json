@@ -4,11 +4,11 @@
     {
       "id": "ceo",
       "ask": "I want an intro to a CEO",
-      "scout": "Rythm Panchal",
+      "scout": "Adarsh",
       "helper": "Runbo Li",
       "structured": { "summary": "An introduction to a CEO.", "skills_needed": ["CEO introduction"], "constraints": [] },
       "scout_scores": [
-        { "name": "Rythm Panchal", "score": 90, "reason": "Works beside Runbo Li, the CEO of Magic Hour." },
+        { "name": "Adarsh", "score": 90, "reason": "Works beside Runbo Li, the CEO of Magic Hour." },
         { "name": "Jimmy Chung", "score": 12, "reason": "No CEO among the people Jimmy can introduce." }
       ],
       "helper_scores": [
@@ -27,7 +27,7 @@
       "structured": { "summary": "A designer to review a landing page.", "skills_needed": ["product design", "landing page review"], "constraints": [] },
       "scout_scores": [
         { "name": "Jimmy Chung", "score": 88, "reason": "Knows Sammy, a product designer who works on landing pages." },
-        { "name": "Rythm Panchal", "score": 18, "reason": "Knows a CEO, a videographer and an investor, not a designer." }
+        { "name": "Adarsh", "score": 18, "reason": "Knows a CEO, a videographer and an investor, not a designer." }
       ],
       "helper_scores": [
         { "name": "Sammy", "score": 94, "reason": "Product designer who designs landing pages." },
@@ -40,11 +40,11 @@
     {
       "id": "video",
       "ask": "I need someone to film a short product video",
-      "scout": "Rythm Panchal",
+      "scout": "Adarsh",
       "helper": "Nitya",
       "structured": { "summary": "Someone to film a short product video.", "skills_needed": ["video production"], "constraints": [] },
       "scout_scores": [
-        { "name": "Rythm Panchal", "score": 84, "reason": "Works in AI video and knows Nitya, a videographer." },
+        { "name": "Adarsh", "score": 84, "reason": "Works in AI video and knows Nitya, a videographer." },
         { "name": "Jimmy Chung", "score": 16, "reason": "Knows a designer and an engineer, not a videographer." }
       ],
       "helper_scores": [
@@ -62,7 +62,7 @@
       "helper": "",
       "structured": { "summary": "A pastry chef for a wedding.", "skills_needed": ["pastry chef", "catering"], "constraints": [] },
       "scout_scores": [
-        { "name": "Rythm Panchal", "score": 8, "reason": "Nobody Rythm knows bakes or caters." },
+        { "name": "Adarsh", "score": 8, "reason": "Nobody Adarsh knows bakes or caters." },
         { "name": "Jimmy Chung", "score": 8, "reason": "Nobody Jimmy knows bakes or caters." }
       ],
       "helper_scores": [

@@ -172,7 +172,7 @@ try {
   check("receipt shows a split", /\$\d+\.\d\d/.test(text), text.replace(/\s+/g, " ").slice(0, 160));
   // The receipt is the backend's own record of this quest, not values carried in the link.
   check("receipt is read from the backend by quest id", /\/receipt\?quest=q_[0-9a-f]{16}$/.test(requester.url()), requester.url());
-  check("receipt names the real Scout and the Helper they picked", text.includes("Rythm Panchal") && text.includes(pickedHelper), pickedHelper);
+  check("receipt names the real Scout and the Helper they picked", text.includes("Adarsh") && text.includes(pickedHelper), pickedHelper);
   check("receipt shows the Scout's own vouch", text.includes("Great at this, and he owes me one."));
   check("receipt shows the check-in and both confirmations", /Checked in \(PIN\)/.test(text) && (text.match(/confirmed/g) ?? []).length >= 2);
   check("receipt marks every amount as test money", (text.match(/test money/gi) ?? []).length >= 3);

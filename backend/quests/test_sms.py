@@ -117,7 +117,7 @@ class SmsInTheLoopTests(TestCase):
         self.assertTrue(text.startswith("A friend of Rayan referred you for Rayan's request: "))
         self.assertIn("$16.00 CAD for you (Stripe test mode).", text)
         self.assertRegex(text, r"Details, accept or opt out: http\S+/h/\S+$")  # the link is last and whole
-        self.assertNotIn("Rythm", text)  # mention_allowed is off
+        self.assertNotIn("Adarsh", text)  # mention_allowed is off
         self.assertLess(len(text), 320 - len("Sent from your Twilio trial account - "))
         sent = Event.objects.get(type="invite_sent")
         self.assertEqual((sent.data["sent_by"], sent.data["message_id"]), ("SMS", "SM123"))
@@ -128,9 +128,9 @@ class SmsInTheLoopTests(TestCase):
         Route.objects.filter(pk=self.route.pk).update(helper_contact=self.runbo, vouch="fits")
         route = Route.objects.select_related("quest__requester", "scout", "helper_contact").get(pk=self.route.pk)
         self.assertTrue(emails.helper_sms(route, "L", stand_in=True).startswith("AI stand-in for a friend of Rayan: "))
-        RoutingConsent.objects.filter(scout=self.rythm).update(mention_allowed=True)
+        RoutingConsent.objects.filter(scout=self.adarsh).update(mention_allowed=True)
         named = emails.helper_sms(route, "L", stand_in=True)
-        self.assertTrue(named.startswith("AI stand-in for Rythm: Rythm Panchal (a friend of Rayan) referred you"))
+        self.assertTrue(named.startswith("AI stand-in for Adarsh: Adarsh (a friend of Rayan) referred you"))
 
     def test_the_ask_ends_with_one_stop_whether_or_not_it_had_one(self) -> None:
         Route.objects.filter(pk=self.route.pk).update(helper_contact=self.runbo, vouch="fits")
@@ -173,7 +173,7 @@ class SmsInTheLoopTests(TestCase):
 
 class MyPhoneTests(TestCase):
     def test_phone_is_normalized_validated_and_private(self) -> None:
-        user = User.objects.create(username="rythm", display_name="Rythm")
+        user = User.objects.create(username="adarsh", display_name="Adarsh")
         self.client.force_login(user)
         saved = self.client.patch("/api/me", {"phone": "416-555-0101"}, content_type="application/json")
         self.assertEqual(saved.json()["phone"], "+14165550101")

@@ -36,10 +36,10 @@ def profile_model(**overrides) -> TestModel:
 @override_settings(**SEARCH_ON, QUEST_RUN_INLINE=True)
 class EnrichmentTests(TestCase):
     def setUp(self) -> None:
-        self.rythm = User.objects.create(username="rythm", display_name="Rythm", enrichment_allowed=True)
+        self.adarsh = User.objects.create(username="adarsh", display_name="Adarsh", enrichment_allowed=True)
         self.no_consent = User.objects.create(username="sam", display_name="Sam", enrichment_allowed=False)
         self.runbo = Contact.objects.create(
-            owner=self.rythm,
+            owner=self.adarsh,
             source="MANUAL",
             display_name="Runbo Li",
             title="CEO",
@@ -47,10 +47,10 @@ class EnrichmentTests(TestCase):
             email="runbo@stan.store",
         )
         self.gmail_only = Contact.objects.create(
-            owner=self.rythm, source="MANUAL", display_name="Priya Shah", email="priya@gmail.com"
+            owner=self.adarsh, source="MANUAL", display_name="Priya Shah", email="priya@gmail.com"
         )
         self.blocked = Contact.objects.create(
-            owner=self.rythm, source="MANUAL", display_name="Ada Lovelace", company="Acme", email="ada@acme.io"
+            owner=self.adarsh, source="MANUAL", display_name="Ada Lovelace", company="Acme", email="ada@acme.io"
         )
         Suppression.suppress("ada@acme.io", None)
         self.others = Contact.objects.create(
@@ -120,7 +120,7 @@ class EnrichmentTests(TestCase):
     def test_search_off_does_nothing(self) -> None:
         with override_settings(EXA_API_KEY=""):
             self.assertEqual(enrichment.run_batch(), {"status": "search_off"})
-            self.assertFalse(enrichment.start(self.rythm))
+            self.assertFalse(enrichment.start(self.adarsh))
         self.search.assert_not_called()
 
     def test_low_confidence_profiles_never_count_as_evidence(self) -> None:
@@ -133,16 +133,16 @@ class EnrichmentTests(TestCase):
         self.assertEqual(_contact_card(self.runbo, full=True)["profile_summary"], "unknown")  # ...never as fact
 
     def test_turning_consent_on_starts_it_and_off_deletes_profiles(self) -> None:
-        set_enrichment_allowed(self.rythm, False)
+        set_enrichment_allowed(self.adarsh, False)
         with use_model(profile_model()):
-            set_enrichment_allowed(self.rythm, True)
+            set_enrichment_allowed(self.adarsh, True)
         self.assertIsNotNone(Contact.objects.get(pk=self.runbo.pk).public_profile)
-        set_enrichment_allowed(self.rythm, False)
+        set_enrichment_allowed(self.adarsh, False)
         self.assertIsNone(Contact.objects.get(pk=self.runbo.pk).public_profile)
 
     def test_the_scout_sees_their_own_contacts_sources(self) -> None:
         with use_model(profile_model()):
             enrichment.enrich_contact(self.runbo)
-        self.client.force_login(self.rythm)
+        self.client.force_login(self.adarsh)
         listed = {c["display_name"]: c for c in self.client.get("/api/contacts").json()}
         self.assertEqual(listed["Runbo Li"]["public_profile"]["sources"][0]["url"], STAN["url"])

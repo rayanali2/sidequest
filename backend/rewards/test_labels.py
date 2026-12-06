@@ -32,7 +32,7 @@ class LabelsOff(TestCase):
 class LabelsOffMoneyTests(PayoutsBase, LabelsOff):
     def test_a_paid_quest_says_nothing_about_test_money_anywhere(self) -> None:
         ready_account(self, self.stripe, contact=self.runbo)
-        ready_account(self, self.stripe, user=self.rythm)
+        ready_account(self, self.stripe, user=self.adarsh)
         complete(self, self.token)
         events = Event.objects.filter(quest=self.quest).exclude(type__in=["ai_call", "ai_fallback_used"])
         for summary in events.values_list("summary", flat=True):
@@ -43,7 +43,7 @@ class LabelsOffMoneyTests(PayoutsBase, LabelsOff):
         )
         self.assertEqual(
             set(Event.objects.filter(quest=self.quest, type="reward_transferred").values_list("summary", flat=True)),
-            {"$16.00 CAD sent to Runbo.", "$4.00 CAD sent to Rythm."},
+            {"$16.00 CAD sent to Runbo.", "$4.00 CAD sent to Adarsh."},
         )
         self.client.force_login(self.rayan)
         quest = self.client.get(f"/api/quests/{self.quest.pk}").json()
@@ -64,14 +64,14 @@ class LabelsOffMoneyTests(PayoutsBase, LabelsOff):
         self.assertEqual(
             [e.summary for e in waiting],
             [
+                "Adarsh's $4.00 CAD is waiting until they connect Stripe in the app.",
                 "Runbo's $16.00 CAD is waiting until they connect Stripe from their link.",
-                "Rythm's $4.00 CAD is waiting until they connect Stripe in the app.",
             ],
         )
         _, _, body = self.mail.call_args.args
         self.assertIn("Your $16.00 CAD share is waiting. Claim it here:\n", body)
         self.assertClean(body)
-        self.client.force_login(self.rythm)
+        self.client.force_login(self.adarsh)
         self.assertEqual(self.client.get("/api/me/payouts").json()["label"], "")
 
     def test_cancelling_releases_the_hold_in_plain_words(self) -> None:
@@ -97,7 +97,7 @@ class LabelsOffMessageTests(LabelsOff):
 
     def test_texts_and_emails_name_the_share_without_test_mode(self) -> None:
         until = timezone.now() + timedelta(hours=48)
-        scout_mail = emails.scout_email(self.quest, self.rythm, "https://x/s/t", until)
+        scout_mail = emails.scout_email(self.quest, self.adarsh, "https://x/s/t", until)
         helper_mail = emails.helper_invite(self.route, "https://x/h/t", until)
         for text in (scout_mail.text, helper_mail.text):
             self.assertClean(text)

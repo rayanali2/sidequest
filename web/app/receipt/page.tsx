@@ -44,7 +44,7 @@ export default async function ReceiptPage({
   const ask = cleanAsk(params.ask) || sampleAsk;
   const requester = cleanAsk(params.from) || "Rayan";
   const helper = cleanAsk(params.helper) || "Runbo Li";
-  const scout = cleanAsk(params.scout) || "Rythm Panchal";
+  const scout = cleanAsk(params.scout) || "Adarsh";
   const took = queryCents(params.took, 0);
   // How long each hop took, in seconds: the Scout named, then the Helper named from there.
   const hop1 = queryCents(params.hop1, 0);

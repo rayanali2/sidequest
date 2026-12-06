@@ -61,18 +61,18 @@ test("the model cast accepts once, then a second accept loses", async () => {
     llm: {
       async complete(request) {
         if (request.purpose === "draft") {
-          return JSON.stringify({ vouch: "Rythm Panchal: I can intro Runbo Li.", accept: "Runbo Li: I'm in." });
+          return JSON.stringify({ vouch: "Adarsh: I can intro Runbo Li.", accept: "Runbo Li: I'm in." });
         }
         if (request.purpose === "structure") {
           return JSON.stringify({ summary: "Intro to a VC", skills_needed: ["intro"], constraints: ["Toronto"] });
         }
-        return JSON.stringify({ scores: [{ name: "Rythm Panchal", score: 95, reason: "knows Runbo Li" }] });
+        return JSON.stringify({ scores: [{ name: "Adarsh", score: 95, reason: "knows Runbo Li" }] });
       },
     },
   });
   const done = mustGetQuest(db, quest.id);
   assert.equal(done.status, "COMPLETED");
-  assert.equal(JSON.parse(done.scout_json ?? "{}").name, "Rythm Panchal");
+  assert.equal(JSON.parse(done.scout_json ?? "{}").name, "Adarsh");
   assert.equal(JSON.parse(done.helper_json ?? "{}").name, "Runbo Li");
   const ledger = listLedger(db, quest.id);
   assert.equal(ledger.reduce((sum, row) => sum + row.amount_cents, 0), 2000);

@@ -1,4 +1,4 @@
-// The stage demo (`make stage-demo`), rehearsed headless: Rayan on a laptop, Rythm and Runbo on 390 px phones that
+// The stage demo (`make stage-demo`), rehearsed headless: Rayan on a laptop, Adarsh and Runbo on 390 px phones that
 // read their own inbox page, the same stack the launcher boots (127.0.0.1, TEST_MODE_LABELS=off), but with no model
 // so it runs offline and the same way every time.
 //
@@ -27,32 +27,32 @@ try {
   stack = await bootRealStack({ host: "127.0.0.1", labels: false, liveAI: false });
   const origin = stack.webOrigin;
   const inbox = (to, name) => `${stack.sink}/outbox?to=${encodeURIComponent(to)}&name=${name}`;
-  // As the launcher does: Rythm's payouts connected before the show.
-  const asRythm = { "X-Dev-User": "demo_rythm", "Content-Type": "application/json" };
-  const started = await (await fetch(`${stack.backend}/api/me/payouts`, { method: "POST", headers: asRythm, body: "{}" })).json();
+  // As the launcher does: Adarsh's payouts connected before the show.
+  const asAdarsh = { "X-Dev-User": "demo_adarsh", "Content-Type": "application/json" };
+  const started = await (await fetch(`${stack.backend}/api/me/payouts`, { method: "POST", headers: asAdarsh, body: "{}" })).json();
   await fetch(started.onboarding_url, { redirect: "manual" });
-  const payouts = await (await fetch(`${stack.backend}/api/me/payouts`, { headers: asRythm })).json();
-  check("Rythm's payouts are connected before the show", payouts.status === "READY", payouts.status);
+  const payouts = await (await fetch(`${stack.backend}/api/me/payouts`, { headers: asAdarsh })).json();
+  check("Adarsh's payouts are connected before the show", payouts.status === "READY", payouts.status);
 
   browser = await launch();
   const requester = await (await browser.newContext(laptop)).newPage();
   const scout = await (await browser.newContext({ ...phone })).newPage();
   const helper = await (await browser.newContext({ ...phone })).newPage();
-  await scout.goto(inbox("rythm.demo@example.com", "Rythm") + `&setup=${encodeURIComponent(`${origin}/onboarding?as=demo_rythm`)}`, { waitUntil: "domcontentloaded" });
+  await scout.goto(inbox("adarsh.demo@example.com", "Adarsh") + `&setup=${encodeURIComponent(`${origin}/onboarding?as=demo_adarsh`)}`, { waitUntil: "domcontentloaded" });
   await helper.goto(inbox("+14165550101,runbo.demo@example.com", "Runbo"), { waitUntil: "domcontentloaded" });
-  check("each phone shows its own inbox", (await scout.locator("h1").innerText()) === "Rythm’s messages" && (await helper.locator("h1").innerText()) === "Runbo’s messages");
+  check("each phone shows its own inbox", (await scout.locator("h1").innerText()) === "Adarsh’s messages" && (await helper.locator("h1").innerText()) === "Runbo’s messages");
   clock.lap("stack up");
 
-  // --- The setup beat: from her inbox, Rythm's setup page opens already signed in as her, then back. ---
+  // --- The setup beat: from his inbox, Adarsh's setup page opens already signed in as him, then back. ---
   await scout.getByRole("link", { name: /Your OneAway setup/ }).tap();
   const consent = scout.getByRole("checkbox", { name: /Let Rayan.s quests come to me/ });
   await consent.waitFor({ timeout: 30000 });
-  const setupText = await read(scout, "Rythm's setup");
-  check("Rythm's setup page opens signed in, with her contacts, the consent on and payouts connected",
-    /Signed in as Rythm Panchal/.test(setupText) && (await consent.isChecked()) && /Stripe is connected/.test(setupText),
+  const setupText = await read(scout, "Adarsh's setup");
+  check("Adarsh's setup page opens signed in, with his contacts, the consent on and payouts connected",
+    /Signed in as Adarsh/.test(setupText) && (await consent.isChecked()) && /Stripe is connected/.test(setupText),
     setupText.match(/\d+ contacts?/)?.[0] ?? "");
   await scout.goBack({ waitUntil: "domcontentloaded" });
-  await scout.locator("h1").filter({ hasText: "Rythm’s messages" }).waitFor({ timeout: 10000 });
+  await scout.locator("h1").filter({ hasText: "Adarsh’s messages" }).waitFor({ timeout: 10000 });
   clock.lap("setup beat");
 
   // --- Rayan asks and holds the reward. ---
@@ -72,15 +72,15 @@ try {
   await hold.getByRole("button", { name: "Hold the reward" }).click();
   clock.lap("reward held");
 
-  // --- Rythm's email arrives in her inbox; her link opens her Scout page. ---
+  // --- Adarsh's email arrives in his inbox; his link opens his Scout page. ---
   const openScout = scout.getByRole("link", { name: "Open Scout link" });
   await openScout.waitFor({ timeout: 60000 });
-  await read(scout, "Rythm's inbox");
-  check("Rythm's inbox has only her messages", (await scout.locator("article").count()) === 1);
+  await read(scout, "Adarsh's inbox");
+  check("Adarsh's inbox has only his messages", (await scout.locator("article").count()) === 1);
   await openScout.tap();
   await scout.locator("#vouch").waitFor({ timeout: 30000 });
   const offered = ((await scout.locator('.pick[aria-pressed="true"] .pick-name').textContent()) ?? "").trim();
-  check("Rythm is offered Runbo, from her own contacts", offered === "Runbo Li", offered);
+  check("Adarsh is offered Runbo, from his own contacts", offered === "Runbo Li", offered);
   await read(scout, "Scout page");
   const vouchWords = "Runbo is the person for this, and he will make time for you.";
   await scout.locator("#vouch").fill(vouchWords);
@@ -88,7 +88,7 @@ try {
   await scout.getByRole("button", { name: /Send it for me/ }).tap();
   await scout.getByRole("button", { name: /^Sent/ }).waitFor({ timeout: 30000 });
   await read(scout, "Scout page, sent");
-  clock.lap("Rythm vouched and sent it");
+  clock.lap("Adarsh vouched and sent it");
 
   // --- Runbo's text arrives in his inbox; he says yes, checks in with the PIN, confirms, claims. ---
   const openHelper = helper.getByRole("link", { name: "Open Helper link" });
@@ -97,7 +97,7 @@ try {
   await openHelper.tap();
   const yes = helper.getByRole("button", { name: /Yes, I.ll help/ });
   await yes.waitFor({ timeout: 30000 });
-  check("Runbo sees Rythm's own words", (await read(helper, "Helper page")).includes(vouchWords));
+  check("Runbo sees Adarsh's own words", (await read(helper, "Helper page")).includes(vouchWords));
   await yes.tap();
   await helper.locator("#pin").waitFor({ timeout: 30000 });
   const pin = ((await requester.locator(".pin-code").textContent({ timeout: 60000 })) ?? "").trim();
@@ -130,8 +130,8 @@ try {
     await requester.reload({ waitUntil: "networkidle" });
   }
   const receipt = await read(requester, "receipt");
-  check("the receipt names Rythm and Runbo and Rythm's own vouch", receipt.includes("Rythm Panchal") && receipt.includes("Runbo Li") && receipt.includes(vouchWords));
-  check("the receipt splits the $100: $80 to Runbo, $20 to Rythm", /\$80\.00/.test(receipt) && /\$20\.00/.test(receipt));
+  check("the receipt names Adarsh and Runbo and Adarsh's own vouch", receipt.includes("Adarsh") && receipt.includes("Runbo Li") && receipt.includes(vouchWords));
+  check("the receipt splits the $100: $80 to Runbo, $20 to Adarsh", /\$80\.00/.test(receipt) && /\$20\.00/.test(receipt));
   check("both people were paid by Stripe transfer", /Helper transfer\s*tr_/.test(receipt) && /Scout transfer\s*tr_/.test(receipt));
 
   // --- Nothing anyone read says it was test money. ---

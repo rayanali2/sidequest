@@ -42,14 +42,14 @@ class Ctx:  # minimal RunContext stand-in for calling tools directly
 class RankingFixture(TestCase):
     def setUp(self) -> None:
         self.rayan = User.objects.create(username="rayan", display_name="Rayan", email="rayan@example.com")
-        self.rythm = User.objects.create(
-            username="rythm", display_name="Rythm", email="rythm@example.com", enrichment_allowed=True
+        self.adarsh = User.objects.create(
+            username="adarsh", display_name="Adarsh", email="adarsh@example.com", enrichment_allowed=True
         )
-        x, y = Friendship.ordered(self.rayan, self.rythm)
+        x, y = Friendship.ordered(self.rayan, self.adarsh)
         Friendship.objects.create(user_a=x, user_b=y, confirmed_by_a=True, confirmed_by_b=True, status="CONFIRMED")
-        RoutingConsent.objects.create(scout=self.rythm, requester=self.rayan, routing_allowed=True)
+        RoutingConsent.objects.create(scout=self.adarsh, requester=self.rayan, routing_allowed=True)
         self.runbo = Contact.objects.create(
-            owner=self.rythm,
+            owner=self.adarsh,
             source="MANUAL",
             display_name="Runbo Li",
             title="CEO",
@@ -57,7 +57,7 @@ class RankingFixture(TestCase):
             phone="+14165550101",
             tags=["founder"],
         )
-        self.sam = Contact.objects.create(owner=self.rythm, source="MANUAL", display_name="Sam", title="Engineer")
+        self.sam = Contact.objects.create(owner=self.adarsh, source="MANUAL", display_name="Sam", title="Engineer")
         self.quest = Quest.objects.create(
             requester=self.rayan,
             ask="Intro chat with a founder or CEO",
@@ -67,8 +67,8 @@ class RankingFixture(TestCase):
     def deps(self, **kw) -> RankDeps:
         return RankDeps(
             quest=self.quest,
-            pool={self.rythm.pk: [self.runbo, self.sam]},
-            enrichment_allowed={self.rythm.pk: True},
+            pool={self.adarsh.pk: [self.runbo, self.sam]},
+            enrichment_allowed={self.adarsh.pk: True},
             soft_limit=7,
             **kw,
         )
@@ -80,12 +80,12 @@ class RankingFixture(TestCase):
             "evidence": [{"type": "field", "field": "title", "value": "CEO"}],
             "confidence": "high",
         } | helper
-        return {"scouts": [{"scout_id": self.rythm.pk, "reason": "Knows founders.", "helpers": [pick]}]}
+        return {"scouts": [{"scout_id": self.adarsh.pk, "reason": "Knows founders.", "helpers": [pick]}]}
 
 
 class ToolTests(RankingFixture):
     def test_search_never_returns_email_or_phone_and_stays_in_pool(self) -> None:
-        result = search_contacts(Ctx(self.deps()), self.rythm.pk, "ceo founder")
+        result = search_contacts(Ctx(self.deps()), self.adarsh.pk, "ceo founder")
         top = result["results"][0]
         self.assertEqual(top["contact_id"], self.runbo.pk)
         self.assertNotIn("email", top)
@@ -95,16 +95,16 @@ class ToolTests(RankingFixture):
 
     def test_web_tools_respect_consent_names_and_seen_urls(self) -> None:
         deps = self.deps()
-        deps.enrichment_allowed[self.rythm.pk] = False
+        deps.enrichment_allowed[self.adarsh.pk] = False
         self.assertIn("allowed", web_search(Ctx(deps), self.runbo.pk, "Runbo Li CEO startup")["error"])
-        deps.enrichment_allowed[self.rythm.pk] = True
+        deps.enrichment_allowed[self.adarsh.pk] = True
         self.assertIn("bare names", web_search(Ctx(deps), self.runbo.pk, "Runbo Li")["error"])
         self.assertIn("configured", web_search(Ctx(deps), self.runbo.pk, "Runbo Li CEO startup")["error"])
         self.assertIn("Only pages", fetch_page(Ctx(deps), "https://example.com/x")["error"])
 
     def test_web_search_is_about_one_pool_contact_whose_scout_consented(self) -> None:
         deps = self.deps()
-        deps.enrichment_allowed[self.rythm.pk] = True
+        deps.enrichment_allowed[self.adarsh.pk] = True
         # Not a contact in the pool (e.g. a non-consenting Scout's contact): refused before any search.
         self.assertEqual(web_search(Ctx(deps), 999_999, "Grace Hopper Navy admiral"), {"error": "Not available."})
         # A consenting Scout's contact can't be the pretext for researching someone else.
@@ -119,14 +119,14 @@ class ToolTests(RankingFixture):
     def test_soft_budget_tells_model_to_finish(self) -> None:
         deps = self.deps()
         deps.soft_limit = 1
-        search_contacts(Ctx(deps), self.rythm.pk, "ceo")
-        self.assertIn("Budget reached", search_contacts(Ctx(deps), self.rythm.pk, "ceo")["error"])
+        search_contacts(Ctx(deps), self.adarsh.pk, "ceo")
+        self.assertIn("Budget reached", search_contacts(Ctx(deps), self.adarsh.pk, "ceo")["error"])
 
 
 class RankQuestTests(RankingFixture):
     def test_agent_ranking_validated_merged_and_steps_logged(self) -> None:
         model = scripted(
-            ("search_contacts", {"scout_id": self.rythm.pk, "query": "founder ceo"}), (None, self.good_ranking())
+            ("search_contacts", {"scout_id": self.adarsh.pk, "query": "founder ceo"}), (None, self.good_ranking())
         )
         with use_model(model):
             ranking, used_fallback = rank_quest(self.quest)
@@ -160,7 +160,7 @@ class RankQuestTests(RankingFixture):
     def test_no_model_key_uses_keyword_fallback(self) -> None:
         ranking, used_fallback = rank_quest(self.quest)
         self.assertTrue(used_fallback)
-        self.assertEqual(ranking["scouts"][0]["scout_id"], self.rythm.pk)
+        self.assertEqual(ranking["scouts"][0]["scout_id"], self.adarsh.pk)
 
     def test_nobody_eligible_is_empty_without_calling_model(self) -> None:
         RoutingConsent.objects.update(routing_allowed=False)
@@ -177,7 +177,7 @@ class RunTests(RankingFixture):
         self.quest.refresh_from_db()
         self.assertEqual(self.quest.status, Quest.Status.SCOUTING)
         route = Route.objects.get(quest=self.quest)
-        self.assertEqual(route.scout, self.rythm)
+        self.assertEqual(route.scout, self.adarsh)
         self.assertEqual(route.suggested_contacts[0]["contact_id"], self.runbo.pk)
         self.assertEqual(Event.objects.get(type="scout_picked").actor_kind, "AI")
 
@@ -197,6 +197,6 @@ class RunTests(RankingFixture):
         self.assertTrue(Event.objects.filter(type="ai_fallback_used", data__call="run").exists())
         self.client.force_login(self.rayan)
         pick = self.client.post(
-            f"/api/quests/{self.quest.pk}/scout", {"scout_id": self.rythm.pk}, content_type="application/json"
+            f"/api/quests/{self.quest.pk}/scout", {"scout_id": self.adarsh.pk}, content_type="application/json"
         )
         self.assertEqual(pick.status_code, 201)

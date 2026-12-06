@@ -22,7 +22,7 @@ class EmailTemplateTests(TestCase):
 
     def test_scout_email_has_the_ask_the_labeled_share_and_the_real_expiry(self) -> None:
         invite, _ = mint_invite(self.route, Invite.Role.SCOUT)
-        email = emails.scout_email(self.quest, self.rythm, LINK, invite.expires_at)
+        email = emails.scout_email(self.quest, self.adarsh, LINK, invite.expires_at)
         self.assertEqual(email.subject, "Rayan needs a quick favor. Can you help?")
         self.assertIn("Your share: $4.00 CAD (Stripe test mode, not real money)", email.text)
         self.assertIn(LINK, email.text)
@@ -39,23 +39,23 @@ class EmailTemplateTests(TestCase):
         invite, _ = mint_invite(route, Invite.Role.HELPER)
         quiet = emails.helper_invite(route, LINK, invite.expires_at)
         self.assertEqual(quiet.subject, "A friend of Rayan referred you for Rayan's request")
-        self.assertNotIn("Rythm", quiet.text + quiet.html)
+        self.assertNotIn("Adarsh", quiet.text + quiet.html)
         self.assertIn('"Runbo <b>built</b> two startups"', quiet.text)
         self.assertNotIn("<b>built</b>", quiet.html)
         self.assertIn("Your share: $16.00 CAD (Stripe test mode, not real money)", quiet.text)
         self.assertIn("Don't contact me again", quiet.text)
-        for secret in ("rythm@example.com", "rayan@example.com", "+14165550101"):
+        for secret in ("adarsh@example.com", "rayan@example.com", "+14165550101"):
             self.assertNotIn(secret, quiet.text + quiet.html)
-        RoutingConsent.objects.filter(scout=self.rythm).update(mention_allowed=True)
+        RoutingConsent.objects.filter(scout=self.adarsh).update(mention_allowed=True)
         named = emails.helper_invite(route, LINK, invite.expires_at, stand_in=True)
-        self.assertEqual(named.subject, "Rythm Panchal (a friend of Rayan) referred you for Rayan's request")
-        self.assertIn("Sent by an AI stand-in for Rythm.", named.text)
+        self.assertEqual(named.subject, "Adarsh (a friend of Rayan) referred you for Rayan's request")
+        self.assertIn("Sent by an AI stand-in for Adarsh.", named.text)
 
     def test_free_quest_mentions_no_money(self) -> None:
         Quest.objects.filter(pk=self.quest.pk).update(reward_type="FREE", reward_cents=0)
         quest = Quest.objects.get(pk=self.quest.pk)
         invite, _ = mint_invite(self.route, Invite.Role.SCOUT)
-        self.assertNotIn("$", emails.scout_email(quest, self.rythm, LINK, invite.expires_at).text)
+        self.assertNotIn("$", emails.scout_email(quest, self.adarsh, LINK, invite.expires_at).text)
 
     def test_failed_helper_send_is_recorded_and_falls_back_to_the_link(self) -> None:
         scout.vouch(self.route, contact_id=self.runbo.pk, new_person=None, text="Runbo fits")

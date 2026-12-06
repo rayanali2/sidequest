@@ -1,5 +1,5 @@
 {
-  "note": "Edit requester, contacts, scout_x_handle, and helper. Set photo to a path under web/public/people/ (empty draws a monogram). Rythm Panchal's role is left blank to edit. The Samir Adeyemi and Helen Ward rows are placeholders. The network rows are other people Rayan knows (Nitya and Jay through Rythm, Jack and Sammy through Jimmy Chung), so the agent ranks the Helper against them. First names and a plausible demo role, nothing else claimed.",
+  "note": "Edit requester, contacts, scout_x_handle, and helper. Set photo to a path under web/public/people/ (empty draws a monogram). Adarsh has no photo yet (a monogram is drawn), and Rythm Panchal is an ordinary contact. The Samir Adeyemi and Helen Ward rows are placeholders. The network rows are other people Rayan knows (Nitya and Jay through Adarsh, Jack and Sammy through Jimmy Chung), so the agent ranks the Helper against them. First names and a plausible demo role, nothing else claimed.",
   "requester": {
     "name": "Rayan",
     "photo": "/people/rayan.jpg"
@@ -11,16 +11,26 @@
     "reward": 20,
     "currency": "CAD"
   },
-  "scout_x_handle": "rythmpanchal",
+  "scout_x_handle": "adarsh",
   "contacts": [
+    {
+      "name": "Adarsh",
+      "role": "software engineer",
+      "company": "Magic Hour",
+      "notes": "Rayan knows Adarsh personally. Adarsh is a software engineer at Magic Hour, where Runbo Li is the CEO.",
+      "profile_url": "",
+      "channel": "sms",
+      "x_handle": "adarsh",
+      "photo": ""
+    },
     {
       "name": "Rythm Panchal",
       "role": "",
-      "company": "Magic Hour",
-      "notes": "Rayan knows Rythm personally. Rythm works at Magic Hour with Runbo Li.",
+      "company": "",
+      "notes": "Rayan knows Rythm personally.",
       "profile_url": "",
       "channel": "sms",
-      "x_handle": "rythmpanchal",
+      "x_handle": "",
       "photo": "/people/rythm.png"
     },
     {
@@ -48,7 +58,7 @@
     "name": "Runbo Li",
     "role": "CEO",
     "company": "Magic Hour",
-    "notes": "Rayan knows Runbo personally. Runbo Li is the CEO of Magic Hour, where Rythm works.",
+    "notes": "Rayan knows Runbo personally. Runbo Li is the CEO of Magic Hour, where Adarsh works.",
     "profile_url": "",
     "channel": "email",
     "x_handle": "runboli",
@@ -97,7 +107,7 @@
     }
   ],
   "script": {
-    "vouch": "Rythm Panchal: I know Runbo Li. I can make this intro.",
+    "vouch": "Adarsh: I know Runbo Li. I can make this intro.",
     "accept": "Runbo Li: I'll take the intro."
   }
 }

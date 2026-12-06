@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { noteFor, scale } from "../lib/chord.ts";
 
-const names = ["Rayan", "Rythm Panchal", "Runbo Li", "Jack", "Jay", "Nitya", "Wajeeh", "", "A", "Ünïcode Nàme"];
+const names = ["Rayan", "Adarsh", "Runbo Li", "Jack", "Jay", "Nitya", "Wajeeh", "", "A", "Ünïcode Nàme"];
 
 test("a name always maps to the same note", () => {
   for (const name of names) assert.equal(noteFor(name), noteFor(name), name);
   // Pinned, so a change to the hash or the scale is a visible decision, not a silent one.
-  assert.deepEqual(names.slice(0, 3).map(noteFor), [scale[2], scale[0], scale[4]]);
+  assert.deepEqual(names.slice(0, 3).map(noteFor), [scale[2], scale[2], scale[4]]);
 });
 
 test("only notes of C major pentatonic are used, in two octaves", () => {

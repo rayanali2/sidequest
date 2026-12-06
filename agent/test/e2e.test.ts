@@ -222,7 +222,7 @@ test("simulated mode: the AI stand-ins accept and check in, and the quest comple
   const id = await startRun(agent);
   const done = await waitFor(agent, id, "COMPLETED", (quest) => quest.status === "COMPLETED");
   assertSplit(done);
-  assert.equal(done.scout?.name, "Rythm Panchal");
+  assert.equal(done.scout?.name, "Adarsh");
   assert.equal(done.helper?.name, "Runbo Li");
   assert.equal(done.helper?.company, "Magic Hour");
 

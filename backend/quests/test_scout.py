@@ -16,14 +16,14 @@ from quests.routing import fallback_ranking
 class ScoutFlowTests(TestCase):
     def setUp(self) -> None:
         self.rayan = User.objects.create(username="rayan", display_name="Rayan", email="rayan@example.com")
-        self.rythm = User.objects.create(username="rythm", display_name="Rythm", email="rythm@example.com")
+        self.adarsh = User.objects.create(username="adarsh", display_name="Adarsh", email="adarsh@example.com")
         self.jimmy = User.objects.create(username="jimmy", display_name="Jimmy", email="jimmy@example.com")
-        for scout in (self.rythm, self.jimmy):
+        for scout in (self.adarsh, self.jimmy):
             x, y = Friendship.ordered(self.rayan, scout)
             Friendship.objects.create(user_a=x, user_b=y, confirmed_by_a=True, confirmed_by_b=True, status="CONFIRMED")
             RoutingConsent.objects.create(scout=scout, requester=self.rayan, routing_allowed=True)
         self.runbo = Contact.objects.create(
-            owner=self.rythm,
+            owner=self.adarsh,
             source="MANUAL",
             display_name="Runbo Li",
             title="CEO",
@@ -31,7 +31,7 @@ class ScoutFlowTests(TestCase):
             tags=["founder"],
         )
         self.priya = Contact.objects.create(
-            owner=self.rythm, source="MANUAL", display_name="Priya", title="Designer", email="priya@example.com"
+            owner=self.adarsh, source="MANUAL", display_name="Priya", title="Designer", email="priya@example.com"
         )
         Contact.objects.create(owner=self.jimmy, source="MANUAL", display_name="Sam", title="Engineer")
         self.quest = Quest.objects.create(
@@ -83,18 +83,18 @@ class ScoutFlowTests(TestCase):
         self.assertTrue(send.call_args.kwargs["idempotency_key"].startswith("helper-invite:"))
         self.assertIn("a friend of Rayan", html)
         self.assertIn("a friend of Rayan", body)  # mention_allowed is off → Scout not named
-        self.assertNotIn("Rythm", body)
+        self.assertNotIn("Adarsh", body)
         self.route.refresh_from_db()
         self.assertEqual(self.route.status, Route.Status.FORWARDED)
 
     def test_mention_allowed_names_the_scout(self) -> None:
-        RoutingConsent.objects.filter(scout=self.rythm).update(mention_allowed=True)
+        RoutingConsent.objects.filter(scout=self.adarsh).update(mention_allowed=True)
         self.client.post(
             self.url("/vouch"), {"contact_id": self.runbo.pk, "vouch": "Great founder"}, content_type="application/json"
         )
         with mock.patch("core.messaging.send_email", return_value=SendResult(True, "EMAIL")) as send:
             self.client.post(self.url("/forward"), {"channel": "SEND_FOR_ME"}, content_type="application/json")
-        self.assertIn("Rythm (a friend of Rayan)", send.call_args.args[2])
+        self.assertIn("Adarsh (a friend of Rayan)", send.call_args.args[2])
 
     def test_send_for_me_failure_keeps_route_vouched_for_copy_link(self) -> None:
         self.client.post(
@@ -150,7 +150,7 @@ class ScoutFlowTests(TestCase):
         self.assertIn("can't be invited", str(blocked.json()))
 
     def test_cannot_pick_requester_or_self(self) -> None:
-        for email in ("rayan@example.com", "rythm@example.com"):
+        for email in ("rayan@example.com", "adarsh@example.com"):
             response = self.client.post(
                 self.url("/vouch"),
                 {"new_person": {"name": "X", "email": email}, "vouch": "x"},
@@ -187,13 +187,13 @@ class ScoutFlowTests(TestCase):
         self.assertEqual(self.route.status, Route.Status.PENDING)
 
     def test_new_person_with_known_email_reuses_contact(self) -> None:
-        before = Contact.objects.filter(owner=self.rythm).count()
+        before = Contact.objects.filter(owner=self.adarsh).count()
         self.client.post(
             self.url("/vouch"),
             {"new_person": {"name": "Runbo", "email": "RUNBO@example.com"}, "vouch": "Founder I trust"},
             content_type="application/json",
         )
-        self.assertEqual(Contact.objects.filter(owner=self.rythm).count(), before)
+        self.assertEqual(Contact.objects.filter(owner=self.adarsh).count(), before)
         self.route.refresh_from_db()
         self.assertEqual((self.route.helper_contact, self.route.helper_choice), (self.runbo, "SCOUT_CHOSEN"))
 
@@ -203,7 +203,7 @@ class ScoutFlowTests(TestCase):
             {"new_person": {"name": "Kai", "email": "kai@example.com"}, "vouch": "Built two apps"},
             content_type="application/json",
         )
-        kai = Contact.objects.get(owner=self.rythm, display_name="Kai")
+        kai = Contact.objects.get(owner=self.adarsh, display_name="Kai")
         self.assertEqual((kai.source, kai.provenance["added_on_quest"]), ("MANUAL", str(self.quest.pk)))
         self.route.refresh_from_db()
         self.assertEqual(self.route.helper_choice, Route.HelperChoice.NEW_PERSON)

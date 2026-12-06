@@ -71,7 +71,7 @@ class RequesterNeverSeesContactDetailsTests(TestCase):
     def setUp(self) -> None:
         build_world(self)
         self.unrelated = Contact.objects.create(
-            owner=self.rythm, source="MANUAL", display_name="Zed Baker", title="Pastry chef", email="zed@bakery.example"
+            owner=self.adarsh, source="MANUAL", display_name="Zed Baker", title="Pastry chef", email="zed@bakery.example"
         )
         self.secrets = contact_strings(self.runbo, self.priya, self.unrelated) | {"+14165550101"}
 
@@ -139,7 +139,7 @@ class ConsentAndSuppressionTests(TestCase):
 
     def test_turning_routing_off_mid_quest_stops_the_next_hop(self) -> None:
         RoutingConsent.objects.filter(scout=self.jimmy, requester=self.rayan).update(routing_allowed=False)
-        scout.decline(self.route, reason="no_fit")  # Rythm passes; Jimmy was next in the stored ranking
+        scout.decline(self.route, reason="no_fit")  # Adarsh passes; Jimmy was next in the stored ranking
         self.assertFalse(Route.objects.filter(quest=self.quest, scout=self.jimmy).exists())
         self.assertEqual(Quest.objects.get(pk=self.quest.pk).status, "EXPIRED")
 
@@ -173,19 +173,19 @@ class ConsentAndSuppressionTests(TestCase):
         with mock.patch("core.messaging.send_email", return_value=SENT) as email:
             scout.forward(self.route, channel="SEND_FOR_ME", stand_in=True)
         self.assertIn("Sent by an AI stand-in for a friend of Rayan.", email.call_args.args[2])
-        self.assertNotIn("Rythm", email.call_args.args[2])
-        RoutingConsent.objects.filter(scout=self.rythm, requester=self.rayan).update(mention_allowed=True)
+        self.assertNotIn("Adarsh", email.call_args.args[2])
+        RoutingConsent.objects.filter(scout=self.adarsh, requester=self.rayan).update(mention_allowed=True)
         Invite.objects.filter(role="HELPER").update(created_at=timezone.now() - timedelta(minutes=5))
         with mock.patch("core.messaging.send_email", return_value=SENT) as email:
             scout.forward(self.route, channel="SEND_FOR_ME", stand_in=True)
-        self.assertIn("Sent by an AI stand-in for Rythm.", email.call_args.args[2])
+        self.assertIn("Sent by an AI stand-in for Adarsh.", email.call_args.args[2])
 
     def test_cancel_doesnt_email_a_helper_who_opted_out(self) -> None:
         accept(pick(self, self.runbo))
         Suppression.suppress(self.runbo.email, None)
         with mock.patch("quests.lifecycle.send_email", return_value=SENT) as email:
             lifecycle.cancel(Quest.objects.get(pk=self.quest.pk), actor="Rayan")
-        self.assertEqual([c.args[0] for c in email.call_args_list], [self.rythm.email])
+        self.assertEqual([c.args[0] for c in email.call_args_list], [self.adarsh.email])
 
 
 @override_settings(**QUIET)
@@ -201,7 +201,7 @@ class HelperChoiceTests(TestCase):
     def test_suggested_then_scout_chosen_are_labeled(self) -> None:
         scout.vouch(self.route, contact_id=self.runbo.pk, new_person=None, text="Runbo fits")
         self.assertEqual(self.vouched()[-1]["helper_choice"], "SUGGESTED")
-        chef = Contact.objects.create(owner=self.rythm, source="MANUAL", display_name="Zed Baker", title="Chef")
+        chef = Contact.objects.create(owner=self.adarsh, source="MANUAL", display_name="Zed Baker", title="Chef")
         scout.vouch(self.route, contact_id=chef.pk, new_person=None, text="Zed knows everyone")
         self.assertEqual(self.vouched()[-1]["helper_choice"], "SCOUT_CHOSEN")
         self.assertEqual(Route.objects.get(pk=self.route.pk).helper_choice, "SCOUT_CHOSEN")
@@ -231,10 +231,10 @@ class HelperChoiceTests(TestCase):
 
     def test_own_contacts_who_are_the_requester_or_scout_are_refused(self) -> None:
         as_requester = Contact.objects.create(
-            owner=self.rythm, source="MANUAL", display_name="R", email="RAYAN@example.com"
+            owner=self.adarsh, source="MANUAL", display_name="R", email="RAYAN@example.com"
         )
         as_scout = Contact.objects.create(
-            owner=self.rythm, source="MANUAL", display_name="Me", email="rythm@example.com"
+            owner=self.adarsh, source="MANUAL", display_name="Me", email="adarsh@example.com"
         )
         for contact in (as_requester, as_scout):
             with self.assertRaises(ValidationError):
@@ -300,7 +300,7 @@ class NoSelfRewardTests(TestCase):
         token = pick(self, self.runbo)
         with mock.patch("rewards.ledger.settle"):
             complete(self, token)
-        User.objects.filter(pk=self.rythm.pk).update(email="Rayan@Example.com")
+        User.objects.filter(pk=self.adarsh.pk).update(email="Rayan@Example.com")
         with self.assertRaises(InvalidTransition):
             ledger.allocate(self.quest.pk)
         self.assertFalse(LedgerEntry.objects.exists())

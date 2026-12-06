@@ -2,9 +2,9 @@
 //
 //   cd web && npm run e2e:real          (boots its own stack; needs uv, Python 3, Chrome, and a web build or a minute to make one)
 //
-// Rayan (laptop) types the ask. Rythm, the Scout, gets a text and is never handed a link by the requester's screen:
-// her phone opens the link out of that text. She sets herself up first (her phone number, Runbo in her contacts, payouts),
-// vouches for Runbo from her own contacts and taps "Send it for me". Runbo, the Helper, opens the link out of the text
+// Rayan (laptop) types the ask. Adarsh, the Scout, gets a text and is never handed a link by the requester's screen:
+// his phone opens the link out of that text. He sets himself up first (his phone number, Runbo in his contacts, payouts),
+// vouches for Runbo from his own contacts and taps "Send it for me". Runbo, the Helper, opens the link out of the text
 // that sent. He says yes, checks in with the PIN, both confirm, and the reward is held, charged and sent to both of them.
 // Nothing reaches a real person: Resend and Twilio are the sink in scripts/fake-delivery.py, Stripe is scripts/fake-stripe.py,
 // and every name, number and address below is made up.
@@ -12,7 +12,7 @@ import { laptop, launch, phone, stopwatch, table } from "./e2e-lib.mjs";
 import { bootRealStack, outbox, waitForLink } from "../../scripts/real-run-lib.mjs";
 
 // 555-01xx numbers are reserved for fiction.
-const RYTHM_PHONE = "+14165550142";
+const ADARSH_PHONE = "+14165550142";
 const RUNBO_PHONE = "+14165550177";
 const clock = stopwatch();
 const checks = [];
@@ -36,12 +36,12 @@ try {
   const helper = await (await browser.newContext({ ...phone })).newPage();
   clock.lap("stack up");
 
-  // --- Rythm's setup, on her phone: her number, Runbo among her contacts, payouts. ---
+  // --- Adarsh's setup, on his phone: his number, Runbo among his contacts, payouts. ---
   await scout.goto(origin + "/onboarding", { waitUntil: "domcontentloaded" });
-  await scout.getByRole("button", { name: /Continue as Rythm/ }).tap();
+  await scout.getByRole("button", { name: /Continue as Adarsh/ }).tap();
   const state = (step) => scout.locator(`section[aria-labelledby="step-${step}"] .setup-state`);
   await state("contacts").filter({ hasText: /contact|None yet/ }).waitFor({ timeout: 30000 });
-  // Start from an empty address book, then add Runbo by hand, the way she would on her own phone.
+  // Start from an empty address book, then add Runbo by hand, the way he would on his own phone.
   await scout.getByRole("button", { name: "Delete my contacts" }).tap();
   await scout.getByRole("button", { name: "Yes, delete" }).tap();
   await state("contacts").filter({ hasText: "None yet." }).waitFor({ timeout: 30000 });
@@ -53,14 +53,14 @@ try {
   await scout.locator("#contact-company").fill("Magic Hour");
   await scout.getByRole("button", { name: /^Add/ }).last().tap();
   await scout.getByText("Added Runbo Li.").waitFor({ timeout: 30000 });
-  // Her name is what the texts say; an emailed-code sign-in would have named her after her address.
-  await scout.locator("#my-name").fill("Rythm P");
+  // His name is what the texts say; an emailed-code sign-in would have named him after his address.
+  await scout.locator("#my-name").fill("Adarsh P");
   await scout.getByRole("button", { name: /Save name/ }).tap();
-  await scout.getByText(/Signed in as Rythm P\./).waitFor({ timeout: 30000 });
-  await scout.locator("#my-name").fill("Rythm Panchal");
+  await scout.getByText(/Signed in as Adarsh P\./).waitFor({ timeout: 30000 });
+  await scout.locator("#my-name").fill("Adarsh");
   await scout.getByRole("button", { name: /Save name/ }).tap();
-  await scout.getByText(/Signed in as Rythm Panchal\./).waitFor({ timeout: 30000 });
-  await scout.locator("#my-phone").fill(RYTHM_PHONE);
+  await scout.getByText(/Signed in as Adarsh\./).waitFor({ timeout: 30000 });
+  await scout.locator("#my-phone").fill(ADARSH_PHONE);
   await scout.getByRole("button", { name: /Save number/ }).tap();
   await scout.getByText("Saved.").waitFor({ timeout: 30000 });
   const connect = scout.getByRole("button", { name: /Connect Stripe|Finish connecting Stripe/ });
@@ -68,11 +68,11 @@ try {
   await scout.waitForURL(/\/stripe\/return\?state=done/, { timeout: 45000 });
   await scout.getByRole("link", { name: /Back to your setup/ }).tap();
   await state("payouts").filter({ hasText: "Stripe is connected." }).waitFor({ timeout: 30000 });
-  check("Rythm is set up: Runbo in her contacts, her number saved, payouts connected", true);
-  clock.lap("Rythm set up");
-  // The consent that lets Rayan's quests reach her is switched on in the seeded state; say so out loud.
+  check("Adarsh is set up: Runbo in his contacts, his number saved, payouts connected", true);
+  clock.lap("Adarsh set up");
+  // The consent that lets Rayan's quests reach his is switched on in the seeded state; say so out loud.
   await scout.reload({ waitUntil: "domcontentloaded" });
-  check("Rythm lets Rayan's quests come to her", await scout.getByRole("checkbox", { name: /Let Rayan.s quests come to me/ }).isChecked());
+  check("Adarsh lets Rayan's quests come to him", await scout.getByRole("checkbox", { name: /Let Rayan.s quests come to me/ }).isChecked());
 
   // --- Rayan types the ask. ---
   await requester.goto(origin + "/", { waitUntil: "domcontentloaded" });
@@ -88,39 +88,39 @@ try {
   await holdPanel.getByRole("button", { name: "Hold the reward" }).click();
   clock.lap("reward held");
 
-  // --- Rythm gets the text. The link comes out of the message, not out of Rayan's screen. ---
-  const scoutText = await waitForLink(stack.sink, { to: RYTHM_PHONE, kind: "s" });
+  // --- Adarsh gets the text. The link comes out of the message, not out of Rayan's screen. ---
+  const scoutText = await waitForLink(stack.sink, { to: ADARSH_PHONE, kind: "s" });
   clock.lap("Scout text delivered");
-  check("the Scout link went to Rythm's phone by text", scoutText.message.channel === "SMS");
+  check("the Scout link went to Adarsh's phone by text", scoutText.message.channel === "SMS");
   check("the text names Rayan and the ask", /Rayan/.test(scoutText.message.text) && /founder or CEO/i.test(scoutText.message.text));
   check("the Scout was texted once", (await outbox(stack.sink)).filter((m) => /\/s\//.test(m.text)).length === 1);
 
   await scout.goto(origin + scoutText.path, { waitUntil: "domcontentloaded" });
   await scout.locator("#vouch").waitFor({ timeout: 30000 });
   const offered = ((await scout.locator('.pick[aria-pressed="true"] .pick-name').textContent()) ?? "").trim();
-  check("Rythm is offered Runbo, from her own contacts", offered === "Runbo Li", offered);
+  check("Adarsh is offered Runbo, from his own contacts", offered === "Runbo Li", offered);
   const vouchWords = "Runbo is the person for this, and he will make time for you.";
   await scout.locator("#vouch").fill(vouchWords);
   await scout.getByRole("button", { name: /^Vouch/ }).tap();
   const sendForMe = scout.getByRole("button", { name: /Send it for me/ });
   await sendForMe.waitFor({ timeout: 60000 });
-  clock.lap("Rythm vouched");
+  clock.lap("Adarsh vouched");
   await sendForMe.tap();
   await scout.getByRole("button", { name: /^Sent/ }).waitFor({ timeout: 30000 });
-  clock.lap("Rythm sent it");
+  clock.lap("Adarsh sent it");
 
   // --- Runbo gets the invite on his phone and opens it. ---
   const invite = await waitForLink(stack.sink, { to: RUNBO_PHONE, kind: "h" });
   clock.lap("Helper text delivered");
   check("Runbo's invite went to his phone by text", invite.message.channel === "SMS");
-  check("it says who referred him and for whom", /Rythm/.test(invite.message.text) && /Rayan/.test(invite.message.text));
+  check("it says who referred him and for whom", /Adarsh/.test(invite.message.text) && /Rayan/.test(invite.message.text));
   check("it carries no one's number or address", !/@|\+?\d{10,}/.test(invite.message.text.replace(/https?:\/\/\S+/g, "")));
   check("it says Stripe test mode next to the amount, or has no amount", !/\$\d/.test(invite.message.text) || /test mode/i.test(invite.message.text));
 
   await helper.goto(origin + invite.path, { waitUntil: "domcontentloaded" });
   const yes = helper.getByRole("button", { name: /Yes, I.ll help/ });
   await yes.waitFor({ timeout: 30000 });
-  check("Runbo sees Rythm's own words", (await helper.locator("body").innerText()).includes(vouchWords));
+  check("Runbo sees Adarsh's own words", (await helper.locator("body").innerText()).includes(vouchWords));
   await yes.tap();
   await helper.locator("#pin").waitFor({ timeout: 30000 });
   clock.lap("Runbo said yes");
@@ -142,7 +142,7 @@ try {
   clock.lap("both confirmed");
   await helper.getByRole("heading", { name: "Thank you." }).waitFor({ timeout: 30000 });
 
-  // --- The split pays out: Runbo claims from his link, Rythm's share goes to her connected account. ---
+  // --- The split pays out: Runbo claims from his link, Adarsh's share goes to his connected account. ---
   const claim = helper.getByRole("button", { name: /Claim your reward/ });
   await claim.waitFor({ timeout: 30000 });
   await helper.getByText(/Helper share: .* · unclaimed/).waitFor({ timeout: 30000 });
@@ -159,7 +159,7 @@ try {
   await requester.getByText(/Helper transfer \(Stripe test\)\s*tr_/).waitFor({ timeout: 45000 }).catch(() => {});
   await requester.reload({ waitUntil: "networkidle" });
   const text = await requester.locator("body").innerText();
-  check("the receipt names Rythm and Runbo and Rythm's own vouch", text.includes("Rythm Panchal") && text.includes("Runbo Li") && text.includes(vouchWords));
+  check("the receipt names Adarsh and Runbo and Adarsh's own vouch", text.includes("Adarsh") && text.includes("Runbo Li") && text.includes(vouchWords));
   check("both people were paid by Stripe test transfer", /Helper transfer \(Stripe test\)\s*tr_/.test(text) && /Scout transfer \(Stripe test\)\s*tr_/.test(text));
   check("no AI stand-in anywhere on a run people answered", (await requester.locator(".stand-in").count()) === 0 && !/AI stand-in/i.test(text));
   check("every amount is marked test money", (text.match(/test money/gi) ?? []).length >= 3);

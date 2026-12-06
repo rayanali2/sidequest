@@ -32,7 +32,7 @@ class ReceiptTests(TestCase):
         path = body["path"]
         self.assertEqual(
             (path["requester"]["display_name"], path["scout"]["display_name"], path["helper"]["display_name"]),
-            ("Rayan", "Rythm Panchal", "Runbo Li"),
+            ("Rayan", "Adarsh", "Runbo Li"),
         )
         self.assertEqual((path["helper"]["title"], path["helper"]["choice"]), ("CEO", "SUGGESTED"))
         self.assertEqual((path["reroutes"], path["note"]), (0, None))
@@ -49,7 +49,7 @@ class ReceiptTests(TestCase):
         self.assertEqual(reward["message"], "$16.00 CAD Helper / $4.00 CAD Scout (simulated).")
         self.assertEqual([(s["role"], s["amount_cents"]) for s in reward["shares"]], [("HELPER", 1600), ("SCOUT", 400)])
         self.assertFalse(body["stand_in_used"])
-        secrets = contact_strings(self.runbo, self.priya) | {"rythm@example.com", "https://example.com/runbo"}
+        secrets = contact_strings(self.runbo, self.priya) | {"adarsh@example.com", "https://example.com/runbo"}
         assert_no_contact_details(self, body, secrets, "receipt")
 
     def test_before_the_helper_answers_they_are_named_but_the_vouch_waits(self) -> None:
@@ -60,7 +60,7 @@ class ReceiptTests(TestCase):
         helper = body["path"]["helper"]
         self.assertEqual((helper["display_name"], helper["title"], helper["accepted"]), ("Runbo Li", "CEO", False))
         self.assertIsNone(body["vouch"])
-        self.assertTrue(body["summary"]["text"].startswith("Rayan asked and Rythm vouched for Runbo. Waiting for"))
+        self.assertTrue(body["summary"]["text"].startswith("Rayan asked and Adarsh vouched for Runbo. Waiting for"))
         assert_no_contact_details(self, body, contact_strings(self.runbo, self.priya), "receipt before accept")
         self.assertFalse(body["reward"]["allocated"])
         self.assertIn("Released only when both people confirm: $16.00 CAD to the Helper", body["reward"]["message"])
@@ -123,7 +123,7 @@ class ReceiptStandInTests(TestCase):
         self.assertTrue(scout_step["by_stand_in"] and body["vouch"]["by_stand_in"] and body["stand_in_used"])
         # The Helper showed up (check-in and confirm are theirs), so the stand-in's yes was taken over.
         self.assertEqual((helper_step["by_stand_in"], helper_step["stand_in_answered_first"]), (False, True))
-        self.assertIn("An AI stand-in answered for the Scout, Rythm.", body["summary"]["text"])
+        self.assertIn("An AI stand-in answered for the Scout, Adarsh.", body["summary"]["text"])
         self.assertIn("An AI stand-in answered for the Helper first", body["summary"]["text"])
         # No share for the step a stand-in handled: the Helper earns theirs, the Scout's isn't given.
         reward = body["reward"]
@@ -165,7 +165,7 @@ class OutcomeSummaryTests(TestCase):
         summary = self.stored()
         self.assertEqual(summary["source"], "template")
         self.assertTrue(
-            summary["text"].startswith("Rayan asked, Rythm vouched for Runbo, and both confirmed it happened in 1 min.")
+            summary["text"].startswith("Rayan asked, Adarsh vouched for Runbo, and both confirmed it happened in 1 min.")
         )
         self.assertIn("$16.00 CAD Helper / $4.00 CAD Scout (simulated).", summary["text"])
         event = Event.objects.get(type="outcome_summary")
@@ -173,7 +173,7 @@ class OutcomeSummaryTests(TestCase):
         self.assertEqual(receipt.build(Quest.objects.get(pk=self.quest.pk))["summary"], summary)
 
     def test_a_grounded_model_summary_is_kept(self) -> None:
-        text = "Rayan wanted a quick founder chat. Rythm vouched for Runbo, they met, and both confirmed. $16 went to Runbo."
+        text = "Rayan wanted a quick founder chat. Adarsh vouched for Runbo, they met, and both confirmed. $16 went to Runbo."
         with use_model(TestModel(custom_output_args={"summary": text})):
             complete(self, self.token)
         self.assertEqual(self.stored(), {"text": text, "source": "ai"})
@@ -191,7 +191,7 @@ class OutcomeSummaryTests(TestCase):
     def test_a_summary_that_hides_a_stand_in_falls_back(self) -> None:
         Quest.objects.filter(pk=self.quest.pk).update(stand_in_enabled=True)
         Route.objects.filter(pk=self.route.pk).update(actor="STAND_IN")
-        with use_model(TestModel(custom_output_args={"summary": "Rayan asked and Rythm vouched for Runbo."})):
+        with use_model(TestModel(custom_output_args={"summary": "Rayan asked and Adarsh vouched for Runbo."})):
             complete(self, self.token)
         self.assertIn("An AI stand-in answered for the Scout", self.stored()["text"])
 
@@ -199,9 +199,9 @@ class OutcomeSummaryTests(TestCase):
         with mock.patch("quests.receipt.with_fallback", wraps=receipt.with_fallback) as asked:
             complete(self, self.token)
         prompt = asked.call_args.args[1]
-        for secret in ("runbo@example.com", "+14165550101", "rythm@example.com", "Panchal", "example.com"):
+        for secret in ("runbo@example.com", "+14165550101", "adarsh@example.com", "example.com"):
             self.assertNotIn(secret, prompt)
-        self.assertIn('"scout": "Rythm"', prompt)  # first names only
+        self.assertIn('"scout": "Adarsh"', prompt)  # first names only
 
     def test_written_once_and_never_for_an_unfinished_quest(self) -> None:
         self.assertIsNone(receipt.summarize(self.quest.pk))

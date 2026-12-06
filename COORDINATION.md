@@ -11,9 +11,9 @@ sends the Helper a zero-install link, the Helper accepts, they check in with a Q
 
 ## Decisions so far (Rayan)
 - The loop runs from one action: one button, and the agent runs the whole loop with no approval click at each step.
-- Scouts (middlemen like Rythm) are onboarded OneAway users with their own imported contacts. Discovery is two hops over that graph: the agent picks the Scout from the requester's onboarded contacts, then finds the Helper in the Scout's contacts and contacts them automatically through whatever channel the Scout has (email first, then phone, then LinkedIn), with a zero-install accept link. Voice (ElevenLabs) is a later add-on.
+- Scouts (middlemen like Adarsh) are onboarded OneAway users with their own imported contacts. Discovery is two hops over that graph: the agent picks the Scout from the requester's onboarded contacts, then finds the Helper in the Scout's contacts and contacts them automatically through whatever channel the Scout has (email first, then phone, then LinkedIn), with a zero-install accept link. Voice (ElevenLabs) is a later add-on.
 - Second hop (Scout -> Helper): a Grok bot through Rayan's logged-in Grok account. Octoparse is parked.
-- Demo scenario: Rayan asks for an intro -> the agent picks his friend Rythm Panchal as Scout -> Runbo Li, a CEO Rythm knows, is the Helper. Rayan knows both personally.
+- Demo scenario: Rayan asks for an intro -> the agent picks his friend Adarsh (a software engineer at Magic Hour) as Scout -> Runbo Li, a CEO Adarsh knows, is the Helper. Rayan knows both personally.
   AI models (OpenRouter + Grok) play the Scout and Helper replies so the run always completes; a real phone can open the Helper link and take over.
 - Every live step has a hard timeout and a recorded fallback, so the stage demo cannot stall.
 - UI: minimal React + Tailwind + shadcn, built around the 21st.dev components Endless (3D corridor during the run) and Team showcase (reveal of the ranked people).

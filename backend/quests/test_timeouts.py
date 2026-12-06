@@ -87,7 +87,7 @@ class StandInsOffTests(TestCase):
         run_due()
         self.assertEqual(Route.objects.get(pk=self.route.pk).status, "ESCALATED")
         self.assertEqual(Route.objects.get(quest=self.quest, status="PENDING").scout, self.jimmy)
-        self.assertEqual(Event.objects.get(type="step_timed_out").summary, "Rythm didn't answer in time.")
+        self.assertEqual(Event.objects.get(type="step_timed_out").summary, "Adarsh didn't answer in time.")
         self.assertFalse(Event.objects.filter(actor_kind="STAND_IN").exists())
 
     def test_helper_timeout_goes_back_to_the_scout(self) -> None:
@@ -165,7 +165,7 @@ class StandInTests(TestCase):
         self.assertEqual((route.status, route.actor, route.helper_contact), ("VOUCHED", "STAND_IN", self.runbo))
         self.assertTrue(route.vouch.startswith("AI stand-in:"))
         self.assertEqual(Event.objects.get(type="route_vouched").actor_kind, "STAND_IN")
-        self.assertEqual(Event.objects.get(type="route_vouched").actor, "AI stand-in for Rythm")
+        self.assertEqual(Event.objects.get(type="route_vouched").actor, "AI stand-in for Adarsh")
         self.assertNotIn("Runbo", Event.objects.get(type="stand_in_reply").summary)  # no name before accept
 
         expire("HELPER")

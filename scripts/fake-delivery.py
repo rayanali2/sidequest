@@ -40,10 +40,10 @@ MESSAGES: list[dict] = []
 
 
 # The inbox a person reads in a browser: newest first, updated every second and a half, each OneAway link
-# as a button to open it or copy it (Runbo's link goes in a different browser from Rythm's). Built with
+# as a button to open it or copy it (Runbo's link goes in a different browser from Adarsh's). Built with
 # textContent only, so a message can't inject markup.
-# `?to=a,b&name=Rythm` turns it into one person's phone inbox for the stage demo (`make stage-demo`): only the
-# messages sent to those addresses or numbers, "Rythm's messages", and each link opens right there.
+# `?to=a,b&name=Adarsh` turns it into one person's phone inbox for the stage demo (`make stage-demo`): only the
+# messages sent to those addresses or numbers, "Adarsh's messages", and each link opens right there.
 PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Outbox</title>
@@ -131,7 +131,7 @@ if (person) {
   document.title = name ? name + "\u2019s messages" : "Messages";
   document.querySelector("h1").textContent = document.title;
   document.body.classList.add("person");
-  // `&setup=<url>`: a link to this person's OneAway setup page (the stage shows Rythm's before the run).
+  // `&setup=<url>`: a link to this person's OneAway setup page (the stage shows Adarsh's before the run).
   const setup = params.get("setup");
   if (setup && /^https?:/.test(setup)) document.getElementById("setup").href = setup;
 }

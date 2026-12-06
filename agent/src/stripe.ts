@@ -119,7 +119,7 @@ export interface Accounts {
 
 // Test-mode people for the two connected accounts. Names only; every other field is Stripe's documented test data.
 const people = [
-  { party: "scout", first: "Rythm", last: "Panchal" },
+  { party: "scout", first: "Adarsh", last: "Recipient" },
   { party: "helper", first: "Runbo", last: "Li" },
 ] as const;
 

@@ -25,7 +25,7 @@ function useTyped(text: string, start: number) {
 }
 
 const bare = (value: string) => value.replace(/^["“]|["”]$/g, "");
-// A scripted vouch can start with the speaker's name ("Rythm Panchal: ..."). The card already names them.
+// A scripted vouch can start with the speaker's name ("Adarsh: ..."). The card already names them.
 const spoken = (value: string) => bare(value).replace(/^[A-Z][\w'’-]+(?:\s+[A-Z][\w'’-]+){0,2}:\s+/, "");
 
 /** The two lines at the invite: the note the agent wrote to the Helper, and the Scout's vouch. Written out as they land. A vouch the Scout typed (`typed`) is theirs, so it carries no AI mark. */

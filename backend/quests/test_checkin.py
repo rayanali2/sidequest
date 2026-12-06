@@ -198,14 +198,14 @@ class StructuredEventTests(TestCase):
     def test_scout_and_helper_names_reach_events_at_the_right_time(self) -> None:
         build_world(self)
         picked = Event.objects.get(type="scout_picked").data
-        self.assertEqual(picked["scout"]["display_name"], "Rythm Panchal")
-        self.assertEqual([r["display_name"] for r in picked["ranked"]], ["Rythm Panchal", "Jimmy"])
+        self.assertEqual(picked["scout"]["display_name"], "Adarsh")
+        self.assertEqual([r["display_name"] for r in picked["ranked"]], ["Adarsh", "Jimmy"])
         token = pick(self, self.runbo)
         vouched = Event.objects.get(type="route_vouched").data
         # The Requester sees who is being asked as soon as the Scout vouches; never contact details.
         self.assertEqual(vouched["helper"], {"display_name": "Runbo Li", "title": "CEO", "company": None})
         self.assertNotIn("vouch", vouched)  # the vouch's words follow when the Helper says yes
-        self.assertEqual(Event.objects.get(type="route_vouched").summary, "Rythm Panchal vouched for Runbo Li.")
+        self.assertEqual(Event.objects.get(type="route_vouched").summary, "Adarsh vouched for Runbo Li.")
         accept(token)
         accepted = Event.objects.get(type="route_accepted").data
         self.assertEqual(accepted["helper"]["display_name"], "Runbo Li")

@@ -2,7 +2,7 @@
 
 Tagline: **You're closer than you think.**
 
-Cast key — edit this one line if the people change on the day: `[SCOUT]` = Rythm Panchal (Scout, Magic Hour, personally known to Rayan); `[HELPER]` = Runbo Li (Helper, CEO of Magic Hour, personally known to Rayan).
+Cast key — edit this one line if the people change on the day: `[SCOUT]` = Adarsh (Scout, Magic Hour, personally known to Rayan); `[HELPER]` = Runbo Li (Helper, CEO of Magic Hour, personally known to Rayan).
 
 Roles: Rayan narrates and drives the requester flow; Jimmy handles service/evidence. When speaking, substitute the names from the cast key for `[SCOUT]` and `[HELPER]`. Both participants are pre-arranged and consenting. Never blur a human answer and an **AI stand-in**.
 
@@ -12,21 +12,21 @@ Roles: Rayan narrates and drives the requester flow; Jimmy handles service/evide
 - **Human mode:** `agent/` in `DEMO_MODE=human`. The Helper must use a real phone to accept and enter the PIN; nothing answers for them. The agent stack has no Scout page, so `[SCOUT]`'s vouch is an AI stand-in. The Django stack has real Scout (`/s/<token>`) and Helper (`/h/<token>`) pages when a both-human run is available.
 - **What the room sees:** the requester types or speaks one ask; the screen becomes a field of faces; the route comes into focus through the Scout to the Helper. Open `/loop/<questId>` on a second screen for the under-the-hood plan → act → observe loop, or `/stage/<questId>` for the room-sized route view.
 - **Stripe truth:** with an `sk_test_` key the agent confirms a $20 CAD Stripe test PaymentIntent with a Stripe test payment method. Stripe Connect is enabled on the sandbox, so completion makes two test-mode Transfers: $16 to the Helper and $4 to the Scout test account (verified on the agent stack; see `test-evidence.md`). If Stripe errors, the split stays in the ledger and no Transfers are made. Never call the split a real payout.
-- **Asks:** four presets sit under the input: CEO (Rythm Panchal → Runbo Li), Designer (Jimmy Chung → Sammy), Video (Rythm Panchal → Nitya) and Pastry chef, which nobody fits and ends on "Nobody one away yet."
+- **Asks:** four presets sit under the input: CEO (Adarsh → Runbo Li), Designer (Jimmy Chung → Sammy), Video (Adarsh → Nitya) and Pastry chef, which nobody fits and ends on "Nobody one away yet."
 - **Rehearsal evidence you may use (2026-12-05, `912e1a2`):** `npm run smoke` passed 13/13 checks in 27.6 seconds; `e2e:mobile` 11/11, `smoke:takeover` 10/10, `e2e:sound` 4/4; one simulated run with a Stripe test key completed in 16.6 seconds with a 2000 CAD PaymentIntent and two Transfers (1600 and 400 cents). Fill real-room numbers only after the judged run.
 
 ## At the judging table (one laptop, one real iPhone)
 
 The 4-minute stage script below is the long form. At a table the run is the cut here, about 5 minutes, and the click path, commands, fallbacks and rehearsal are in `demo-runbook.md` ("Stage plan"). Part 1 is Jimmy's #95 (`make stage-demo`); if it will not run, say the same lines over the agent stack's CEO preset and name its AI stand-ins.
 
-Rythm and Runbo are not in the room. Say it once, early, and do not blur it.
+Adarsh and Runbo are not in the room. Say it once, early, and do not blur it.
 
 | Time | Beat | Say |
 |---:|---|---|
 | 0:00 | Ask the judge | “First name, and what do you do?” (Jimmy adds them. Say nothing about why.) |
 | 0:20 | Story | “I came to HackAI alone. Jimmy did too. We found each other because someone was one away.” |
-| 0:40 | Part 1: the real two-hop | “Three phones. I ask in the app for an intro to a CEO and hold the reward. Rythm vouches from her own contacts. Runbo says yes, we meet, he types the PIN.” |
-| 2:40 | Disclosure | “Rythm and Runbo are not here. Jimmy played their phones. The ranking agent, the texts, the links, the PIN and the split were the product. The money is test money.” |
+| 0:40 | Part 1: the real two-hop | “Three phones. I ask in the app for an intro to a CEO and hold the reward. Adarsh vouches from his own contacts. Runbo says yes, we meet, he types the PIN.” |
+| 2:40 | Disclosure | “Adarsh and Runbo are not here. Jimmy played their phones. The ranking agent, the texts, the links, the PIN and the split were the product. The money is test money.” |
 | 3:00 | Closer | “That was people we know. Now someone who is here.” Ask for exactly what the judge does. “Rayan, Jimmy, and you, <name>. Jimmy vouched in his own words. Scan this.” |
 | 4:00 | PIN | “That was a real person on a real phone. Nothing answered for you.” Read the PIN; they type it. |
 | 4:30 | Stripe | “Test mode: a $20 CAD test payment, then $16 to you and $4 to Jimmy as two test transfers. No real money moved.” |

@@ -65,7 +65,7 @@ final class RequesterFlowTests: XCTestCase {
         let vouched = try Backend.post("scout/\(scout)/vouch", ["contact_id": suggested["contact_id"]!, "vouch": "Knows this cold"]) as! [String: Any]
         let helper = (vouched["helper_link"] as! String).components(separatedBy: "/").last!
         // Until the Scout sends it on, the Requester can send them their link; after that the button is gone.
-        let scoutButton = app.buttons["Send Rythm Panchal their link"]
+        let scoutButton = app.buttons["Send Adarsh their link"]
         XCTAssertTrue(scoutButton.waitForExistence(timeout: 10))
         _ = try Backend.post("scout/\(scout)/forward", ["channel": "COPY"])
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: scoutButton)
@@ -100,7 +100,7 @@ final class RequesterFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Reward split"].waitForExistence(timeout: 10))
         receipt.tap()
         XCTAssertTrue(app.staticTexts["Path"].waitForExistence(timeout: 10))
-        for text in ["Rayan", "Rythm Panchal", "Runbo Li", "“Knows this cold”"] {
+        for text in ["Rayan", "Adarsh", "Runbo Li", "“Knows this cold”"] {
             XCTAssertTrue(app.staticTexts[text].waitForExistence(timeout: 5), text)
         }
         shot("receipt")
@@ -116,7 +116,7 @@ final class RequesterFlowTests: XCTestCase {
         app.buttons["Account"].firstMatch.tap()
         app.buttons["Friends"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Friends"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Rythm Panchal"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Adarsh"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Ready as a Scout"].firstMatch.exists)
         XCTAssertTrue(app.buttons["Invite a friend"].firstMatch.waitForExistence(timeout: 10))
         shot("friends")
