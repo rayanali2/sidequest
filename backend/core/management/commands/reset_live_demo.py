@@ -38,21 +38,30 @@ class Command(BaseCommand):
             user.is_test = True
             user.display_name = name
             user.save(update_fields=["is_test", "display_name"])
-        a, b = Friendship.ordered(requester, scout)
-        friendship, _ = Friendship.objects.get_or_create(user_a=a, user_b=b, defaults={"invited_via": "seed"})
-        friendship.confirmed_by_a = friendship.confirmed_by_b = True
-        friendship.status = Friendship.Status.CONFIRMED
-        friendship.save()
-        RoutingConsent.objects.update_or_create(
-            scout=scout, requester=requester, defaults={"routing_allowed": True, "mention_allowed": True}
-        )
-        for row in ADARSH_CONTACTS:
-            fields = {k: v for k, v in row.items() if k != "display_name"}
-            if row["display_name"] == "Runbo Li":
-                fields["company"] = "Magic Hour"
-            fields["tags"] = sorted(set(fields.get("tags", [])) | {TEST_TAG})
-            fields["provenance"] = {key: "MANUAL" for key in fields if key != "tags"}
-            Contact.objects.update_or_create(
-                owner=scout, display_name=row["display_name"], defaults={"source": Contact.Source.MANUAL, **fields}
-            )
+        link_demo_scout(requester, scout)
         self.stdout.write(self.style.SUCCESS("Live demo reset."))
+
+
+def link_demo_scout(requester: User, scout: User, *, helper_email: str = "") -> None:
+    """Confirmed friends, the Scout lets the Requester's quests come to them, and the Scout's seeded contacts
+    (Runbo Li among them). `helper_email` replaces Runbo's placeholder address, so "Send it for me" reaches a real
+    inbox. Shared by reset_live_demo and setup_judge_demo."""
+    a, b = Friendship.ordered(requester, scout)
+    friendship, _ = Friendship.objects.get_or_create(user_a=a, user_b=b, defaults={"invited_via": "seed"})
+    friendship.confirmed_by_a = friendship.confirmed_by_b = True
+    friendship.status = Friendship.Status.CONFIRMED
+    friendship.save()
+    RoutingConsent.objects.update_or_create(
+        scout=scout, requester=requester, defaults={"routing_allowed": True, "mention_allowed": True}
+    )
+    for row in ADARSH_CONTACTS:
+        fields = {k: v for k, v in row.items() if k != "display_name"}
+        if row["display_name"] == "Runbo Li":
+            fields["company"] = "Magic Hour"
+            if helper_email:
+                fields["email"] = helper_email
+        fields["tags"] = sorted(set(fields.get("tags", [])) | {TEST_TAG})
+        fields["provenance"] = {key: "MANUAL" for key in fields if key != "tags"}
+        Contact.objects.update_or_create(
+            owner=scout, display_name=row["display_name"], defaults={"source": Contact.Source.MANUAL, **fields}
+        )

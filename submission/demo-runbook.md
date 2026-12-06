@@ -61,6 +61,22 @@ The demo screens carry no AI, simulated or test-money labels (#72). The honesty 
 
 Use the v5 quest-state names in stage narration: **created, scouting, vouched, accepted, checked in, completed**.
 
+## Judge demo: the judge holds one phone and is both the Scout and the Helper
+
+Everything is on the deployed server (https://34-122-232-9.sslip.io), so the judge's phone needs only the internet: no app, no sign-in. You are the Requester, in the iOS app on a simulator (demo wording off).
+
+**Once, before judging:** sign in to the app with your account (the "OneAway Prod" simulator, or `make judge-demo` below opens it), then `make judge-demo-reset REQUESTER=<that email>`. It makes Adarsh your Scout (a test person who never signs in), with Runbo Li in his contacts, and marks your account as test data. `make deploy-labels LABELS=off` should already be set.
+
+**The run (`make judge-demo`):**
+
+1. You: **New quest**, `I want an intro to a CEO`, Cash, an amount (the split shows), **Find my person**, hold it.
+2. You: when Adarsh is picked, **Send Adarsh their link**, then **Copy**. The laptop shows the Scout link as a QR (terminal and a browser window).
+3. Judge: scan it. Runbo is picked from Adarsh's contacts; one line of vouch, **Vouch**, **Copy the link**, then **Helper link**.
+4. Judge, now Runbo: **Yes, I'll help**.
+5. You: **Show check-in code**; the judge types the PIN and **Check in**. **It happened** on both; then your **Receipt**.
+
+**Between runs:** Ctrl-C, `make judge-demo-reset REQUESTER=<email>`, `make judge-demo`. If a quest still holds a reward, cancel it in the app first (that releases the hold); the reset says so. Adarsh's and Runbo's emails also go to `STAGE_SCOUT_EMAIL` / `STAGE_HELPER_EMAIL` from `.env` as a backup.
+
 ## Stage plan: the real two-hop, then "you are one away" (judging at a table)
 
 One laptop, one real iPhone, a judge across the table. Adarsh and Runbo are not in the room.
