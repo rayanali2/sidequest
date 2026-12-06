@@ -14,7 +14,8 @@ Plan and tickets: Linear project **OneAway v5** (team SideQuest). Coordination t
 | `contract/` | Generated `openapi.yaml` shared by web and iOS. Never edited by hand. |
 | `agent/` | TypeScript stage/demo loop service. This is the stable default demo path; the Django backend is the fuller backend path. |
 | `scripts/` | Local stand-ins (Stripe, Supabase Auth, message delivery), the secrets check, the clean-start check and the iOS sign-in test. |
-| `submission/` | Devpost, pitch, video script, sofiaok, test evidence, build-in-public drafts, public deployment notes (`deploy.md`). |
+| `deploy/gcp/` | One-VM deploy on GCP without Docker (Caddy HTTPS, systemd, SQLite): `make deploy-create`, `make deploy`, `make deploy-webhook`. |
+| `submission/` | Devpost, pitch, video script, runbook, test evidence, build-in-public drafts, public deployment notes (`deploy.md`). |
 
 ## How it fits together
 
