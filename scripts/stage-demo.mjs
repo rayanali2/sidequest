@@ -15,7 +15,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { bootRealStack, repoRoot } from "./real-run-lib.mjs";
+import { bootRealStack, dotenvValues, repoRoot } from "./real-run-lib.mjs";
 
 const EMMA = { device: "iPhone 17e" };
 const PEOPLE = [
@@ -29,7 +29,15 @@ const liveAI = process.env.STAGE_AI !== "rules";
 // presenter's own Chrome alone.
 const profile = mkdtempSync(path.join(os.tmpdir(), "oneaway-stage-chrome-"));
 // The check-in PIN lasts 5 minutes here, not 60 s: on stage someone reads it out and types it on another phone.
-const stack = await bootRealStack({ host: "127.0.0.1", labels: false, liveAI, backendEnv: { CHECKIN_CODE_TTL_SECONDS: "300" } });
+// Real email (STAGE_SCOUT_EMAIL / STAGE_HELPER_EMAIL in the repo .env, git-ignored): Liam's and Sofia's emails are also
+// sent for real, through Resend, to inboxes you read in Gmail on their phones; no texts, so Sofia's invite is an email
+// too. Needs the internet. STAGE_EMAIL=local, or no addresses, keeps every message in the local outbox.
+const real = dotenvValues(["STAGE_SCOUT_EMAIL", "STAGE_HELPER_EMAIL"]);
+const realEmail = process.env.STAGE_EMAIL !== "local" && Boolean(real.STAGE_SCOUT_EMAIL && real.STAGE_HELPER_EMAIL);
+const inboxFor = { Liam: real.STAGE_SCOUT_EMAIL, Sofia: real.STAGE_HELPER_EMAIL };
+const forwardEmail = realEmail ? { "liam.demo@example.com": real.STAGE_SCOUT_EMAIL, "sofia.demo@example.com": real.STAGE_HELPER_EMAIL } : {};
+const stack = await bootRealStack({ host: "127.0.0.1", labels: false, liveAI, backendEnv: { CHECKIN_CODE_TTL_SECONDS: "300" },
+  texts: !realEmail, forwardEmail });
 const stop = () => {
   spawnSync("pkill", ["-f", `--user-data-dir=${profile}`]);
   stack.close();
@@ -67,6 +75,8 @@ for (const person of PEOPLE) {
   if (!id) continue;
   spawnSync("xcrun", ["simctl", "boot", id]);  // already booted is fine
   spawnSync("xcrun", ["simctl", "openurl", id, inbox]);
+  // Real email: a second tab with Gmail, searched to this person's own alias (sign in once on each phone).
+  if (realEmail) spawnSync("xcrun", ["simctl", "openurl", id, `https://mail.google.com/mail/u/0/#search/${encodeURIComponent(`to:${inboxFor[person.name]}`)}`]);
 }
 
 // The opening shot: the website ("You're closer than you think"), in front, no address bar. Don't type in it:
@@ -75,7 +85,7 @@ spawnSync("open", ["-na", "Google Chrome", "--args", `--user-data-dir=${profile}
   "--no-default-browser-check", `--app=${stack.webOrigin}/`, "--window-position=0,0", "--window-size=1440,900"]);
 
 console.log(`
-OneAway stage demo ${liveAI ? "(live AI ranking)" : "(rules, no model)"}
+OneAway stage demo ${liveAI ? "(live AI ranking)" : "(rules, no model)"}, ${realEmail ? "REAL email to Liam's and Sofia's Gmail" : "messages in the local outbox"}
   Opening shot       the website ${stack.webOrigin}/ in its own window (in front)
   Emma (Requester)  ${appOk ? "iOS app on the iPhone 17e simulator, signed in as Emma" : "THE APP DIDN'T BUILD: see above"}
 ${inboxes.map((p) => `  ${(p.name + " (" + p.role + ")").padEnd(17)}  ${p.ok ? p.device + " simulator" : "NO " + p.device + " simulator: open in a browser"}  ${p.inbox}`).join("\n")}

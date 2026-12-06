@@ -23,11 +23,15 @@ The console shows only channel, subject and a message number: never an address, 
 
 import itertools
 import json
+import os
 import re
+import ssl
 import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import urllib.error
+import urllib.request
 from urllib.parse import parse_qsl
 
 LOCK = threading.Lock()
@@ -243,6 +247,49 @@ setInterval(poll, 1500);
 """
 
 
+# Real email for chosen people only (`make stage-demo` with STAGE_SCOUT_EMAIL / STAGE_HELPER_EMAIL): an email to a
+# demo address in FORWARD_EMAIL_MAP ("demo@example.com=real@inbox,...") is kept here as always AND sent for real
+# through Resend (FORWARD_RESEND_API_KEY, FORWARD_RESEND_FROM). Everyone else stays in this sink. Never prints an address.
+FORWARD = {}
+for _pair in os.environ.get("FORWARD_EMAIL_MAP", "").split(","):
+    if "=" in _pair:
+        _demo, _real = _pair.split("=", 1)
+        FORWARD[_demo.strip().lower()] = _real.strip()
+FORWARD_KEY = os.environ.get("FORWARD_RESEND_API_KEY", "")
+FORWARD_FROM = os.environ.get("FORWARD_RESEND_FROM", "")
+
+
+def _tls() -> ssl.SSLContext:
+    """python.org's macOS Python ships without CA roots: use certifi's when it's installed."""
+    try:
+        import certifi
+
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return ssl.create_default_context()
+
+
+def forward(number: int, data: dict) -> None:
+    real = [FORWARD[r.strip().lower()] for r in data.get("to") or [] if r.strip().lower() in FORWARD]
+    if not (real and FORWARD_KEY and FORWARD_FROM):
+        return
+    body = {k: data[k] for k in ("subject", "text", "html") if data.get(k)}
+    body.update({"from": FORWARD_FROM, "to": real})
+    request = urllib.request.Request(
+        "https://api.resend.com/emails",
+        data=json.dumps(body).encode(),
+        headers={"Authorization": f"Bearer {FORWARD_KEY}", "Content-Type": "application/json", "User-Agent": "oneaway-stage"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20, context=_tls()) as response:
+            print(f"message {number}: sent as a real email (Resend {response.status})", flush=True)
+    except urllib.error.HTTPError as error:
+        print(f"message {number}: real email refused (Resend {error.code})", flush=True)
+    except OSError as error:
+        print(f"message {number}: real email failed ({type(error).__name__})", flush=True)
+
+
 def store(channel: str, to: str, subject: str, text: str) -> dict:
     with LOCK:
         number = next(COUNT)
@@ -301,6 +348,8 @@ class Handler(BaseHTTPRequestHandler):
             if not data.get("from") or not recipients:
                 return self.reply(422, {"name": "validation_error", "message": "from and to are required"})
             message = store("EMAIL", ", ".join(recipients), data.get("subject", ""), data.get("text", ""))
+            if FORWARD:  # off the request thread: the backend never waits on the real send
+                threading.Thread(target=forward, args=(message["id"], data), daemon=True).start()
             return self.reply(200, {"id": f"re_fake{message['id']:06d}"})
         if re.fullmatch(r"/2010-04-01/Accounts/[A-Za-z0-9]+/Messages\.json", self.path):
             form = dict(parse_qsl(raw.decode()))

@@ -136,6 +136,12 @@ Arrange the windows once: Emma left, Liam middle, Sofia right. Then:
 
 Don't tap **Not now** or **Cancel quest**: they cancel the quest.
 
+**Real email (on by default when set up).** With `STAGE_SCOUT_EMAIL` and `STAGE_HELPER_EMAIL` in the repo `.env` (git-ignored), Liam's and Sofia's emails are also **really sent** through Resend to those inboxes, and there are no texts, so Sofia's invite is an email too. Everything else stays local.
+- Each phone gets a second Safari tab with Gmail, searched to its own address. Sign into Gmail on both phones once; it stays signed in across runs.
+- Liam's first tab is still his local inbox, with **Your OneAway setup** for the setup beat; then switch to the Gmail tab for the real email. Allow a few seconds for Gmail to show it (pull to refresh).
+- Before the room: send one test (a rehearsal run is enough), find it, and mark it **Not spam** if it landed there.
+- Needs the internet. If the venue's is bad: `STAGE_EMAIL=local make stage-demo`, and every message stays in the local inboxes.
+
 **What to say:** "Three people on three phones: Emma asks in the app, Liam vouches from his own contacts, Sofia says yes." The Scout and the Helper are people here (us), not AI.
 
 **Between runs:** Ctrl-C, then `make stage-demo` again for a clean database.

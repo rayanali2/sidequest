@@ -42,7 +42,7 @@ function run(command, args, options) {
  * Resolves with the web origin (on the LAN address, as a phone would open it), the sink's origin and a close().
  */
 /** Some keys from the repo's .env (git-ignored), read without printing them. Missing file or key: "". */
-function dotenvValues(names) {
+export function dotenvValues(names) {
   const values = Object.fromEntries(names.map((name) => [name, ""]));
   try {
     for (const line of readFileSync(path.join(repoRoot, ".env"), "utf8").split("\n")) {
@@ -60,8 +60,12 @@ function dotenvValues(names) {
  *   liveAI   true = the model and web search keys from the repo .env, so the ranking agent really runs (rules if the
  *            network drops). Nothing else in .env is used: texts, emails and Stripe stay local.
  *   backendEnv  extra settings for Django (the stage gives the check-in code longer than 60 s).
+ *   texts    false = no texts at all, so every message goes by email (the stage's real-email mode).
+ *   forwardEmail  { "demo@example.com": "real@inbox" }: those people's emails are also sent for real, through Resend
+ *            with RESEND_API_KEY / RESEND_FROM from the repo .env (the sink sends them; Django keeps no real keys).
  */
-export async function bootRealStack({ log = console.log, host = lanAddress(), labels = true, liveAI = false, backendEnv: extra = {} } = {}) {
+export async function bootRealStack({ log = console.log, host = lanAddress(), labels = true, liveAI = false, backendEnv: extra = {},
+  texts = true, forwardEmail = {} } = {}) {
   const logs = [];
   const scratch = mkdtempSync(path.join(os.tmpdir(), "oneaway-real-"));
   const [sinkPort, stripePort, backendPort, webPort] = [await freePort(), await freePort(), await freePort(), await freePort()];
@@ -95,10 +99,7 @@ export async function bootRealStack({ log = console.log, host = lanAddress(), la
       PYTHONPATH: path.join(repoRoot, "scripts", "fake-delivery-shim"),
       RESEND_API_KEY: "re_fake",
       RESEND_FROM: "OneAway <oneaway@example.com>",
-      TWILIO_ACCOUNT_SID: "ACfake",
-      TWILIO_AUTH_TOKEN: "fake",
-      TWILIO_FROM: "+15005550006",
-      TWILIO_VERIFIED_NUMBERS: "*",
+      ...(texts ? { TWILIO_ACCOUNT_SID: "ACfake", TWILIO_AUTH_TOKEN: "fake", TWILIO_FROM: "+15005550006", TWILIO_VERIFIED_NUMBERS: "*" } : {}),
       // Stripe test mode against the local stand-in: the reward is held on a test card, claimed and transferred.
       STRIPE_API_BASE: `http://127.0.0.1:${stripePort}`,
       STRIPE_SECRET_KEY: "sk_test_fake",
@@ -113,7 +114,13 @@ export async function bootRealStack({ log = console.log, host = lanAddress(), la
     run("uv", ["run", "python", "manage.py", "migrate", "--noinput"], { cwd: backendDir, env: backendEnv });
     run("uv", ["run", "python", "manage.py", "seed_demo"], { cwd: backendDir, env: backendEnv });
 
-    children.push(start("python3", [path.join(repoRoot, "scripts", "fake-delivery.py"), String(sinkPort)], { cwd: repoRoot }, "sink", logs));
+    const forwarding = Object.entries(forwardEmail);
+    const resend = forwarding.length ? dotenvValues(["RESEND_API_KEY", "RESEND_FROM"]) : {};
+    const sinkEnv = forwarding.length
+      ? { ...process.env, FORWARD_EMAIL_MAP: forwarding.map(([demo, real]) => `${demo}=${real}`).join(","),
+          FORWARD_RESEND_API_KEY: resend.RESEND_API_KEY, FORWARD_RESEND_FROM: resend.RESEND_FROM }
+      : process.env;
+    children.push(start("python3", [path.join(repoRoot, "scripts", "fake-delivery.py"), String(sinkPort)], { cwd: repoRoot, env: sinkEnv }, "sink", logs));
     children.push(start("python3", [path.join(repoRoot, "scripts", "fake-stripe.py"), String(stripePort)], { cwd: repoRoot }, "stripe", logs));
     children.push(start("uv", ["run", "uvicorn", "config.asgi:application", "--port", String(backendPort)], { cwd: backendDir, env: backendEnv }, "backend", logs));
     // The worker that retries a failed capture or transfer and fires step deadlines (real people's deadlines are long here).
