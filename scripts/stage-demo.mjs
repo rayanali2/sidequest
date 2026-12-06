@@ -19,7 +19,7 @@ import { bootRealStack, repoRoot } from "./real-run-lib.mjs";
 
 const RAYAN = { device: "iPhone 17e" };
 const PEOPLE = [
-  { name: "Rythm", role: "Scout", to: ["rythm.demo@example.com"], device: "iPhone 17" },
+  { name: "Rythm", role: "Scout", to: ["rythm.demo@example.com"], device: "iPhone 17", persona: "demo_rythm" },
   { name: "Runbo", role: "Helper", to: ["+14165550101", "runbo.demo@example.com"], device: "iPhone Air" },
 ];
 const DEVICEHUB = "/Applications/Xcode.app/Contents/Applications/DeviceHub.app";
@@ -59,7 +59,9 @@ spawnSync("open", ["-a", DEVICEHUB]);
 const inboxes = [];
 for (const person of PEOPLE) {
   const id = udid(person.device);
-  const inbox = `${stack.sink}/outbox?to=${encodeURIComponent(person.to.join(","))}&name=${person.name}`;
+  // Rythm's inbox links to her setup page, signed in as her: the setup beat before the run.
+  const setup = person.persona ? `&setup=${encodeURIComponent(`${stack.webOrigin}/onboarding?as=${person.persona}`)}` : "";
+  const inbox = `${stack.sink}/outbox?to=${encodeURIComponent(person.to.join(","))}&name=${person.name}${setup}`;
   inboxes.push({ ...person, inbox, ok: Boolean(id) });
   if (!id) continue;
   spawnSync("xcrun", ["simctl", "boot", id]);  // already booted is fine
@@ -83,6 +85,8 @@ ${inboxes.map((p) => `  ${(p.name + " (" + p.role + ")").padEnd(17)}  ${p.ok ? p
 The run (three phones: Rayan left, Rythm middle, Runbo right)
   0. Open on the website ("You're closer than you think."). Full screen it if you like (green button);
      don't type in it. Then switch to the three phones (DeviceHub).
+  Setup beat. Rythm: tap "Your OneAway setup": her contacts (Runbo among them), "Let Rayan's quests come
+     to me" on, payouts connected. Then Safari's back arrow to her messages.
   1. Rayan: New quest. Type "I want an intro to a CEO", Cash, 100 (the split shows), Find my person.
      Then "Hold $100.00 CAD". (Live AI: about 8 s while the agent picks Rythm, then Runbo.)
   2. Rythm: her email arrives. Open Scout link, Runbo is picked, write one line, Vouch, Send it for me.

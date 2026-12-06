@@ -38,10 +38,22 @@ try {
   const requester = await (await browser.newContext(laptop)).newPage();
   const scout = await (await browser.newContext({ ...phone })).newPage();
   const helper = await (await browser.newContext({ ...phone })).newPage();
-  await scout.goto(inbox("rythm.demo@example.com", "Rythm"), { waitUntil: "domcontentloaded" });
+  await scout.goto(inbox("rythm.demo@example.com", "Rythm") + `&setup=${encodeURIComponent(`${origin}/onboarding?as=demo_rythm`)}`, { waitUntil: "domcontentloaded" });
   await helper.goto(inbox("+14165550101,runbo.demo@example.com", "Runbo"), { waitUntil: "domcontentloaded" });
   check("each phone shows its own inbox", (await scout.locator("h1").innerText()) === "Rythm’s messages" && (await helper.locator("h1").innerText()) === "Runbo’s messages");
   clock.lap("stack up");
+
+  // --- The setup beat: from her inbox, Rythm's setup page opens already signed in as her, then back. ---
+  await scout.getByRole("link", { name: /Your OneAway setup/ }).tap();
+  const consent = scout.getByRole("checkbox", { name: /Let Rayan.s quests come to me/ });
+  await consent.waitFor({ timeout: 30000 });
+  const setupText = await read(scout, "Rythm's setup");
+  check("Rythm's setup page opens signed in, with her contacts, the consent on and payouts connected",
+    /Signed in as Rythm Panchal/.test(setupText) && (await consent.isChecked()) && /Stripe is connected/.test(setupText),
+    setupText.match(/\d+ contacts?/)?.[0] ?? "");
+  await scout.goBack({ waitUntil: "domcontentloaded" });
+  await scout.locator("h1").filter({ hasText: "Rythm’s messages" }).waitFor({ timeout: 10000 });
+  clock.lap("setup beat");
 
   // --- Rayan asks and holds the reward. ---
   await requester.goto(origin + "/", { waitUntil: "domcontentloaded" });

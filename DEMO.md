@@ -123,6 +123,7 @@ Arrange the windows once: Rayan left, Rythm middle, Runbo right. Then:
 | # | Who | Tap | The room sees |
 | -- | -- | -- | -- |
 | 0 | Presenter | Open on the website, full screen if you like. Don't type in it. Then switch to the three phones | "You're closer than you think." and the field of faces |
+| Setup | Rythm | **Your OneAway setup** (top of her messages), scroll, then Safari's back arrow | Why she can be asked and where Runbo comes from: her own contacts (Runbo among them), "Let Rayan's quests come to me" switched on, payouts connected |
 | 1 | Rayan | **New quest**, type `I want an intro to a CEO`, **Cash**, `100` | The split before the button: $100.00 → $80.00 Helper / $20.00 Scout |
 | 2 | Rayan | **Find my person**, then **Hold $100.00 CAD** | The money held before anyone is asked. With live AI, about 8 s while the agent picks Rythm, then Runbo, on the live timeline |
 | 3 | Rythm | Her email arrives: **Open Scout link** | Runbo picked first, from her own contacts |

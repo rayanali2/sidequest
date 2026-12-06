@@ -75,10 +75,14 @@ body.person { font-size: 16px; color-scheme: dark; --bg: #0a0b09; --card: #16171
   --email-ink: #a9c4e8; --new: #2a2c1c; }
 body.person main { padding-top: 20px; }
 body.person :is(.lede, .num, .link button, .link code) { display: none; }
+.setup { display: none; margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px;
+  color: var(--ink); text-decoration: none; font-weight: 600; }
+body.person .setup[href] { display: block; }
 body.person .link a.open { display: block; text-align: center; padding: 12px 14px; }
 </style></head>
 <body><main>
 <h1>Outbox</h1>
+<a class="setup" id="setup">Your OneAway setup &rarr;</a>
 <p class="lede">Every text and email this local stack sent. Nothing left this Mac. Newest first, updates by itself.</p>
 <div id="list"><p class="empty">Nothing sent yet.</p></div>
 </main>
@@ -95,6 +99,9 @@ if (person) {
   document.title = name ? name + "\u2019s messages" : "Messages";
   document.querySelector("h1").textContent = document.title;
   document.body.classList.add("person");
+  // `&setup=<url>`: a link to this person's OneAway setup page (the stage shows Rythm's before the run).
+  const setup = params.get("setup");
+  if (setup && /^https?:/.test(setup)) document.getElementById("setup").href = setup;
 }
 const seen = new Set();
 let first = true;
