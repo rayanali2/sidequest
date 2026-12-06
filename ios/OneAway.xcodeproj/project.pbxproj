@@ -13,6 +13,7 @@
 		175B74FED032F0836AAC72E3 /* NewQuestView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F131D87CDE741A7EC16B2D94 /* NewQuestView.swift */; };
 		1AAB936EF01402C4342074B9 /* RequesterFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 197607821F36CC133F297F5F /* RequesterFlowTests.swift */; };
 		35B5BDEC3ED77F7BD281048B /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56369B7C360DA5A96ACD2C24 /* ContentView.swift */; };
+		388B6A9FBDCCB1C6A4C989E9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8F68F2295DE58B0B4B14AD7A /* Assets.xcassets */; };
 		4485996A91968B3A458C28BC /* StripePaymentSheet in Frameworks */ = {isa = PBXBuildFile; productRef = 243EE53D3F1B84181D8FB97E /* StripePaymentSheet */; };
 		49A6614C12C56A81E512182F /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = DFD2465F323620F5F76B72B5 /* Supabase */; };
 		4E38E02EFE7393B92793173E /* CardSheetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE98BD68045D0BFC12775FAA /* CardSheetTests.swift */; };
@@ -68,6 +69,7 @@
 		85A573DABDE8D687E46F10FD /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
 		895971A5F1A12BC52C7CE6C9 /* InstrumentSans-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "InstrumentSans-Medium.ttf"; sourceTree = "<group>"; };
 		899723263C342C5492903179 /* FriendsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FriendsView.swift; sourceTree = "<group>"; };
+		8F68F2295DE58B0B4B14AD7A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		995CB3B58ADEBFC5EA6B9AD3 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		9F8364D1EEE2595FA9A77AB3 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		B29B45C57B7AF2E19831861B /* ReceiptView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptView.swift; sourceTree = "<group>"; };
@@ -152,6 +154,7 @@
 			isa = PBXGroup;
 			children = (
 				C87616E8819ADB4CC084E052 /* AppConfig.swift */,
+				8F68F2295DE58B0B4B14AD7A /* Assets.xcassets */,
 				354E5CB90B2B9E87DC192076 /* CardSheet.swift */,
 				1A0B72B5C5D2126839F28887 /* CheckinView.swift */,
 				56369B7C360DA5A96ACD2C24 /* ContentView.swift */,
@@ -268,6 +271,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				388B6A9FBDCCB1C6A4C989E9 /* Assets.xcassets in Resources */,
 				63CD7C5B7533C3993CDBA252 /* InstrumentSans-Medium.ttf in Resources */,
 				C08EA7E1FE1D93E91ED7ADA8 /* InstrumentSans-Regular.ttf in Resources */,
 				9E45507F29EA6C24F2D466B3 /* InstrumentSans-SemiBold.ttf in Resources */,
