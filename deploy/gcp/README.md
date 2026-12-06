@@ -23,12 +23,14 @@ make deploy-webhook   # once (or after the IP changes): Stripe sandbox webhooks 
 
 ## Keys and settings
 
-`push.sh` builds the server's env files from `.env`, taking only the service keys and tunables (OpenRouter, Exa, Brave, Resend, Twilio, Supabase, Stripe test keys, timeouts). It refuses a Stripe key that isn't `sk_test_`. Everything that describes a laptop is set for the server instead:
+`push.sh` builds the server's env files from `.env`, taking only the service keys and tunables (OpenRouter, Exa, Brave, Resend, Supabase, Stripe test keys, timeouts). It refuses a Stripe key that isn't `sk_test_`. Everything that describes a laptop is set for the server instead:
 
 - `DJANGO_DEBUG=false` and `DEV_AUTH_ENABLED=false`: test-persona sign-in (`X-Dev-User`) is off. People sign in with Supabase email + password.
 - `QUESTMASTER_FIXTURES=false`: the real model ranks when `OPENROUTER_API_KEY` is set.
 - `PUBLIC_BASE_URL` and `ONEAWAY_PUBLIC_ORIGIN` are the web's HTTPS address, so emailed links and the check-in QR open on any phone.
 - `DJANGO_SECRET_KEY` is made once on the VM (`/etc/oneaway/secret.env`) and never leaves it, so signed links survive redeploys.
+
+Twilio keys are never copied: the server sends no texts. Scout and Helper links go out by email (Resend), and the Requester can always copy or share the link.
 
 The env files are root-owned and readable only by the `oneaway` service user (`/etc/oneaway/*.env`, mode 640).
 
