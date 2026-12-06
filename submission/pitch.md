@@ -17,7 +17,7 @@ Roles: Rayan narrates and drives the requester flow; Jimmy handles service/evide
 
 ## At the judging table (one laptop, one real iPhone)
 
-The 4-minute stage script below is the long form. At a table the run is the cut here, about 5 minutes, and the click path, commands, fallbacks and rehearsal are in `demo-runbook.md` ("Stage plan"). Part 1 needs Jimmy's #95 (`make stage-demo`); until it is merged, say the same lines over the agent stack's CEO preset and name its AI stand-ins.
+The 4-minute stage script below is the long form. At a table the run is the cut here, about 5 minutes, and the click path, commands, fallbacks and rehearsal are in `demo-runbook.md` ("Stage plan"). Part 1 is Jimmy's #95 (`make stage-demo`); if it will not run, say the same lines over the agent stack's CEO preset and name its AI stand-ins.
 
 Rythm and Runbo are not in the room. Say it once, early, and do not blur it.
 

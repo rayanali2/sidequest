@@ -14,7 +14,7 @@ One laptop, one real iPhone, a judge across the table. Rythm and Runbo are not i
 2. **Closer** (agent stack, `/meet`, #94): the judge is added by name, Rayan asks for that kind of person, the route lands on the judge, and the judge says yes on the real iPhone.
 3. **Close on Stripe**: the closer's test payment and the two test transfers in the dashboard.
 
-> `make stage-demo` needs #95 merged. Until it is, run it from #95's branch (`stage-demo`, in a clean checkout) and treat the closer as the whole demo if it will not run. Re-check this note once #95 is in.
+> `make stage-demo` (#95) is on main. If it will not run on the demo laptop (no iPhone 17e simulator is the usual cause), treat the closer as the whole demo.
 
 ### The laptop
 
@@ -23,18 +23,18 @@ Use the one laptop that has all of these. Run the preflight on each candidate; t
 ```sh
 # from the repo root; prints counts and names, never a key
 command -v cloudflared uv node npm
-xcrun simctl list devices available | grep -E "iPhone (17e|17|Air) "      # three lines
+xcrun simctl list devices available | grep -E "iPhone (17e|17|Air) \("    # three lines (without the "\(" it also matches 17 Pro)
 ls /Applications/Xcode.app/Contents/Applications/DeviceHub.app
 grep -cE '^(OPENROUTER_API_KEY|EXA_API_KEY|BRAVE_SEARCH_API_KEY)=.+' .env  # 2 or 3 (live ranking in part 1)
 grep -cE '^OPENROUTER_API_KEY=.+' agent/.env                               # 1
 grep -cE '^STRIPE_SECRET_KEY=sk_test_' agent/.env                          # 1 (the dashboard close)
 ```
 
-Why this one: the keys make the ranking live and the Stripe payment real, Xcode gives the three phones, and cloudflared is how a phone on its own data reaches the laptop. Checked 2026-12-05 on the machine this plan was prepared on: no `cloudflared`, no `.env` files, no iPhone 17e simulator, no DeviceHub. It is not the demo laptop. Without `cloudflared` the QR needs the room's Wi-Fi (fallback 2 below); without the keys part 1 still runs on rules and the closer still runs, with no dashboard to close on.
+Why this one: the keys make the ranking live and the Stripe payment real, Xcode gives the three phones, and cloudflared is how a phone on its own data reaches the laptop. Checked 2026-12-05 on the machine this plan was prepared on, and again on main `09f7679` on a second laptop (Xcode, iPhone 17 and iPhone Air simulators): no `cloudflared`, no `.env` files, no iPhone 17e simulator, no DeviceHub on either. Neither is the demo laptop. Without the 17e, `make stage-demo` still runs: Rythm and Runbo get their inboxes on the 17 and the Air, and it prints "THE APP DIDN'T BUILD" for Rayan. Without `cloudflared` the QR needs the room's Wi-Fi (fallback 2 below); without the keys part 1 still runs on rules and the closer still runs, with no dashboard to close on.
 
 ### Start (about 4 minutes, once, on the demo laptop)
 
-Ports: the agent stack takes **8787** and **3000** and the tunnel points at 3000. `make stage-demo` takes free random ports on 127.0.0.1, so it cannot clash; start the agent stack first anyway. Checked 2026-12-05: both ran together, stage e2e 11/11 beside a live agent stack. One `next build` serves both stacks, but rebuild after every pull (a stale build failed the closer's checks).
+Ports: the agent stack takes **8787** and **3000** and the tunnel points at 3000. `make stage-demo` takes free random ports on 127.0.0.1, so it cannot clash; start the agent stack first anyway. Checked 2026-12-05 and again on main `09f7679`: both ran together, `npm run e2e:stage` 15/15 beside a live agent stack. One `next build` serves both stacks, but rebuild after every pull (a stale build failed the closer's checks).
 
 ```sh
 (cd web && npm ci && npm run build)  &&  (cd agent && npm ci)
@@ -66,7 +66,7 @@ Windows: three simulators on one Space; Chrome on a second Space with the reques
 | 1:50 | Jimmy | Runbo's phone: his text, Open Helper link, Yes, I'll help. Rayan: Show check-in code; Jimmy types it on Runbo's page, Check in. |
 | 2:40 | Rayan | Receipt: Rayan, Rythm, Runbo, her words, the split. Say the disclosure below. |
 | 3:00 | Rayan | **Closer.** Switch to Chrome. "Now someone who is actually here." Press Start on exactly the kind of person the judge is (their role, in the words Jimmy typed). |
-| 3:15 | Rayan | The route lands: Rayan, Jimmy Chung, the judge by name, Jimmy's line as the vouch. The QR comes up (about 25 s after Start in the rehearsal, with no keys). |
+| 3:15 | Rayan | The route lands: Rayan, Jimmy Chung, the judge by name, Jimmy's line as the vouch. The QR comes up (about 30 s after Start in the rehearsal, with no keys). |
 | 3:40 | Judge | Scans the QR with the iPhone, taps yes. Their phone floods green. |
 | 4:00 | Rayan | Reads the PIN off the screen; the judge types it, Check in. Receipt with their name and the 80/20 split. |
 | 4:30 | Rayan | **Stripe.** Dashboard, test mode: the $20.00 CAD payment (2000 cents), then the two transfers ($16.00 and $4.00). |
@@ -109,7 +109,7 @@ Refresh Chrome. Re-open the simulators' inboxes by re-running `make stage-demo`.
 - [ ] 8:00 Stripe dashboard shows the test payment and both transfers.
 - [ ] 9:00 `npm run demo:reset`, `make stage-demo` fresh, Auto-Lock Never, Chrome on the requester, dashboard tab open, recording on this laptop. Done.
 
-The whole closer is also automated headless: `cd web && npm run smoke:meet` (32 checks, about 75 s, no keys, a 390 px phone for the judge). Run it after any pull.
+The whole closer is also automated headless: `cd web && npm run smoke:meet` (32 checks, about 2 minutes, no keys, on its own ports, a 390 px phone for the judge). Run it after any pull.
 
 The rest of this runbook is the agent stack in detail.
 
