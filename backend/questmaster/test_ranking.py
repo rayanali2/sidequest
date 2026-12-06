@@ -8,7 +8,15 @@ from accounts.models import Friendship, RoutingConsent, User
 from contacts.models import Contact
 from questmaster import web
 from questmaster.llm import use_model
-from questmaster.ranking import RankDeps, fetch_page, get_contact, rank_quest, search_contacts, web_search
+from questmaster.ranking import (
+    RankDeps,
+    fetch_page,
+    get_contact,
+    rank_quest,
+    search_all_scouts,
+    search_contacts,
+    web_search,
+)
 from quests.models import Event, Quest, Route
 
 
@@ -93,6 +101,55 @@ class ToolTests(RankingFixture):
         self.assertIn("error", search_contacts(Ctx(self.deps()), 999, "ceo"))
         self.assertEqual(get_contact(Ctx(self.deps()), 12345), {"error": "Not available."})
 
+    def second_scout(self) -> tuple[User, list[Contact]]:
+        nitya = User.objects.create(username="nitya", display_name="Nitya", email="nitya@example.com")
+        contacts = [
+            Contact.objects.create(
+                owner=nitya, source="MANUAL", display_name=f"Founder {i}", title="Founder", email=f"f{i}@example.com"
+            )
+            for i in range(12)
+        ]
+        contacts.append(
+            Contact.objects.create(
+                owner=nitya,
+                source="MANUAL",
+                display_name="Pat",
+                title="Designer",
+                public_profile={"summary": "CEO of a namesake company", "confidence": "low"},
+            )
+        )
+        return nitya, contacts
+
+    def test_search_all_scouts_covers_every_scout_in_one_call(self) -> None:
+        nitya, contacts = self.second_scout()
+        deps = self.deps()
+        deps.pool[nitya.pk] = contacts
+        result = search_all_scouts(Ctx(deps), "ceo founder")
+        by_scout = {s["scout_id"]: s for s in result["scouts"]}
+        self.assertEqual(set(by_scout), {self.adarsh.pk, nitya.pk})
+        # Adarsh's Runbo matches both words, so Adarsh comes first even though Nitya has more matches.
+        self.assertEqual(result["scouts"][0]["scout_id"], self.adarsh.pk)
+        self.assertEqual(by_scout[self.adarsh.pk]["results"][0]["contact_id"], self.runbo.pk)
+        self.assertEqual(by_scout[self.adarsh.pk]["matches"], 1)
+        # Count is every match; the list is capped per Scout. A low-confidence profile isn't searched or shown.
+        self.assertEqual(by_scout[nitya.pk]["matches"], 12)
+        self.assertEqual(len(by_scout[nitya.pk]["results"]), 5)
+        self.assertEqual(len(search_all_scouts(Ctx(deps), "founder", per_scout=50)["scouts"][0]["results"]), 10)
+        self.assertNotIn("namesake", str(search_all_scouts(Ctx(deps), "designer")))
+        self.assertNotIn("@example.com", str(result))
+        self.assertNotIn("+1416", str(result))
+        self.assertEqual(deps.tool_calls, 3)
+        self.assertEqual(deps.steps[0]["tool"], "search_all_scouts")
+
+    def test_search_all_scouts_only_sees_the_pool_and_counts_against_budget(self) -> None:
+        self.second_scout()  # a Scout with contacts who isn't in this quest's pool
+        deps = self.deps()
+        deps.soft_limit = 1
+        first = search_all_scouts(Ctx(deps), "founder")
+        self.assertEqual([s["scout_id"] for s in first["scouts"]], [self.adarsh.pk])
+        self.assertIn("Budget reached", search_all_scouts(Ctx(deps), "founder")["error"])
+        self.assertIn("Budget reached", search_contacts(Ctx(deps), self.adarsh.pk, "ceo")["error"])
+
     def test_web_tools_respect_consent_names_and_seen_urls(self) -> None:
         deps = self.deps()
         deps.enrichment_allowed[self.adarsh.pk] = False
@@ -135,6 +192,16 @@ class RankQuestTests(RankingFixture):
         self.assertEqual(helper["contact_id"], self.runbo.pk)
         self.assertEqual(Event.objects.filter(quest=self.quest, type="agent_step").count(), 1)
         self.assertEqual(Event.objects.get(quest=self.quest, type="ai_call").data["outcome"], "ok")
+
+    def test_agent_can_rank_from_one_search_of_all_scouts(self) -> None:
+        model = scripted(("search_all_scouts", {"query": "founder ceo"}), (None, self.good_ranking()))
+        with use_model(model):
+            ranking, used_fallback = rank_quest(self.quest)
+        self.assertFalse(used_fallback)
+        self.assertEqual(ranking["scouts"][0]["helpers"][0]["contact_id"], self.runbo.pk)
+        step = Event.objects.get(quest=self.quest, type="agent_step")
+        self.assertEqual(step.data, {"tool": "search_all_scouts"})
+        self.assertEqual(step.summary, "searched every Scout's contacts for 'founder ceo'")
 
     def test_invented_evidence_and_foreign_contacts_dropped_then_fallback(self) -> None:
         bad = self.good_ranking(evidence=[{"type": "field", "field": "title", "value": "Partner at a VC fund"}])

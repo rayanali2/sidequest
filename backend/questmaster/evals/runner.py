@@ -3,7 +3,7 @@
 Modes:
 - `fallback`: the deterministic keyword ranking (what runs when the model is down). Runs in CI.
 - `scripted`: the real agent loop (tools, validation, merge) driven by a literal stand-in for the model:
-  it searches each Scout's contacts with the ask's words and ranks the top results with field
+  one search_all_scouts call with the ask's words, then the top results per Scout with field
   evidence. Runs in CI with no network. It checks plumbing and rules; its hit rate isn't model quality.
 - `live`: the real model (and web search if a key is set). Run by hand before the demo.
 
@@ -182,32 +182,22 @@ def _prompt_data(messages) -> dict:
 
 
 def scripted_agent() -> FunctionModel:
-    """Turn 1: search every eligible Scout's contacts with the ask's words. Turn 2: rank the top three
-    results per Scout, Scouts ordered by how many results matched, each pick citing its title."""
+    """Turn 1: one search_all_scouts call with the ask's words. Turn 2: rank the top three results per
+    Scout, Scouts in the order the tool returned them, each pick citing its title."""
 
     def respond(messages, info: AgentInfo) -> ModelResponse:
-        calls, returns = {}, []
-        for message in messages:
-            for part in getattr(message, "parts", []):
-                if isinstance(part, ToolCallPart):
-                    calls[part.tool_call_id] = part
-                elif isinstance(part, ToolReturnPart):
-                    returns.append(part)
+        returns = [
+            part
+            for message in messages
+            for part in getattr(message, "parts", [])
+            if isinstance(part, ToolReturnPart) and part.tool_name == "search_all_scouts"
+        ]
         if not returns:
-            data = _prompt_data(messages)
-            query = data.get("ask", "")
-            return ModelResponse(
-                parts=[
-                    ToolCallPart("search_contacts", {"scout_id": scout["scout_id"], "query": query})
-                    for scout in data.get("eligible_scouts", [])
-                ]
-            )
+            query = _prompt_data(messages).get("ask", "")
+            return ModelResponse(parts=[ToolCallPart("search_all_scouts", {"query": query})])
+        content = returns[-1].content
         scouts = []
-        for ret in returns:
-            call = calls.get(ret.tool_call_id)
-            results = ret.content.get("results", []) if isinstance(ret.content, dict) else []
-            if call is None or call.tool_name != "search_contacts":
-                continue
+        for scout in content.get("scouts", []) if isinstance(content, dict) else []:
             helpers = [
                 {
                     "contact_id": r["contact_id"],
@@ -215,15 +205,11 @@ def scripted_agent() -> FunctionModel:
                     "evidence": [{"type": "field", "field": "title", "value": r["title"]}],
                     "confidence": "medium",
                 }
-                for r in results[:3]
+                for r in scout["results"][:3]
                 if r.get("title") and r["title"] != "unknown"
             ]
             if helpers:
-                scouts.append((len(results), call.args_as_dict()["scout_id"], helpers))
-        scouts.sort(key=lambda row: -row[0])
-        output = {
-            "scouts": [{"scout_id": sid, "reason": "Contacts match the ask.", "helpers": h} for _, sid, h in scouts]
-        }
-        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, output)])
+                scouts.append({"scout_id": scout["scout_id"], "reason": "Contacts match the ask.", "helpers": helpers})
+        return ModelResponse(parts=[ToolCallPart(info.output_tools[0].name, {"scouts": scouts})])
 
     return FunctionModel(respond)
