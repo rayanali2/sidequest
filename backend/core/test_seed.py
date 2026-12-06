@@ -18,7 +18,10 @@ class SeedDemoTests(TestCase):
         contacts = Contact.objects.filter(owner=adarsh)
         self.assertEqual(contacts.count(), 7)
         self.assertEqual(contacts.get(display_name="Runbo Li").company, "Magic Hour")
-        self.assertEqual(set(Contact.objects.filter(owner__username="demo_jimmy").values_list("display_name", flat=True)), {"Jack", "Sammy"})
+        self.assertEqual(
+            set(Contact.objects.filter(owner__username="demo_jimmy").values_list("display_name", flat=True)),
+            {"Jack", "Sammy"},
+        )
         self.assertTrue(User.objects.get(username="demo_rayan").photo_url.endswith("/people/rayan.jpg"))
         self.assertTrue(User.objects.get(username="demo_adarsh").photo_url.endswith("/people/adarsh.jpg"))
         self.assertTrue(User.objects.get(username="demo_jimmy").photo_url.endswith("/people/jimmy.jpg"))

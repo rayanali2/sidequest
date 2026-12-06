@@ -120,7 +120,9 @@ class SmsInTheLoopTests(TestCase):
         self.assertNotIn("Adarsh", text)  # mention_allowed is off
         self.assertLess(len(text), 320 - len("Sent from your Twilio trial account - "))
         sent = Event.objects.get(type="invite_sent")
-        self.assertEqual((sent.data["sent_by"], sent.data["message_id"], sent.data["vouch"]), ("SMS", "SM123", "Runbo fits"))
+        self.assertEqual(
+            (sent.data["sent_by"], sent.data["message_id"], sent.data["vouch"]), ("SMS", "SM123", "Runbo fits")
+        )
         self.assertEqual(Invite.objects.get(role="HELPER", channel="SMS").contact_id, self.runbo.pk)
         self.assertNotIn("+14165550101", str(sent.data) + sent.summary)
 
