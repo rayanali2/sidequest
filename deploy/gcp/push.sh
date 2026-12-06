@@ -55,7 +55,7 @@ if Path(src).exists():
             v = re.sub(r"\s+#.*$", "", v)
         values[m.group(1)] = v
 
-KEEP = re.compile(r"^(OPENROUTER_|EXA_|BRAVE_|RESEND_|TWILIO_|SUPABASE_|RANK_|MAX_|INVITE_|CHECKIN_|TIMEOUT_"
+KEEP = re.compile(r"^(OPENROUTER_|EXA_|BRAVE_|RESEND_|SUPABASE_|RANK_|MAX_|INVITE_|CHECKIN_|TIMEOUT_"
                   r"|STRIPE_(SECRET_KEY|PUBLISHABLE_KEY|DEMO_CARD|DEMO_PAYOUTS|TIMEOUT_S|RETRY_S)$"
                   r"|STAND_IN_MODE$|TEST_MODE_LABELS$)")
 backend = {k: v for k, v in values.items() if KEEP.match(k) and v}
