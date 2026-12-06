@@ -17,9 +17,9 @@
     },
     "scout_scores": [
       {
-        "name": "Rythm Panchal",
+        "name": "Liam Patel",
         "score": 30,
-        "reason": "Rythm works alongside Runbo Li at Magic Hour and is personally known to Rayan."
+        "reason": "Liam works alongside Sofia Reyes at Northwind Labs and is personally known to Emma."
       },
       {
         "name": "Samir Adeyemi",
@@ -34,34 +34,34 @@
     ],
     "helper_scores": [
       {
-        "name": "Runbo Li",
+        "name": "Sofia Reyes",
         "score": 40,
-        "reason": "Runbo Li is a CEO of Magic Hour, and Rayan knows Runbo personally."
+        "reason": "Sofia Reyes is a CEO of Northwind Labs, and Emma knows Sofia personally."
       },
       {
         "name": "Nitya",
         "score": 12,
-        "reason": "Nitya is a contact Rayan knows personally; nothing else is on record."
+        "reason": "Nitya is a contact Emma knows personally; nothing else is on record."
       },
       {
         "name": "Jack",
         "score": 10,
-        "reason": "Jack is a contact Rayan knows personally; nothing else is on record."
+        "reason": "Jack is a contact Emma knows personally; nothing else is on record."
       },
       {
         "name": "Jay",
         "score": 8,
-        "reason": "Jay is a contact Rayan knows personally; nothing else is on record."
+        "reason": "Jay is a contact Emma knows personally; nothing else is on record."
       },
       {
         "name": "Sammy",
         "score": 6,
-        "reason": "Sammy is a contact Rayan knows personally; nothing else is on record."
+        "reason": "Sammy is a contact Emma knows personally; nothing else is on record."
       }
     ],
     "draft": {
-      "vouch": "I know Runbo Li, and I can make this intro for Rayan to a Toronto CEO this week.",
-      "accept": "I'll take the intro for Rayan and reach out to a Toronto CEO this week."
+      "vouch": "I know Sofia Reyes, and I can make this intro for Emma to a Toronto CEO this week.",
+      "accept": "I'll take the intro for Emma and reach out to a Toronto CEO this week."
     }
   },
   "grok": {

@@ -23,10 +23,15 @@ The console shows only channel, subject and a message number: never an address, 
 
 import itertools
 import json
+import os
 import re
+import ssl
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import urllib.error
+import urllib.request
 from urllib.parse import parse_qsl
 
 LOCK = threading.Lock()
@@ -35,10 +40,10 @@ MESSAGES: list[dict] = []
 
 
 # The inbox a person reads in a browser: newest first, updated every second and a half, each OneAway link
-# as a button to open it or copy it (Runbo's link goes in a different browser from Rythm's). Built with
+# as a button to open it or copy it (Sofia's link goes in a different browser from Liam's). Built with
 # textContent only, so a message can't inject markup.
-# `?to=a,b&name=Rythm` turns it into one person's phone inbox for the stage demo (`make stage-demo`): only the
-# messages sent to those addresses or numbers, "Rythm's messages", and each link opens right there.
+# `?to=a,b&name=Liam` turns it into one person's phone inbox for the stage demo (`make stage-demo`): only the
+# messages sent to those addresses or numbers, "Liam's messages", and each link opens right there.
 PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Outbox</title>
@@ -79,6 +84,32 @@ body.person :is(.lede, .num, .link button, .link code) { display: none; }
   color: var(--ink); text-decoration: none; font-weight: 600; }
 body.person .setup[href] { display: block; }
 body.person .link a.open { display: block; text-align: center; padding: 12px 14px; }
+/* One person's texts, as an iMessage conversation with OneAway (the stage demo's Helper phone). */
+body.chatting { background: #000; font: 17px/1.3 -apple-system, BlinkMacSystemFont, sans-serif; padding-bottom: 72px; }
+body.chatting main { padding: 8px 12px 24px; }
+body.chatting > main > :is(h1, .lede, .setup) { display: none; }
+.chat-head { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0 10px; border-bottom: 1px solid #1c1c1e; margin: 0 -12px 8px; }
+.chat-avatar { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(#6b6b70, #48484c);
+  color: #fff; font: 600 22px/1 -apple-system, sans-serif; }
+.chat-name { color: #fff; font-size: 12px; }
+.chat-when { text-align: center; color: #8e8e93; font-size: 11px; margin: 10px 0 6px; }
+.chat-when b { font-weight: 600; }
+.bubble { max-width: 78%; width: fit-content; margin: 2px 0; padding: 8px 13px; border-radius: 19px; background: #26252a; color: #fff;
+  white-space: pre-wrap; overflow-wrap: anywhere; }
+.bubble.last { border-bottom-left-radius: 6px; }
+.preview { display: block; max-width: 78%; margin: 2px 0; border-radius: 19px; overflow: hidden; background: #26252a; color: #fff; text-decoration: none; }
+.preview-art { display: grid; place-items: center; height: 120px; background: radial-gradient(circle at 30% 30%, #2a3320, #0c0e0a 70%);
+  color: #d6f29a; font: 600 26px/1 -apple-system, sans-serif; letter-spacing: -0.5px; }
+.preview-meta { display: block; padding: 9px 13px 11px; }
+.preview-meta b { display: block; font-size: 15px; font-weight: 600; }
+.preview-meta span { display: block; color: #8e8e93; font-size: 13px; }
+.chat .pop { animation: pop 260ms ease-out; }
+@keyframes pop { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+.chat-mail { margin-top: 20px; }
+.compose { display: none; }
+body.chatting .compose { display: flex; position: fixed; left: 0; right: 0; bottom: 0; gap: 10px; align-items: center; padding: 8px 12px 14px; background: #000; }
+.compose-plus { width: 34px; height: 34px; border-radius: 50%; background: #1c1c1e; color: #8e8e93; display: grid; place-items: center; font-size: 22px; }
+.compose-field { flex: 1; height: 36px; border-radius: 18px; border: 1px solid #3a3a3c; color: #636366; display: flex; align-items: center; padding: 0 14px; }
 </style></head>
 <body><main>
 <h1>Outbox</h1>
@@ -86,6 +117,7 @@ body.person .link a.open { display: block; text-align: center; padding: 12px 14p
 <p class="lede">Every text and email this local stack sent. Nothing left this Mac. Newest first, updates by itself.</p>
 <div id="list"><p class="empty">Nothing sent yet.</p></div>
 </main>
+<div class="compose" aria-hidden="true"><span class="compose-plus">+</span><span class="compose-field">iMessage</span></div>
 <script>
 const KINDS = { s: "Scout link", h: "Helper link", c: "Check-in", invite: "Friend invite", stripe: "Stripe" };
 const params = new URLSearchParams(location.search);
@@ -99,7 +131,7 @@ if (person) {
   document.title = name ? name + "\u2019s messages" : "Messages";
   document.querySelector("h1").textContent = document.title;
   document.body.classList.add("person");
-  // `&setup=<url>`: a link to this person's OneAway setup page (the stage shows Rythm's before the run).
+  // `&setup=<url>`: a link to this person's OneAway setup page (the stage shows Liam's before the run).
   const setup = params.get("setup");
   if (setup && /^https?:/.test(setup)) document.getElementById("setup").href = setup;
 }
@@ -109,11 +141,65 @@ function kind(url) {
   try { const part = new URL(url).pathname.split("/")[1]; return KINDS[part] || "Link"; } catch { return "Link"; }
 }
 function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+const TITLES = { s: "Pick someone and vouch", h: "You\u2019ve been referred", c: "Check in", invite: "Be friends on OneAway" };
+function title(url) {
+  try { return TITLES[new URL(url).pathname.split("/")[1]] || "OneAway"; } catch { return "OneAway"; }
+}
+function when(at) {
+  const d = at ? new Date(at * 1000) : new Date();
+  return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+// A person's texts as an iMessage thread with OneAway: grey bubbles, the link as a preview card, oldest first.
+function thread(texts) {
+  const chat = el("section", "chat");
+  chat.setAttribute("aria-label", "Messages from OneAway");
+  const head = el("div", "chat-head");
+  head.append(el("span", "chat-avatar", "O"), el("span", "chat-name", "OneAway \u203a"));
+  const stamp = el("p", "chat-when");
+  stamp.append(el("b", null, "iMessage"), " \u00b7 Today " + when(texts[0].at));
+  chat.append(head, stamp);
+  for (const m of texts) {
+    const fresh = !first && !seen.has(m.id);
+    const urls = (m.text.match(/https?:\\/\\/\\S+/g) || []).map((u) => u.replace(/[).,]+$/, ""));
+    const words = m.text.replace(/\\s*https?:\\/\\/\\S+/g, "").trim();
+    const bubble = el("div", "bubble" + (urls.length ? "" : " last") + (fresh ? " pop" : ""), words);
+    chat.append(bubble);
+    for (const url of urls) {
+      const card = el("a", "preview" + (fresh ? " pop" : ""));
+      card.href = url;
+      card.setAttribute("aria-label", "Open " + kind(url));
+      const art = el("span", "preview-art", "oneaway.");
+      const meta = el("span", "preview-meta");
+      let host = url; try { host = new URL(url).host; } catch {}
+      meta.append(el("b", null, title(url)), el("span", null, host));
+      card.append(art, meta);
+      chat.append(card);
+    }
+  }
+  return chat;
+}
 function render(all) {
   const messages = all.filter(mine);
   const list = document.getElementById("list");
   if (!messages.length) { list.replaceChildren(el("p", "empty", person ? "No messages yet." : "Nothing sent yet.")); return; }
-  const cards = messages.slice().reverse().map((m) => {
+  const texts = person ? messages.filter((m) => m.channel === "SMS") : [];
+  document.body.classList.toggle("chatting", texts.length > 0);
+  if (texts.length) {
+    const mail = messages.filter((m) => m.channel !== "SMS").reverse().map(cardFor);
+    if (mail.length) mail[0].classList.add("chat-mail");
+    list.replaceChildren(thread(texts), ...mail);
+    if (!first && texts.some((m) => !seen.has(m.id))) window.scrollTo({ top: 0 });
+    messages.forEach((m) => seen.add(m.id));
+    first = false;
+    return;
+  }
+  const cards = messages.slice().reverse().map(cardFor);
+  list.replaceChildren(...cards);
+  messages.forEach((m) => seen.add(m.id));
+  first = false;
+}
+function cardFor(m) {
+  {
     const card = el("article");
     if (!first && !seen.has(m.id)) card.className = "fresh";
     const head = el("header");
@@ -145,10 +231,7 @@ function render(all) {
       card.append(links);
     }
     return card;
-  });
-  list.replaceChildren(...cards);
-  messages.forEach((m) => seen.add(m.id));
-  first = false;
+  }
 }
 let last = "";
 async function poll() {
@@ -164,10 +247,53 @@ setInterval(poll, 1500);
 """
 
 
+# Real email for chosen people only (`make stage-demo` with STAGE_SCOUT_EMAIL / STAGE_HELPER_EMAIL): an email to a
+# demo address in FORWARD_EMAIL_MAP ("demo@example.com=real@inbox,...") is kept here as always AND sent for real
+# through Resend (FORWARD_RESEND_API_KEY, FORWARD_RESEND_FROM). Everyone else stays in this sink. Never prints an address.
+FORWARD = {}
+for _pair in os.environ.get("FORWARD_EMAIL_MAP", "").split(","):
+    if "=" in _pair:
+        _demo, _real = _pair.split("=", 1)
+        FORWARD[_demo.strip().lower()] = _real.strip()
+FORWARD_KEY = os.environ.get("FORWARD_RESEND_API_KEY", "")
+FORWARD_FROM = os.environ.get("FORWARD_RESEND_FROM", "")
+
+
+def _tls() -> ssl.SSLContext:
+    """python.org's macOS Python ships without CA roots: use certifi's when it's installed."""
+    try:
+        import certifi
+
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return ssl.create_default_context()
+
+
+def forward(number: int, data: dict) -> None:
+    real = [FORWARD[r.strip().lower()] for r in data.get("to") or [] if r.strip().lower() in FORWARD]
+    if not (real and FORWARD_KEY and FORWARD_FROM):
+        return
+    body = {k: data[k] for k in ("subject", "text", "html") if data.get(k)}
+    body.update({"from": FORWARD_FROM, "to": real})
+    request = urllib.request.Request(
+        "https://api.resend.com/emails",
+        data=json.dumps(body).encode(),
+        headers={"Authorization": f"Bearer {FORWARD_KEY}", "Content-Type": "application/json", "User-Agent": "oneaway-stage"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20, context=_tls()) as response:
+            print(f"message {number}: sent as a real email (Resend {response.status})", flush=True)
+    except urllib.error.HTTPError as error:
+        print(f"message {number}: real email refused (Resend {error.code})", flush=True)
+    except OSError as error:
+        print(f"message {number}: real email failed ({type(error).__name__})", flush=True)
+
+
 def store(channel: str, to: str, subject: str, text: str) -> dict:
     with LOCK:
         number = next(COUNT)
-        message = {"id": number, "channel": channel, "to": to, "subject": subject, "text": text}
+        message = {"id": number, "channel": channel, "to": to, "subject": subject, "text": text, "at": time.time()}
         MESSAGES.append(message)
     print(f"message {number}: {channel}" + (f", subject {subject!r}" if subject else ""), flush=True)
     return message
@@ -222,6 +348,8 @@ class Handler(BaseHTTPRequestHandler):
             if not data.get("from") or not recipients:
                 return self.reply(422, {"name": "validation_error", "message": "from and to are required"})
             message = store("EMAIL", ", ".join(recipients), data.get("subject", ""), data.get("text", ""))
+            if FORWARD:  # off the request thread: the backend never waits on the real send
+                threading.Thread(target=forward, args=(message["id"], data), daemon=True).start()
             return self.reply(200, {"id": f"re_fake{message['id']:06d}"})
         if re.fullmatch(r"/2010-04-01/Accounts/[A-Za-z0-9]+/Messages\.json", self.path):
             form = dict(parse_qsl(raw.decode()))

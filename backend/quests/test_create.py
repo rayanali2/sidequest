@@ -26,8 +26,8 @@ def screen_output(**overrides) -> dict:
 @override_settings(OPENROUTER_API_KEY="", QUESTMASTER_FIXTURES=False)
 class QuestCreateTests(TestCase):
     def setUp(self) -> None:
-        self.rayan = User.objects.create(username="rayan", display_name="Rayan")
-        self.client.force_login(self.rayan)
+        self.emma = User.objects.create(username="emma", display_name="Emma")
+        self.client.force_login(self.emma)
 
     def post(self, **body):
         return self.client.post("/api/quests", {"ask": DEMO_ASK} | body, content_type="application/json")
@@ -104,15 +104,15 @@ class QuestCreateTests(TestCase):
         self.assertEqual(self.client.get(f"/api/quests/{quest_id}").status_code, 404)
 
     def test_test_personas_create_test_quests(self) -> None:
-        self.rayan.is_test = True
-        self.rayan.save()
+        self.emma.is_test = True
+        self.emma.save()
         quest_id = self.post().json()["id"]
         self.assertTrue(Quest.objects.get(pk=quest_id).is_test)
 
 
 class SplitPreviewTests(TestCase):
     def setUp(self) -> None:
-        self.client.force_login(User.objects.create(username="rayan"))
+        self.client.force_login(User.objects.create(username="emma"))
 
     def test_preview(self) -> None:
         body = self.client.get("/api/quests/split-preview?reward_cents=2000&currency=cad").json()

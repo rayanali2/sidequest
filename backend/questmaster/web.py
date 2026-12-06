@@ -44,7 +44,7 @@ def domain_blocked(url: str) -> bool:
 
 
 def looks_like_bare_name(query: str) -> bool:
-    """A query that is only a person's name (e.g. "Runbo Li") is refused: add a company or role."""
+    """A query that is only a person's name (e.g. "Sofia Reyes") is refused: add a company or role."""
     words = query.strip().split()
     return 1 <= len(words) <= 3 and all(w[:1].isupper() and w.isalpha() for w in words)
 

@@ -64,7 +64,7 @@ test("observed returns the live value with its time, or the recording and says i
 test("the voice proxy needs a key, keeps it out of everything it returns, and falls back to null on any failure", async () => {
   clearVoiceCache();
   const { db, env } = freshDb();
-  assert.equal(await speak(db, env, "q", "Asking Runbo."), null);
+  assert.equal(await speak(db, env, "q", "Asking Sofia."), null);
   const keyed = { ...env, elevenLabsApiKey: "xi-secret-key" };
   let calls = 0;
   const audio = Buffer.from("mp3-bytes");
@@ -72,11 +72,11 @@ test("the voice proxy needs a key, keeps it out of everything it returns, and fa
     calls += 1;
     assert.match(String(url), /text-to-speech\/21m00Tcm4TlvDq8ikWAM/);
     assert.equal((init?.headers as Record<string, string>)["xi-api-key"], "xi-secret-key");
-    assert.equal(JSON.parse(String(init?.body)).text, "Asking Runbo.");
+    assert.equal(JSON.parse(String(init?.body)).text, "Asking Sofia.");
     return new Response(audio, { status: 200 });
   }) as typeof fetch;
-  assert.deepEqual(await speak(db, keyed, "q", "Asking   Runbo.", ok), audio);
-  assert.deepEqual(await speak(db, keyed, "q", "Asking Runbo.", ok), audio);
+  assert.deepEqual(await speak(db, keyed, "q", "Asking   Sofia.", ok), audio);
+  assert.deepEqual(await speak(db, keyed, "q", "Asking Sofia.", ok), audio);
   assert.equal(calls, 1, "the second ask for the same line comes from the cache");
   const down = (async () => new Response("no", { status: 401 })) as typeof fetch;
   assert.equal(await speak(db, keyed, "q", "Another line.", down), null);
@@ -93,8 +93,8 @@ function completedQuest(db: ReturnType<typeof openDatabase>) {
     db,
     quest.id,
     {
-      scout_json: JSON.stringify({ name: "Rythm Panchal" }),
-      helper_json: JSON.stringify({ name: "Runbo Li" }),
+      scout_json: JSON.stringify({ name: "Liam Patel" }),
+      helper_json: JSON.stringify({ name: "Sofia Reyes" }),
       step: "completed",
     },
     Date.now(),
@@ -110,21 +110,21 @@ test("the outcome sentence comes from the model once, and from a template when t
   const llm: LlmRunner = {
     complete: async (request) => {
       prompts.push(request);
-      return JSON.stringify({ summary: "Rythm Panchal got Rayan to Runbo Li, and the CAD 20 split paid Runbo 16 and Rythm 4." });
+      return JSON.stringify({ summary: "Liam Patel got Emma to Sofia Reyes, and the CAD 20 split paid Sofia 16 and Liam 4." });
     },
   };
   await summarizeOutcome(db, env, id, llm);
   await summarizeOutcome(db, env, id, llm);
   const summaries = listEvents(db, id).filter((event) => event.stage === "summary");
   assert.equal(summaries.length, 1);
-  assert.match(summaries[0].summary, /Rythm Panchal got Rayan/);
+  assert.match(summaries[0].summary, /Liam Patel got Emma/);
   assert.equal((summaries[0].evidence as { acts: { live: boolean }[] }).acts[0].live, true);
   assert.equal(prompts.length, 1);
 
   const second = completedQuest(db);
   await summarizeOutcome(db, env, second, { complete: () => Promise.reject(new Error("down")) });
   const fallback = listEvents(db, second).find((event) => event.stage === "summary");
-  assert.equal(fallback?.summary, fallbackOutcome({ requester: "the requester", scout: "Rythm Panchal", helper: "Runbo Li", helper_pay: "16.00 CAD", scout_pay: "4.00 CAD" }));
+  assert.equal(fallback?.summary, fallbackOutcome({ requester: "the requester", scout: "Liam Patel", helper: "Sofia Reyes", helper_pay: "16.00 CAD", scout_pay: "4.00 CAD" }));
   assert.equal((fallback?.evidence as { acts: { live: boolean }[] }).acts[0].live, false);
 });
 
@@ -141,7 +141,7 @@ test("a live run puts the model's ranking, drafted message and timings on the ev
         const names = (JSON.parse(request.prompt.split("\n").at(-1) ?? "{}") as { people: { name: string }[] }).people.map((person) => person.name);
         return JSON.stringify({ scores: names.map((name, index) => ({ name, score: 90 - index * 30, reason: `${name} fits at rank ${index + 1}.` })) });
       }
-      if (request.purpose === "draft") return JSON.stringify({ vouch: "I know Runbo.", accept: "Yes.", message: "Runbo, Rayan needs a CEO intro. CAD 20." });
+      if (request.purpose === "draft") return JSON.stringify({ vouch: "I know Sofia.", accept: "Yes.", message: "Sofia, Emma needs a CEO intro. CAD 20." });
       throw new Error("unexpected");
     },
   };
@@ -154,11 +154,11 @@ test("a live run puts the model's ranking, drafted message and timings on the ev
   assert.equal((byStage("scouts").acts as Act[])[0].live, true);
   assert.match((byStage("scouts").acts as Act[])[0].model, /sonnet/);
   const helpers = byStage("helpers") as { ranked: { name: string; reason: string }[]; chosen: { name: string } };
-  assert.equal(helpers.chosen.name, "Runbo Li");
-  assert.deepEqual(helpers.ranked.map((person) => person.name), ["Runbo Li", "Nitya", "Jack", "Jay", "Sammy"]);
+  assert.equal(helpers.chosen.name, "Sofia Reyes");
+  assert.deepEqual(helpers.ranked.map((person) => person.name), ["Sofia Reyes", "Nitya", "Jack", "Jay", "Sammy"]);
   assert.match(helpers.ranked[1].reason, /fits at rank 2/);
-  assert.equal(byStage("invite").message, "Runbo, Rayan needs a CEO intro. CAD 20.");
-  assert.equal(byStage("invite").vouch, "I know Runbo.");
+  assert.equal(byStage("invite").message, "Sofia, Emma needs a CEO intro. CAD 20.");
+  assert.equal(byStage("invite").vouch, "I know Sofia.");
   assert.deepEqual((byStage("invite").acts as Act[]).map((act) => act.id), ["draft", "channel"]);
   assert.equal(mustGetQuest(db, quest.id).status, "NOMINATED");
   const metrics = callMetrics(db);

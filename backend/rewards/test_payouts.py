@@ -35,7 +35,7 @@ class PayoutsBase(TestCase):
         self.addCleanup(mock.patch.stopall)
         build_world(self)
         self.stripe.held(self.quest)
-        self.token = pick(self, self.runbo)
+        self.token = pick(self, self.sofia)
 
     def rows(self) -> dict[str, LedgerEntry]:
         return {row.recipient_role: row for row in LedgerEntry.objects.filter(quest=self.quest)}
@@ -46,8 +46,8 @@ class TransferTests(PayoutsBase):
     """SID-141: one Transfer per share, exactly once, tied to the charge; amounts from the split."""
 
     def test_ready_accounts_get_one_transfer_each_tied_to_the_charge(self) -> None:
-        helper_account = ready_account(self, self.stripe, contact=self.runbo)
-        scout_account = ready_account(self, self.stripe, user=self.rythm)
+        helper_account = ready_account(self, self.stripe, contact=self.sofia)
+        scout_account = ready_account(self, self.stripe, user=self.liam)
         complete(self, self.token)
         quest = Quest.objects.get(pk=self.quest.pk)
         rows = self.rows()
@@ -67,7 +67,7 @@ class TransferTests(PayoutsBase):
         self.assertEqual(rows["HELPER"].stripe_transfer_id, sent[helper_account.stripe_account_id]["id"])
         summaries = set(Event.objects.filter(type="reward_transferred").values_list("summary", flat=True))
         self.assertEqual(
-            summaries, {"$16.00 CAD sent to Runbo (Stripe test mode).", "$4.00 CAD sent to Rythm (Stripe test mode)."}
+            summaries, {"$16.00 CAD sent to Sofia (Stripe test mode).", "$4.00 CAD sent to Liam (Stripe test mode)."}
         )
         payments.sync(quest.pk)  # again: nothing more
         payouts.transfer_rows(quest.pk)
@@ -84,17 +84,17 @@ class TransferTests(PayoutsBase):
         self.assertEqual(
             [e.summary for e in waiting],
             [
-                "Runbo's $16.00 CAD is waiting until they connect Stripe from their link (test mode).",
-                "Rythm's $4.00 CAD is waiting until they connect Stripe in the app (test mode).",
+                "Liam's $4.00 CAD is waiting until they connect Stripe in the app (test mode).",
+                "Sofia's $16.00 CAD is waiting until they connect Stripe from their link (test mode).",
             ],
         )
         self.mail.assert_called_once()
         to, subject, body = self.mail.call_args.args
-        self.assertEqual((to, subject), ("runbo@example.com", "Your $16.00 CAD for helping Rayan"))
+        self.assertEqual((to, subject), ("sofia@example.com", "Your $16.00 CAD for helping Emma"))
         self.assertIn("/h/", body)
         self.assertIn("Stripe test mode, not real money", body)
         self.assertIsNone(Quest.objects.get(pk=self.quest.pk).payment_retry_at)  # nothing to retry: it waits
-        self.client.force_login(self.rayan)
+        self.client.force_login(self.emma)
         payment = self.client.get(f"/api/quests/{self.quest.pk}").json()["payment"]
         self.assertEqual(
             [share["label"] for share in payment["shares"]],
@@ -106,17 +106,17 @@ class TransferTests(PayoutsBase):
 
     def test_opted_out_helper_gets_no_claim_email(self) -> None:
         accept(self.token)
-        Suppression.suppress(self.runbo.email, self.runbo.phone)  # "don't contact me again", after helping
+        Suppression.suppress(self.sofia.email, self.sofia.phone)  # "don't contact me again", after helping
         checkin.checkin_with_pin(self.token, checkin.issue_code(Quest.objects.get(pk=self.quest.pk))["pin"])
-        checkin.confirm(self.quest.pk, role="REQUESTER", done=True, actor="Rayan")
+        checkin.confirm(self.quest.pk, role="REQUESTER", done=True, actor="Emma")
         with self.captureOnCommitCallbacks(execute=True):
             checkin.helper_confirm(self.token, done=True)
         self.assertEqual(self.rows()["HELPER"].status, "UNCLAIMED")
         self.mail.assert_not_called()
 
     def test_a_failed_transfer_is_retried_with_the_same_key(self) -> None:
-        ready_account(self, self.stripe, contact=self.runbo)
-        ready_account(self, self.stripe, user=self.rythm)
+        ready_account(self, self.stripe, contact=self.sofia)
+        ready_account(self, self.stripe, user=self.liam)
         self.stripe.transfers_down = True
         with self.assertLogs("rewards", "WARNING"):
             complete(self, self.token)
@@ -137,7 +137,7 @@ class TransferTests(PayoutsBase):
         self.assertIsNone(Quest.objects.get(pk=quest.pk).payment_retry_at)
 
     def test_a_refused_transfer_retries_under_a_new_key(self) -> None:
-        account = ready_account(self, self.stripe, contact=self.runbo)
+        account = ready_account(self, self.stripe, contact=self.sofia)
         self.stripe.accounts[account.stripe_account_id]["capabilities"]["transfers"] = "inactive"  # Stripe says no
         with self.assertLogs("rewards", "WARNING"):
             complete(self, self.token)
@@ -160,7 +160,7 @@ class TransferTests(PayoutsBase):
         demo = PayoutAccount.objects.filter(kind="DEMO")
         self.assertEqual(demo.count(), 2)
         names = {(a["individual"]["first_name"], a["individual"]["last_name"]) for a in self.stripe.accounts.values()}
-        self.assertEqual(names, {("Runbo", "Li"), ("Rythm", "Panchal")})
+        self.assertEqual(names, {("Sofia", "Reyes"), ("Liam", "Patel")})
         self.mail.assert_not_called()
 
     def test_without_a_stripe_key_nothing_is_sent(self) -> None:
@@ -187,11 +187,11 @@ class StandInShareWithStripeTests(TestCase):
 
     def test_a_stand_in_vouch_means_the_requester_is_charged_only_the_helpers_share(self) -> None:
         result = scout.vouch(
-            self.route, contact_id=self.runbo.pk, new_person=None, text="Runbo fits", actor_kind="STAND_IN"
+            self.route, contact_id=self.sofia.pk, new_person=None, text="Sofia fits", actor_kind="STAND_IN"
         )
         scout.forward(self.route, channel="COPY", stand_in=True)
-        ready_account(self, self.stripe, contact=self.runbo)
-        ready_account(self, self.stripe, user=self.rythm)
+        ready_account(self, self.stripe, contact=self.sofia)
+        ready_account(self, self.stripe, user=self.liam)
         complete(self, result["helper_link"].rsplit("/", 1)[-1])
         intent = self.stripe.intents[self.intent_id]
         self.assertEqual((intent["status"], intent["amount_received"]), ("succeeded", 1600))
@@ -201,13 +201,13 @@ class StandInShareWithStripeTests(TestCase):
         rows = dict(LedgerEntry.objects.filter(quest=self.quest).values_list("recipient_role", "status"))
         self.assertEqual(rows, {"HELPER": "TRANSFERRED", "SCOUT": "WITHHELD"})
         self.assertEqual([t["amount"] for t in self.stripe.transfers.values()], [1600])  # nothing sent to the Scout
-        self.client.force_login(self.rayan)
+        self.client.force_login(self.emma)
         payment = self.client.get(f"/api/quests/{self.quest.pk}").json()["payment"]
         self.assertEqual(payment["message"], "Charged $16.00 CAD.")
         self.assertIsNone(Quest.objects.get(pk=self.quest.pk).payment_retry_at)
 
     def test_when_no_share_is_earned_the_hold_is_released_not_charged(self) -> None:
-        token = pick(self, self.runbo)
+        token = pick(self, self.sofia)
         with mock.patch("rewards.ledger._assert_distinct", side_effect=InvalidTransition("No one can be rewarded.")):
             with self.assertLogs("rewards.ledger", "WARNING"):
                 complete(self, token)
@@ -236,7 +236,7 @@ class ClaimTests(PayoutsBase):
         self.assertEqual(again["account"]["status"], "PENDING")
         self.assertEqual(len(self.stripe.made("account")), 1)  # opened twice: one account
         account = PayoutAccount.objects.get()
-        self.assertEqual((account.contact_id, account.user_id), (self.runbo.pk, None))
+        self.assertEqual((account.contact_id, account.user_id), (self.sofia.pk, None))
 
         self.stripe.finish_onboarding(account.stripe_account_id)
         done = self.client.get(f"/api/helper/{self.token}/claim").json()  # read back: no webhook needed
@@ -265,13 +265,13 @@ class ClaimTests(PayoutsBase):
 
     def test_scout_connects_in_the_app_and_the_waiting_share_is_paid(self) -> None:
         complete(self, self.token)
-        self.client.force_login(self.rythm)
+        self.client.force_login(self.liam)
         self.assertEqual(self.client.get("/api/me/payouts").json()["status"], "NONE")
         started = self.client.post("/api/me/payouts").json()
         self.assertEqual(started["status"], "PENDING")
         self.assertIsNotNone(started["onboarding_url"])
         self.assertFalse(self.client.get("/api/me").json()["has_payout_account"])
-        self.stripe.finish_onboarding(PayoutAccount.objects.get(user=self.rythm).stripe_account_id)
+        self.stripe.finish_onboarding(PayoutAccount.objects.get(user=self.liam).stripe_account_id)
         self.assertEqual(self.client.get("/api/me/payouts").json()["status"], "READY")
         self.assertEqual(self.rows()["SCOUT"].status, "TRANSFERRED")
         self.assertEqual(self.rows()["HELPER"].status, "UNCLAIMED")
@@ -279,9 +279,9 @@ class ClaimTests(PayoutsBase):
 
     def test_one_person_one_account_across_roles(self) -> None:
         as_helper = Contact.objects.create(
-            owner=self.jimmy, source="MANUAL", display_name="R P", email="RYTHM@example.com"
+            owner=self.jimmy, source="MANUAL", display_name="R P", email="LIAM@example.com"
         )
-        self.assertEqual(payouts.person_key_user(self.rythm), payouts.person_key_contact(as_helper))
+        self.assertEqual(payouts.person_key_user(self.liam), payouts.person_key_contact(as_helper))
 
     def test_account_updated_webhook_pays_what_waited(self) -> None:
         complete(self, self.token)
@@ -305,7 +305,7 @@ class ClaimTests(PayoutsBase):
         self.assertTrue(PayoutAccount.objects.get().transfers_ready)
 
     def test_transfer_webhooks_reconcile_and_record_reversals(self) -> None:
-        ready_account(self, self.stripe, contact=self.runbo)
+        ready_account(self, self.stripe, contact=self.sofia)
         complete(self, self.token)
         row = self.rows()["HELPER"]
         transfer = self.stripe.transfers[row.stripe_transfer_id]
@@ -321,7 +321,7 @@ class ClaimTests(PayoutsBase):
         deliver("transfer.reversed", "evt_tr_2")
         self.assertEqual(self.rows()["HELPER"].status, "REVERSED")
         reversal = Event.objects.get(type="reward_voided", data__reversed=True)
-        self.assertEqual(reversal.summary, "Runbo's $16.00 CAD was reversed in Stripe (test mode).")
+        self.assertEqual(reversal.summary, "Sofia's $16.00 CAD was reversed in Stripe (test mode).")
 
     def test_a_lost_transfer_response_is_reconciled_by_the_webhook(self) -> None:
         complete(self, self.token)  # no accounts: rows wait
@@ -339,7 +339,7 @@ class ClaimTests(PayoutsBase):
 class NoStripeTests(TestCase):
     def test_connecting_without_stripe_says_so(self) -> None:
         build_world(self)
-        self.client.force_login(self.rythm)
+        self.client.force_login(self.liam)
         response = self.client.post("/api/me/payouts")
         self.assertEqual((response.status_code, response.json()["error"]["code"]), (503, "PAYMENT_UNAVAILABLE"))
         self.assertEqual(self.client.get("/api/me/payouts").json()["status"], "NONE")
@@ -353,13 +353,13 @@ class TransferRaceTests(TransactionTestCase):
         stripe.install(self)
         build_world(self)
         stripe.held(self.quest)
-        token = pick(self, self.runbo)
-        ready_account(self, stripe, contact=self.runbo)
-        ready_account(self, stripe, user=self.rythm)
+        token = pick(self, self.sofia)
+        ready_account(self, stripe, contact=self.sofia)
+        ready_account(self, stripe, user=self.liam)
         with mock.patch("rewards.payouts.transfer_rows"):  # complete and capture, then race two payers
             accept(token)
             checkin.checkin_with_pin(token, checkin.issue_code(Quest.objects.get(pk=self.quest.pk))["pin"])
-            checkin.confirm(self.quest.pk, role="REQUESTER", done=True, actor="Rayan")
+            checkin.confirm(self.quest.pk, role="REQUESTER", done=True, actor="Emma")
             checkin.helper_confirm(token, done=True)
         self.assertEqual(Quest.objects.get(pk=self.quest.pk).payment_status, "CAPTURED")
         barrier = threading.Barrier(2)

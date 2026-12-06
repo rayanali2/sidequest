@@ -119,8 +119,8 @@ export interface Accounts {
 
 // Test-mode people for the two connected accounts. Names only; every other field is Stripe's documented test data.
 const people = [
-  { party: "scout", first: "Rythm", last: "Panchal" },
-  { party: "helper", first: "Runbo", last: "Li" },
+  { party: "scout", first: "Liam", last: "Patel" },
+  { party: "helper", first: "Sofia", last: "Li" },
 ] as const;
 
 // A db whose Connect provisioning already failed this process: do not pay the round trip again for every quest.

@@ -6,10 +6,10 @@ You're closer than you think.
 
 `demo/scenario.json` is the preset.
 
-Rayan asks for an intro to a CEO.
-The agent picks Rayan's friend Rythm Panchal as the Scout.
-The Helper is Runbo Li, CEO of Magic Hour, named in that file and in Rythm's seeded contacts.
-Rayan knows both, and Rythm works at Magic Hour. Rythm's role is blank and editable in `demo/scenario.json`.
+Emma asks for an intro to a CEO.
+The agent picks Emma's friend Liam Patel as the Scout.
+The Helper is Sofia Reyes, CEO of Northwind Labs, named in that file and in Liam's seeded contacts.
+Emma knows both, and Liam works at Northwind Labs. Liam's role is blank and editable in `demo/scenario.json`.
 
 ## What is live
 
@@ -22,11 +22,11 @@ The OpenRouter stages have a 6 second budget (`STAGE_TIMEOUT_MS`). The Grok stag
 - Hop one ranks the requester's onboarded contacts and picks the Scout.
 - Hop two ranks that Scout's own contacts and picks the Helper.
 - Grok enriches the Helper's public profile, web search on.
-- Draft Rythm's vouch and Runbo's accept line with the draft model (`OPENROUTER_DRAFT_MODEL`, default the structure model).
+- Draft Liam's vouch and Sofia's accept line with the draft model (`OPENROUTER_DRAFT_MODEL`, default the structure model).
 
 The helper link uses the LAN address, and the terminal prints that URL as a QR code.
-Then the process waits `SIM_DELAY_MS` (default 3 seconds; the stage runbook uses 30). The wait ends the moment a phone accepts.
-If the quest is still `NOMINATED`, the model accepts as Runbo and, after another wait, checks in with the PIN.
+Then the process waits `SIM_DELAY_MS` (default 3 seconds; the stage sofiaok uses 30). The wait ends the moment a phone accepts.
+If the quest is still `NOMINATED`, the model accepts as Sofia and, after another wait, checks in with the PIN.
 A phone that accepts during the first wait keeps the quest and is the Helper: the model does not check in for it, and the run waits for the phone to check in with the PIN. A phone that has opened the link gets `SIM_OPEN_GRACE_MS` more. With no phone, the model accepts and checks in so the requester always reaches the receipt.
 `DEMO_MODE=human` turns the stand-ins off: nothing accepts or checks in until a real phone does, and a wait nobody answers within `HUMAN_TIMEOUT_MS` expires the quest. See `README.md`.
 `npm start` serves the same API and does not auto-run the scenario.
@@ -41,7 +41,7 @@ stderr and `data/demo.log` get a line like `fallback stage=discover reason=...`.
 A stage that works live logs `live stage=draft ms=2404` instead, so a clean run has no `fallback` line.
 The Grok result can land after the invite: it is added to the quest as a `discover` event when it arrives.
 
-The Helper in this demo is the scenario's Helper (Runbo Li), not a person invented from an empty search.
+The Helper in this demo is the scenario's Helper (Sofia Reyes), not a person invented from an empty search.
 Grok's own candidate list is still stored on the discover event.
 
 Octoparse is not on this path.
@@ -64,7 +64,7 @@ npm run record-demo
 That command calls OpenRouter and the Grok CLI with `RECORD_TIMEOUT_MS` (default 120000) and overwrites `fixtures/discovery.json`.
 It does not use the 6 second demo budget.
 If Grok returns nobody, the file keeps an empty candidate list and the demo still uses the scenario Helper.
-The fixture shipped here is that case: the `rythmpanchal` search named nobody, and OpenRouter was not set, so `llm` holds the scenario script.
+The fixture shipped here is that case: the `liampatel` search named nobody, and OpenRouter was not set, so `llm` holds the scenario script.
 A successful run replaces the file in one write at the end.
 
 ## Metrics

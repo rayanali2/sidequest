@@ -7,8 +7,8 @@ from quests.models import AppendOnlyError, Event, Quest, Route
 
 class QuestModelTests(TestCase):
     def setUp(self) -> None:
-        self.requester = User.objects.create(username="rayan")
-        self.scout = User.objects.create(username="rythm")
+        self.requester = User.objects.create(username="emma")
+        self.scout = User.objects.create(username="liam")
 
     def make_quest(self, **kwargs) -> Quest:
         defaults = {"requester": self.requester, "ask": "5-min intro chat with a founder"}

@@ -4,15 +4,15 @@
     {
       "id": "ceo",
       "ask": "I want an intro to a CEO",
-      "scout": "Rythm Panchal",
-      "helper": "Runbo Li",
+      "scout": "Liam Patel",
+      "helper": "Sofia Reyes",
       "structured": { "summary": "An introduction to a CEO.", "skills_needed": ["CEO introduction"], "constraints": [] },
       "scout_scores": [
-        { "name": "Rythm Panchal", "score": 90, "reason": "Works beside Runbo Li, the CEO of Magic Hour." },
+        { "name": "Liam Patel", "score": 90, "reason": "Works beside Sofia Reyes, the CEO of Northwind Labs." },
         { "name": "Jimmy Chung", "score": 12, "reason": "No CEO among the people Jimmy can introduce." }
       ],
       "helper_scores": [
-        { "name": "Runbo Li", "score": 96, "reason": "CEO of Magic Hour." },
+        { "name": "Sofia Reyes", "score": 96, "reason": "CEO of Northwind Labs." },
         { "name": "Jay", "score": 28, "reason": "Backs founders, but is not a CEO." },
         { "name": "Nitya", "score": 14, "reason": "Produces videos." },
         { "name": "Sammy", "score": 10, "reason": "Designs product interfaces." },
@@ -27,29 +27,29 @@
       "structured": { "summary": "A designer to review a landing page.", "skills_needed": ["product design", "landing page review"], "constraints": [] },
       "scout_scores": [
         { "name": "Jimmy Chung", "score": 88, "reason": "Knows Sammy, a product designer who works on landing pages." },
-        { "name": "Rythm Panchal", "score": 18, "reason": "Knows a CEO, a videographer and an investor, not a designer." }
+        { "name": "Liam Patel", "score": 18, "reason": "Knows a CEO, a videographer and an investor, not a designer." }
       ],
       "helper_scores": [
         { "name": "Sammy", "score": 94, "reason": "Product designer who designs landing pages." },
         { "name": "Jack", "score": 22, "reason": "Engineer who builds web apps." },
         { "name": "Nitya", "score": 14, "reason": "Produces videos." },
         { "name": "Jay", "score": 8, "reason": "Invests in startups." },
-        { "name": "Runbo Li", "score": 8, "reason": "Runs a company." }
+        { "name": "Sofia Reyes", "score": 8, "reason": "Runs a company." }
       ]
     },
     {
       "id": "video",
       "ask": "I need someone to film a short product video",
-      "scout": "Rythm Panchal",
+      "scout": "Liam Patel",
       "helper": "Nitya",
       "structured": { "summary": "Someone to film a short product video.", "skills_needed": ["video production"], "constraints": [] },
       "scout_scores": [
-        { "name": "Rythm Panchal", "score": 84, "reason": "Works in AI video and knows Nitya, a videographer." },
+        { "name": "Liam Patel", "score": 84, "reason": "Works in AI video and knows Nitya, a videographer." },
         { "name": "Jimmy Chung", "score": 16, "reason": "Knows a designer and an engineer, not a videographer." }
       ],
       "helper_scores": [
         { "name": "Nitya", "score": 93, "reason": "Videographer who shoots short videos." },
-        { "name": "Runbo Li", "score": 20, "reason": "Leads an AI video company." },
+        { "name": "Sofia Reyes", "score": 20, "reason": "Leads an AI video company." },
         { "name": "Sammy", "score": 20, "reason": "Designer who could storyboard." },
         { "name": "Jay", "score": 6, "reason": "Invests in startups." },
         { "name": "Jack", "score": 6, "reason": "Builds software." }
@@ -62,13 +62,13 @@
       "helper": "",
       "structured": { "summary": "A pastry chef for a wedding.", "skills_needed": ["pastry chef", "catering"], "constraints": [] },
       "scout_scores": [
-        { "name": "Rythm Panchal", "score": 8, "reason": "Nobody Rythm knows bakes or caters." },
+        { "name": "Liam Patel", "score": 8, "reason": "Nobody Liam knows bakes or caters." },
         { "name": "Jimmy Chung", "score": 8, "reason": "Nobody Jimmy knows bakes or caters." }
       ],
       "helper_scores": [
         { "name": "Nitya", "score": 12, "reason": "Produces videos, which could record the day." },
         { "name": "Sammy", "score": 10, "reason": "Designs, which could cover invitations." },
-        { "name": "Runbo Li", "score": 5, "reason": "Runs a company." },
+        { "name": "Sofia Reyes", "score": 5, "reason": "Runs a company." },
         { "name": "Jay", "score": 4, "reason": "Invests in startups." },
         { "name": "Jack", "score": 4, "reason": "Builds software." }
       ]

@@ -94,7 +94,7 @@ test("the typed vouch is never replaced by a model's, and the note to the person
     const model: LlmRunner = {
       async complete({ purpose, prompt }) {
         prompts.push(purpose);
-        if (purpose === "draft") return JSON.stringify({ vouch: "A model wrote this vouch.", accept: "Yes.", message: "Priya, Rayan asks about a prototype for $20.00." });
+        if (purpose === "draft") return JSON.stringify({ vouch: "A model wrote this vouch.", accept: "Yes.", message: "Priya, Emma asks about a prototype for $20.00." });
         const payload = JSON.parse(prompt.split("\n").at(-1) ?? "{}") as { people?: { name: string }[] };
         return JSON.stringify({ scores: (payload.people ?? []).map((person) => ({ name: person.name, score: /Priya|Jimmy/.test(person.name) ? 90 : 10, reason: "Fits." })) });
       },
@@ -103,7 +103,7 @@ test("the typed vouch is never replaced by a model's, and the note to the person
     assert.ok(prompts.includes("draft"));
     const invite = run.events.find((event) => event.stage === "invite")?.evidence as Record<string, unknown>;
     assert.equal(invite.vouch, `Jimmy Chung: ${VOUCH}`);
-    assert.equal(invite.message, "Priya, Rayan asks about a prototype for $20.00.");
+    assert.equal(invite.message, "Priya, Emma asks about a prototype for $20.00.");
     assert.doesNotMatch(JSON.stringify(run.events), /A model wrote this vouch/);
   });
 });
@@ -174,13 +174,13 @@ test("the people in the room can be listed and removed one by one, and reset tak
     assert.deepEqual(listed.people.map((person) => person.name).sort(), ["Priya Raman", "Second Guest"]);
     assert.ok(listed.people.every((person) => person.scout_name === "Jimmy Chung"));
     assert.ok(listed.scouts.some((scout) => scout.name === "Jimmy Chung"));
-    assert.ok(listed.scouts.some((scout) => scout.name === "Rythm Panchal"));
+    assert.ok(listed.scouts.some((scout) => scout.name === "Liam Patel"));
 
     const first = listed.people.find((person) => person.name === "Second Guest");
     const removed = await fetch(`${ctx.base}/users/user_jimmy/contacts/${first?.id}`, { method: "DELETE" });
     assert.equal(removed.status, 200);
     assert.equal((await fetch(`${ctx.base}/users/user_jimmy/contacts/${first?.id}`, { method: "DELETE" })).status, 404);
-    assert.equal((await fetch(`${ctx.base}/users/user_rythm/contacts/${listed.people[0].id}`, { method: "DELETE" })).status, 404, "another Scout's book is not touched");
+    assert.equal((await fetch(`${ctx.base}/users/user_liam/contacts/${listed.people[0].id}`, { method: "DELETE" })).status, 404, "another Scout's book is not touched");
 
     const counts = resetDemo(ctx.db, ctx.env);
     assert.equal(counts.in_room, 1);
@@ -200,7 +200,7 @@ test("after a reset the person is gone and the preset asks route as they did", a
     const welder = await runAsk(ctx, "I need a welder for my gate");
     assert.equal(welder.quest.step, "nomatch");
     const routes: [string, string, string][] = [
-      ["I want an intro to a CEO", "Rythm Panchal", "Runbo Li"],
+      ["I want an intro to a CEO", "Liam Patel", "Sofia Reyes"],
       ["I need a designer to look at my landing page", "Jimmy Chung", "Sammy"],
     ];
     for (const [ask, scout, helper] of routes) {

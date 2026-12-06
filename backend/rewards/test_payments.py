@@ -262,7 +262,7 @@ def complete(t, token: str) -> None:
     accept(token)
     pin = checkin.issue_code(Quest.objects.get(pk=t.quest.pk))["pin"]
     checkin.checkin_with_pin(token, pin)
-    checkin.confirm(t.quest.pk, role="REQUESTER", done=True, actor="Rayan")
+    checkin.confirm(t.quest.pk, role="REQUESTER", done=True, actor="Emma")
     with t.captureOnCommitCallbacks(execute=True):
         checkin.helper_confirm(token, done=True)
 
@@ -442,16 +442,16 @@ class HoldBeforeDispatchTests(TestCase):
     def setUp(self) -> None:
         self.stripe = FakeStripe()
         self.stripe.install(self)
-        build_world(self)  # Rythm and Jimmy are eligible Scouts for Rayan
+        build_world(self)  # Liam and Jimmy are eligible Scouts for Emma
         self.quest = Quest.objects.create(
-            requester=self.rayan,
+            requester=self.emma,
             ask="10-minute call with a seed investor",
             location="Stan HQ",
             reward_type="CASH",
             reward_cents=2000,
             structured={"tags": ["founder"], "qualifications": []},
         )
-        self.client.force_login(self.rayan)
+        self.client.force_login(self.emma)
 
     def run_quest(self):
         return self.client.post(f"/api/quests/{self.quest.pk}/run")
@@ -469,7 +469,7 @@ class HoldBeforeDispatchTests(TestCase):
         self.assertEqual((self.quest.status, self.quest.run_started_at), ("CREATED", None))
         self.assertFalse(Route.objects.filter(quest=self.quest).exists())
         manual = self.client.post(
-            f"/api/quests/{self.quest.pk}/scout", {"scout_id": self.rythm.pk}, content_type="application/json"
+            f"/api/quests/{self.quest.pk}/scout", {"scout_id": self.liam.pk}, content_type="application/json"
         )
         self.assertEqual(manual.status_code, 402)
 
@@ -541,8 +541,8 @@ class HoldBeforeDispatchTests(TestCase):
 class NoStripeKeyTests(TestCase):
     def test_cash_quest_runs_on_the_simulated_ledger(self) -> None:
         build_world(self)
-        quest = Quest.objects.create(requester=self.rayan, ask="Intro", reward_type="CASH", reward_cents=2000)
-        self.client.force_login(self.rayan)
+        quest = Quest.objects.create(requester=self.emma, ask="Intro", reward_type="CASH", reward_cents=2000)
+        self.client.force_login(self.emma)
         self.assertEqual(self.client.post(f"/api/quests/{quest.pk}/run").status_code, 202)
         payment = self.client.get(f"/api/quests/{quest.pk}").json()["payment"]
         self.assertEqual(payment["required"], False)
@@ -558,7 +558,7 @@ class CaptureAndReleaseTests(TestCase):
         self.stripe.install(self)
         build_world(self)
         self.intent_id = self.stripe.held(self.quest)
-        self.token = pick(self, self.runbo)
+        self.token = pick(self, self.sofia)
 
     def test_completion_charges_once(self) -> None:
         complete(self, self.token)
@@ -585,7 +585,7 @@ class CaptureAndReleaseTests(TestCase):
     def test_cancel_releases_the_hold(self) -> None:
         accept(self.token)
         with self.captureOnCommitCallbacks(execute=True):
-            lifecycle.cancel(Quest.objects.get(pk=self.quest.pk), actor="Rayan")
+            lifecycle.cancel(Quest.objects.get(pk=self.quest.pk), actor="Emma")
         self.quest.refresh_from_db()
         self.assertEqual(self.quest.payment_status, "RELEASED")
         self.assertEqual(self.stripe.made("cancel"), [f"quest:{self.quest.pk}:cancel"])
@@ -702,7 +702,7 @@ class WebhookTests(TestCase):
         self.assertFalse(StripeEvent.objects.exists())
 
     def test_an_intent_not_saved_yet_is_retried_and_strangers_ignored(self) -> None:
-        fresh = Quest.objects.create(requester=self.rayan, ask="Another", reward_type="CASH", reward_cents=500)
+        fresh = Quest.objects.create(requester=self.emma, ask="Another", reward_type="CASH", reward_cents=500)
         early = {"id": "pi_test_early", "status": "requires_capture", "metadata": {"quest_id": str(fresh.pk)}}
         response = self.deliver("payment_intent.amount_capturable_updated", early, event_id="evt_early")
         self.assertEqual(response.status_code, 503)
@@ -714,7 +714,7 @@ class WebhookTests(TestCase):
     def test_a_hold_arriving_after_cancel_is_released(self) -> None:
         self.stripe.down = True  # the cancel can't reach Stripe...
         with self.assertLogs("rewards.payments", "WARNING"), self.captureOnCommitCallbacks(execute=True):
-            lifecycle.cancel(Quest.objects.get(pk=self.quest.pk), actor="Rayan")
+            lifecycle.cancel(Quest.objects.get(pk=self.quest.pk), actor="Emma")
         self.assertEqual(Quest.objects.get(pk=self.quest.pk).payment_status, "REQUIRES_PAYMENT")
         self.stripe.down = False
         self.stripe.device_confirms(self.intent_id)  # ...and the card goes through on the device meanwhile
@@ -732,7 +732,7 @@ class PaymentRaceTests(TransactionTestCase):
         stripe = FakeStripe()
         stripe.install(self)
         build_world(self)
-        quest = Quest.objects.create(requester=self.rayan, ask="Intro", reward_type="CASH", reward_cents=2000)
+        quest = Quest.objects.create(requester=self.emma, ask="Intro", reward_type="CASH", reward_cents=2000)
         barrier = threading.Barrier(2)
         errors: list[str] = []
 

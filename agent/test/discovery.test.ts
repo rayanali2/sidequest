@@ -48,10 +48,10 @@ const llm = {
 
 const reply = {
   candidates: [
-    { name: "Sam Rivera", role: "Producer", company: "Magic Hour", profile_url: "https://x.test/sam", notes: "n", source_url: "https://x.test/sam", x_handle: "sam" },
+    { name: "Sam Rivera", role: "Producer", company: "Northwind Labs", profile_url: "https://x.test/sam", notes: "n", source_url: "https://x.test/sam", x_handle: "sam" },
   ],
-  summary: "Runbo Li is CEO of Magic Hour.",
-  source_url: "https://x.test/runbo",
+  summary: "Sofia Reyes is CEO of Northwind Labs.",
+  source_url: "https://x.test/sofia",
 };
 
 for (const unseeded of [false, true]) {
@@ -87,7 +87,7 @@ for (const unseeded of [false, true]) {
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
     const discover = listEvents(db, quest.id).find((event) => event.stage === "discover");
-    assert.match(discover?.summary ?? "", unseeded ? /1 candidate/ : /Public profile for Runbo Li: Runbo Li is CEO/);
+    assert.match(discover?.summary ?? "", unseeded ? /1 candidate/ : /Public profile for Sofia Reyes: Sofia Reyes is CEO/);
     if (unseeded) assert.equal(JSON.parse(mustGetQuest(db, quest.id).candidates_json ?? "[]")[0].name, "Sam Rivera");
     const log = readFileSync(path.join(dir, "demo.log"), "utf8");
     assert.equal(log.includes("fallback"), false);

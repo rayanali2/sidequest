@@ -22,7 +22,7 @@
     "position": 0,
     "ranked": [
      {
-      "display_name": "Rythm Panchal",
+      "display_name": "Liam Patel",
       "id": 2,
       "reason": "2 contact(s) match the ask."
      },
@@ -34,7 +34,7 @@
     ],
     "reason": "2 contact(s) match the ask.",
     "scout": {
-     "display_name": "Rythm Panchal",
+     "display_name": "Liam Patel",
      "id": 2,
      "photo_url": null
     },
@@ -43,7 +43,7 @@
    "id": 2,
    "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "521e94e8-4e45-4285-9559-f6297c587403",
-   "summary": "Rythm Panchal picked as Scout.",
+   "summary": "Liam Patel picked as Scout.",
    "timestamp": "2026-12-05T17:16:55.523073Z",
    "type": "scout_picked"
   },
@@ -64,7 +64,7 @@
    "id": 3,
    "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "521e94e8-4e45-4285-9559-f6297c587403",
-   "summary": "Sent to Rythm Panchal by link.",
+   "summary": "Sent to Liam Patel by link.",
    "timestamp": "2026-12-05T17:16:55.523404Z",
    "type": "dispatched"
   },
@@ -114,13 +114,13 @@
    "type": "vouch_checked"
   },
   {
-   "actor": "Rythm Panchal",
+   "actor": "Liam Patel",
    "actor_kind": "HUMAN",
    "data": {
     "from": "PENDING",
     "helper": {
      "company": null,
-     "display_name": "Runbo Li",
+     "display_name": "Sofia Reyes",
      "title": "CEO"
     },
     "helper_choice": "SUGGESTED",
@@ -131,12 +131,12 @@
    "id": 11,
    "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "521e94e8-4e45-4285-9559-f6297c587403",
-   "summary": "Rythm Panchal vouched for Runbo Li.",
+   "summary": "Liam Patel vouched for Sofia Reyes.",
    "timestamp": "2026-12-05T17:16:55.543457Z",
    "type": "route_vouched"
   },
   {
-   "actor": "Rythm Panchal",
+   "actor": "Liam Patel",
    "actor_kind": "HUMAN",
    "data": {
     "from": "SCOUTING",
@@ -150,7 +150,7 @@
    "type": "quest_vouched"
   },
   {
-   "actor": "Rythm Panchal",
+   "actor": "Liam Patel",
    "actor_kind": "HUMAN",
    "data": {
     "channel": "COPY",
@@ -183,29 +183,29 @@
    "type": "invite_sent"
   },
   {
-   "actor": "Runbo Li",
+   "actor": "Sofia Reyes",
    "actor_kind": "HUMAN",
    "data": {
     "from": "FORWARDED",
     "helper": {
      "company": null,
-     "display_name": "Runbo Li",
+     "display_name": "Sofia Reyes",
      "title": "CEO"
     },
     "position": 0,
     "stand_in": false,
     "to": "ACCEPTED",
-    "vouch": "Runbo Li fits"
+    "vouch": "Sofia Reyes fits"
    },
    "id": 15,
    "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "521e94e8-4e45-4285-9559-f6297c587403",
-   "summary": "Runbo accepted.",
+   "summary": "Sofia accepted.",
    "timestamp": "2026-12-05T17:16:55.547885Z",
    "type": "route_accepted"
   },
   {
-   "actor": "Runbo Li",
+   "actor": "Sofia Reyes",
    "actor_kind": "HUMAN",
    "data": {
     "from": "VOUCHED",
@@ -215,7 +215,7 @@
    "id": 16,
    "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "",
-   "summary": "Runbo is in.",
+   "summary": "Sofia is in.",
    "timestamp": "2026-12-05T17:16:55.548189Z",
    "type": "quest_accepted"
   },
@@ -266,7 +266,7 @@
    "type": "meetup_brief"
   },
   {
-   "actor": "Runbo Li",
+   "actor": "Sofia Reyes",
    "actor_kind": "HUMAN",
    "data": {
     "from": "ACCEPTED",
@@ -276,12 +276,12 @@
    "id": 20,
    "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "",
-   "summary": "Runbo checked in.",
+   "summary": "Sofia checked in.",
    "timestamp": "2026-12-05T17:16:55.558132Z",
    "type": "quest_checked_in"
   },
   {
-   "actor": "Runbo Li",
+   "actor": "Sofia Reyes",
    "actor_kind": "HUMAN",
    "data": {
     "done": true,
@@ -290,12 +290,12 @@
    "id": 21,
    "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "",
-   "summary": "Runbo confirmed it happened.",
+   "summary": "Sofia confirmed it happened.",
    "timestamp": "2026-12-05T17:16:55.559595Z",
    "type": "confirmed"
   },
   {
-   "actor": "Rayan",
+   "actor": "Emma",
    "actor_kind": "HUMAN",
    "data": {
     "done": true,
@@ -304,7 +304,7 @@
    "id": 22,
    "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "",
-   "summary": "Rayan confirmed it happened.",
+   "summary": "Emma confirmed it happened.",
    "timestamp": "2026-12-05T17:16:55.560838Z",
    "type": "confirmed"
   },
@@ -339,7 +339,7 @@
    "id": 24,
    "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "",
-   "summary": "Reward split (simulated): $16.00 CAD to Runbo, $4.00 CAD to Rythm.",
+   "summary": "Reward split (simulated): $16.00 CAD to Sofia, $4.00 CAD to Liam.",
    "timestamp": "2026-12-05T17:16:55.564542Z",
    "type": "reward_allocated"
   },
@@ -383,7 +383,7 @@
    "id": 27,
    "quest": "3db7ad8c-7ead-468f-aaed-a5f12e6d63ac",
    "reference": "",
-   "summary": "Rayan asked, Rythm vouched for Runbo, and both confirmed it happened in 1 min. $16.00 CAD Helper / $4.00 CAD Scout (simulated).",
+   "summary": "Emma asked, Liam vouched for Sofia, and both confirmed it happened in 1 min. $16.00 CAD Helper / $4.00 CAD Scout (simulated).",
    "timestamp": "2026-12-05T17:16:55.573721Z",
    "type": "outcome_summary"
   }

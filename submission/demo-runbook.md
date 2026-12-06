@@ -1,4 +1,4 @@
-# OneAway — stage demo runbook
+# OneAway — stage demo sofiaok
 
 Goal: prove the trusted two-hop loop inside the pitch's 105-second demo window (0:50–2:35) without hiding what is live, recorded, simulated, or AI-answered. Never present a recorded, static, or test run as live.
 
@@ -8,10 +8,10 @@ Use the v5 quest-state names in stage narration: **created, scouting, vouched, a
 
 ## Stage plan: the real two-hop, then "you are one away" (judging at a table)
 
-One laptop, one real iPhone, a judge across the table. Rythm and Runbo are not in the room.
+One laptop, one real iPhone, a judge across the table. Liam and Sofia are not in the room.
 
-1. **Real two-hop** (`make stage-demo`, Jimmy's #95): Rayan in the iOS app, Rythm and Runbo on two more simulators. Jimmy taps their phones. Django stack.
-2. **Closer** (agent stack, `/meet`, #94): the judge is added by name, Rayan asks for that kind of person, the route lands on the judge, and the judge says yes on the real iPhone.
+1. **Real two-hop** (`make stage-demo`, Jimmy's #95): Emma in the iOS app, Liam and Sofia on two more simulators. Jimmy taps their phones. Django stack.
+2. **Closer** (agent stack, `/meet`, #94): the judge is added by name, Emma asks for that kind of person, the route lands on the judge, and the judge says yes on the real iPhone.
 3. **Close on Stripe**: the closer's test payment and the two test transfers in the dashboard.
 
 > `make stage-demo` (#95) is on main. If it will not run on the demo laptop (no iPhone 17e simulator is the usual cause), treat the closer as the whole demo.
@@ -30,7 +30,7 @@ grep -cE '^OPENROUTER_API_KEY=.+' agent/.env                               # 1
 grep -cE '^STRIPE_SECRET_KEY=sk_test_' agent/.env                          # 1 (the dashboard close)
 ```
 
-Why this one: the keys make the ranking live and the Stripe payment real, Xcode gives the three phones, and cloudflared is how a phone on its own data reaches the laptop. Checked 2026-12-05 on the machine this plan was prepared on, and again on main `09f7679` on a second laptop (Xcode, iPhone 17 and iPhone Air simulators): no `cloudflared`, no `.env` files, no iPhone 17e simulator, no DeviceHub on either. Neither is the demo laptop. Without the 17e, `make stage-demo` still runs: Rythm and Runbo get their inboxes on the 17 and the Air, and it prints "THE APP DIDN'T BUILD" for Rayan. Without `cloudflared` the QR needs the room's Wi-Fi (fallback 2 below); without the keys part 1 still runs on rules and the closer still runs, with no dashboard to close on.
+Why this one: the keys make the ranking live and the Stripe payment real, Xcode gives the three phones, and cloudflared is how a phone on its own data reaches the laptop. Checked 2026-12-05 on the machine this plan was prepared on, and again on main `09f7679` on a second laptop (Xcode, iPhone 17 and iPhone Air simulators): no `cloudflared`, no `.env` files, no iPhone 17e simulator, no DeviceHub on either. Neither is the demo laptop. Without the 17e, `make stage-demo` still runs: Liam and Sofia get their inboxes on the 17 and the Air, and it prints "THE APP DIDN'T BUILD" for Emma. Without `cloudflared` the QR needs the room's Wi-Fi (fallback 2 below); without the keys part 1 still runs on rules and the closer still runs, with no dashboard to close on.
 
 ### Start (about 4 minutes, once, on the demo laptop)
 
@@ -62,18 +62,18 @@ Windows: three simulators on one Space; Chrome on a second Space with the reques
 | 0:00 | Rayan | Judge sits. "First name, and what do you do?" Jimmy adds them on `/meet`: name, role, one line he means. Do not say why. |
 | 0:20 | Rayan | One line of story: the person you need is one away. |
 | 0:40 | Rayan | **Part 1.** Simulators up. In the app: New quest, `I want an intro to a CEO`, Cash, 100 (the split shows), Find my person, Hold $100.00 CAD. |
-| 1:10 | Jimmy | Rythm's phone: her email, Open Scout link, Runbo is picked from her own contacts, one line, Vouch, Send it for me. |
-| 1:50 | Jimmy | Runbo's phone: his text, Open Helper link, Yes, I'll help. Rayan: Show check-in code; Jimmy types it on Runbo's page, Check in. |
-| 2:40 | Rayan | Receipt: Rayan, Rythm, Runbo, her words, the split. Say the disclosure below. |
+| 1:10 | Jimmy | Liam's phone: his email, Open Scout link, Sofia is picked from his own contacts, one line, Vouch, Send it for me. |
+| 1:50 | Jimmy | Sofia's phone: her text, Open Helper link, Yes, I'll help. Emma: Show check-in code; Jimmy types it on Sofia's page, Check in. |
+| 2:40 | Emma | Receipt: Emma, Liam, Sofia, his words, the split. Say the disclosure below. |
 | 3:00 | Rayan | **Closer.** Switch to Chrome. "Now someone who is actually here." Press Start on exactly the kind of person the judge is (their role, in the words Jimmy typed). |
-| 3:15 | Rayan | The route lands: Rayan, Jimmy Chung, the judge by name, Jimmy's line as the vouch. The QR comes up (about 30 s after Start in the rehearsal, with no keys). |
+| 3:15 | Emma | The route lands: Emma, Jimmy Chung, the judge by name, Jimmy's line as the vouch. The QR comes up (about 30 s after Start in the rehearsal, with no keys). |
 | 3:40 | Judge | Scans the QR with the iPhone, taps yes. Their phone floods green. |
 | 4:00 | Rayan | Reads the PIN off the screen; the judge types it, Check in. Receipt with their name and the 80/20 split. |
 | 4:30 | Rayan | **Stripe.** Dashboard, test mode: the $20.00 CAD payment (2000 cents), then the two transfers ($16.00 and $4.00). |
 | 5:00 | Rayan | One line close; hand the iPhone back. |
 
 **Say out loud**
-- After part 1: "Rythm and Runbo are not here. Jimmy played their phones. The ranking agent, the texts, the links, the PIN and the split were the product; the money is Stripe test money, local to this laptop."
+- After part 1: "Liam and Sofia are not here. Jimmy played their phones. The ranking agent, the texts, the links, the PIN and the split were the product; the money is Stripe test money, local to this laptop."
 - After the closer: "That yes was a real person on a real phone. Jimmy's line was Jimmy's. The payment is a Stripe test payment: test card, no real money."
 - Nothing answers for the judge. If they do not tap, say so and use a fallback; never say it completed.
 
@@ -103,15 +103,15 @@ Refresh Chrome. Re-open the simulators' inboxes by re-running `make stage-demo`.
 
 - [ ] 0:00 Preflight above passes. Charger in. Do Not Disturb on. `git pull`, then `(cd web && npm run build)`.
 - [ ] 1:00 Terminals 1 to 3 up. `curl -s http://127.0.0.1:8787/health` says `simulated`. Tunnel address in terminal 3.
-- [ ] 2:00 `make stage-demo` (the first run builds Rayan's app: a minute). Three simulators placed. `.env` ranking live: the app's find step takes about 8 s.
-- [ ] 3:00 Part 1 once, all nine taps. Receipt shows Rythm's line and the split. Ctrl-C and start it again for a clean database.
+- [ ] 2:00 `make stage-demo` (the first run builds Emma's app: a minute). Three simulators placed. `.env` ranking live: the app's find step takes about 8 s.
+- [ ] 3:00 Part 1 once, all nine taps. Receipt shows Liam's line and the split. Ctrl-C and start it again for a clean database.
 - [ ] 6:00 Closer once with Jimmy as the judge: add on `/meet`, ask, scan with the real iPhone, tap yes, PIN, receipt with the name. The QR opens on cellular too.
 - [ ] 8:00 Stripe dashboard shows the test payment and both transfers.
 - [ ] 9:00 `npm run demo:reset`, `make stage-demo` fresh, Auto-Lock Never, Chrome on the requester, dashboard tab open, recording on this laptop. Done.
 
 The whole closer is also automated headless: `cd web && npm run smoke:meet` (32 checks, about 2 minutes, no keys, on its own ports, a 390 px phone for the judge). Run it after any pull.
 
-The rest of this runbook is the agent stack in detail.
+The rest of this sofiaok is the agent stack in detail.
 
 ## Choose the run mode
 
@@ -189,7 +189,7 @@ Requester screen: `http://LAN_IP:3000`. Open it on the LAN origin, not `localhos
 
 1. The entry is one large input with four preset asks under it (CEO, Designer, Video, Pastry chef). Type the ask, tap a preset, or press the mic and speak it where the browser supports the Web Speech API. The mic is hidden where unsupported; typing is always the fallback. Test voice on the exact browser and LAN origin before relying on it.
 2. After Start, the screen becomes a field of faces. Candidates light up and fall away as real stream events arrive; the chosen Scout locks in, the route travels into their network, and the Helper comes into focus.
-3. The phone icon in the header is the Helper link. While the invite waits, the QR points to the same zero-install Helper page. When a live lookup finds something about the Helper, one line and its source show under "Asking Runbo." (`web/lib/found.ts`). A recorded lookup shows nothing.
+3. The phone icon in the header is the Helper link. While the invite waits, the QR points to the same zero-install Helper page. When a live lookup finds something about the Helper, one line and its source show under "Asking Sofia." (`web/lib/found.ts`). A recorded lookup shows nothing.
 4. The screen icon opens `/stage/<questId>` for a room-sized second screen. It shows the same Helper QR while the Helper has not answered, so the room can scan from the projector.
 5. The loop icon, or pressing **L**, opens the agent loop overlay. For a second screen open `/loop/<questId>` directly; it shows the plan → act → observe cells with real tools, timings, and live/recorded marks.
 6. The receipt shows the route, total, and split. Stripe charge and transfer ids appear only when a PaymentIntent or Transfers actually happened.
@@ -223,7 +223,7 @@ Unset, nothing changes.
 
 ### "You are one away": a person from the room
 
-Set `ONEAWAY_OPERATOR_CODE=<a code>` when starting web. At the top of the pitch ask a judge for their first name and what they do. On a phone, open `/meet?code=<code>` and add them in ten seconds: name, what they do, one line from Jimmy (that line is the vouch, word for word). Fifty seconds later ask for exactly that kind of person. The route is Rayan, Jimmy Chung, the judge by name; nothing answers for them, so the judge scans the QR, taps yes, and the PIN follows. Remove them from the same page, or `npm run demo:reset` removes everyone added. Rehearse with `cd web && npm run smoke:meet`.
+Set `ONEAWAY_OPERATOR_CODE=<a code>` when starting web. At the top of the pitch ask a judge for their first name and what they do. On a phone, open `/meet?code=<code>` and add them in ten seconds: name, what they do, one line from Jimmy (that line is the vouch, word for word). Fifty seconds later ask for exactly that kind of person. The route is Emma, Jimmy Chung, the judge by name; nothing answers for them, so the judge scans the QR, taps yes, and the PIN follows. Remove them from the same page, or `npm run demo:reset` removes everyone added. Rehearse with `cd web && npm run smoke:meet`.
 
 ## Stage script (agent stack)
 
@@ -233,20 +233,20 @@ Start the agent with `SIM_DELAY_MS=30000 npm run demo` and the web build as abov
 
 | Chip | Ask | Route |
 |---|---|---|
-| CEO | I want an intro to a CEO | Rayan → Rythm Panchal → Runbo Li |
-| Designer | I need a designer to look at my landing page | Rayan → Jimmy Chung → Sammy |
-| Video | I need someone to film a short product video | Rayan → Rythm Panchal → Nitya |
+| CEO | I want an intro to a CEO | Emma → Liam Patel → Sofia Reyes |
+| Designer | I need a designer to look at my landing page | Emma → Jimmy Chung → Sammy |
+| Video | I need someone to film a short product video | Emma → Liam Patel → Nitya |
 | Pastry chef | I need a pastry chef for my wedding | nobody, see below |
 
-The cast also holds Jay (angel investor, Rythm's network) and Jack (software engineer, Jimmy's). Those two have no preset: an ask for them is ranked by the live model, and only the four presets have recorded scores to fall back on.
+The cast also holds Jay (angel investor, Liam's network) and Jack (software engineer, Jimmy's). Those two have no preset: an ask for them is ranked by the live model, and only the four presets have recorded scores to fall back on.
 
 **One ask, start to finish (the CEO run).**
 
 1. Press a key or tap once before the ask, so sound can start (tones are the default).
-2. Tap CEO. The crowd narrows to Rythm Panchal, then Runbo Li. "Asking Runbo." appears with a QR at the bottom right. If a live lookup found something about Runbo, one line and its source sit under the headline.
+2. Tap CEO. The crowd narrows to Liam Patel, then Sofia Reyes. "Asking Sofia." appears with a QR at the bottom right. If a live lookup found something about Sofia, one line and its source sit under the headline.
 3. Put `/stage/<questId>` on the second screen. The QR is on it too. A person in the room scans it, taps **Yes, I'll help** within `SIM_DELAY_MS`, and the phone floods green. A phone that has only opened the page gets 20 s more (`SIM_OPEN_GRACE_MS`).
 4. The requester screen shows the PIN. Read it out; the person types it and taps **Check in**.
-5. "Runbo said yes." with $4.00 and $16.00 under the faces, then **Receipt**.
+5. "Sofia said yes." with $4.00 and $16.00 under the faces, then **Receipt**.
 
 **No phone.** If nobody scans, the stand-in answers after `SIM_DELAY_MS` and checks in, and the run reaches the receipt by itself. Say that it was a stand-in.
 
@@ -254,7 +254,7 @@ The cast also holds Jay (angel investor, Rythm's network) and Jack (software eng
 
 **Sound.** Tones are on by default; the voice is off so it does not talk over you. The speaker icon cycles tones, tones and voice, and off. Rooms with a presenter talking: leave it on tones or turn it off. If the browser will not make a sound, the run is unchanged.
 
-**Say it out loud.** The screens do not label the cast, so say it once, in the beat after the yes: Rythm's vouch was an AI stand-in; Runbo's yes was a person on a phone (or a stand-in, if nobody scanned); the reward is in Stripe test mode and no real money moves. If asked, the same facts are in `test-evidence.md`.
+**Say it out loud.** The screens do not label the cast, so say it once, in the beat after the yes: Liam's vouch was an AI stand-in; Sofia's yes was a person on a phone (or a stand-in, if nobody scanned); the reward is in Stripe test mode and no real money moves. If asked, the same facts are in `test-evidence.md`.
 
 ## One-command rehearsal test
 
@@ -284,7 +284,7 @@ DJANGO_WEB_URL=http://LAN_IP:3000 npm run e2e:django-mobile
 
 ## Django backend path (only when rehearsed)
 
-For the genuine run with real people on their own phones (Rythm vouches, Runbo accepts, real texts, a Stripe test split), follow [`real-run.md`](real-run.md); `make real-rehearsal` rehearses it first with nothing delivered.
+For the genuine run with real people on their own phones (Liam vouches, Sofia accepts, real texts, a Stripe test split), follow [`real-run.md`](real-run.md); `make real-rehearsal` rehearses it first with nothing delivered.
 
 The Django path is real and browser-tested, but it is not the default stable demo. Use it when a both-human Scout+Helper flow matters more than the simplicity of the agent path and Jimmy confirms the backend is ready.
 
@@ -372,20 +372,20 @@ Use it when the venue Wi-Fi blocks device-to-device traffic or drops.
 
 The scenario file is `agent/demo/scenario.json`. Before judging, confirm it matches the consenting people below and re-run `npm run record-demo` if you want the fallback fixture to match. Do not use fictional sample contacts in the judged run.
 
-Document cast key: `[SCOUT]` = Rythm Panchal; `[HELPER]` = Runbo Li. Use the names from this line when reading bracketed stage directions aloud.
+Document cast key: `[SCOUT]` = Liam Patel; `[HELPER]` = Sofia Reyes. Use the names from this line when reading bracketed stage directions aloud.
 
-- Requester: Rayan
+- Requester: Emma
 - Demo operator/backup narrator: Jimmy
-- Scout (first degree): Rythm Panchal, Magic Hour; Rayan knows them personally; role left editable in `scenario.json`
-- Helper (second degree, from Rythm's own contacts): Runbo Li, CEO of Magic Hour; Rayan knows them personally; placeholder email on file, so set a real one before sending a real invite
-- Quest ask: `I want an intro to a CEO` (Toronto, this week). The other presets route to Jimmy Chung → Sammy (designer) and Rythm Panchal → Nitya (video); see the table above. Nitya and Jay are in Rythm's network, Sammy and Jack in Jimmy's.
+- Scout (first degree): Liam Patel, Northwind Labs; Emma knows them personally; role left editable in `scenario.json`
+- Helper (second degree, from Liam's own contacts): Sofia Reyes, CEO of Northwind Labs; Emma knows them personally; placeholder email on file, so set a real one before sending a real invite
+- Quest ask: `I want an intro to a CEO` (Toronto, this week). The other presets route to Jimmy Chung → Sammy (designer) and Liam Patel → Nitya (video); see the table above. Nitya and Jay are in Liam's network, Sammy and Jack in Jimmy's.
 - Reward: `$20 CAD` in Stripe test mode with a Stripe test payment method. No real money moves.
 - Split: `$16 Helper / $4 Scout` (80/20), recorded in the ledger and sent as two test-mode Transfers (Connect is enabled); if Stripe errors, the split stays ledger-only.
-- Success criterion: the receipt shows the Rayan → Rythm Panchal → Runbo Li path, the outcome, and the split.
+- Success criterion: the receipt shows the Emma → Liam Patel → Sofia Reyes path, the outcome, and the split.
 
-Scout onboarding and privacy for the v5 story: a Scout onboards once and connects contacts with consent. Those contacts stay private to the Scout and are never shown to the requester. OpenRouter ranks Helper candidates from the Scout's own contacts; in this scenario Runbo Li is ranked from Rythm Panchal's contacts. Grok may add public context, but it is not the source of the private contact graph.
+Scout onboarding and privacy for the v5 story: a Scout onboards once and connects contacts with consent. Those contacts stay private to the Scout and are never shown to the requester. OpenRouter ranks Helper candidates from the Scout's own contacts; in this scenario Sofia Reyes is ranked from Liam Patel's contacts. Grok may add public context, but it is not the source of the private contact graph.
 
-Stand-ins for this scenario (named aloud, not marked on screen): if Rythm Panchal does not supply the vouch, the vouch is an AI stand-in. If Runbo Li does not accept on a phone before the simulated demo window closes, the acceptance is an AI stand-in. If a phone does accept in simulated mode, that person is the Helper: no AI stand-in accepts or checks in for them, and they check in with the PIN. In agent human mode, no AI stand-in accepts or checks in for Runbo Li; if he does not answer, the quest expires.
+Stand-ins for this scenario (named aloud, not marked on screen): if Liam Patel does not supply the vouch, the vouch is an AI stand-in. If Sofia Reyes does not accept on a phone before the simulated demo window closes, the acceptance is an AI stand-in. If a phone does accept in simulated mode, that person is the Helper: no AI stand-in accepts or checks in for them, and they check in with the PIN. In agent human mode, no AI stand-in accepts or checks in for Sofia Reyes; if she does not answer, the quest expires.
 
 Tell judges when a participant is pre-arranged: “We pre-arranged willing participants for a live room demo, but the routing, link acceptance, check-in, and receipt are happening live. If a person does not answer in the mode's demo window, we say so out loud: the answer is an AI stand-in, or the quest expires in human mode.”
 
@@ -419,10 +419,10 @@ Tell judges when a participant is pre-arranged: “We pre-arranged willing parti
 4. Narrate the state as created, then scouting.
 5. Let the field of faces narrow; point out that the movement follows real events rather than a canned timer.
 6. Show the Scout lock-in. On Django, use the Scout link; on agent mode, say that the vouch is an AI stand-in.
-7. Show Helper candidates ranked from Rythm Panchal's own contacts; Runbo Li is the selected Helper.
+7. Show Helper candidates ranked from Liam Patel's own contacts; Sofia Reyes is the selected Helper.
 8. Open `/loop/<questId>` on the second screen when the audience asks how it works, or keep it visible throughout if the projector setup allows.
 9. Helper opens the zero-install link, reads referral/terms, and accepts, or the mode's disclosed stand-in/expiry branch happens. Say which one happened.
-10. Complete the compressed CEO-introduction favor: one concrete reply, piece of advice, or next step Rayan can act on.
+10. Complete the compressed CEO-introduction favor: one concrete reply, piece of advice, or next step Emma can act on.
 11. In agent human mode the requester reads/shows the PIN and the Helper enters it. In Django mode the requester can show the check-in QR beside the PIN; the Helper scans it or enters the PIN.
 12. Use the mode's real confirmation path. On Django, requester and Helper both confirm completion.
 13. Narrate vouched, accepted, checked in, completed.
@@ -448,20 +448,20 @@ Tell judges when a participant is pre-arranged: “We pre-arranged willing parti
 ### Scout vouch does not arrive
 
 - Treat this as an expected branch when stand-in mode is enabled, not as a failure.
-- Whenever the vouch is read out, say: “That vouch is an AI stand-in for Rythm Panchal; the signed route and later confirmations are still real product state.”
+- Whenever the vouch is read out, say: “That vouch is an AI stand-in for Liam Patel; the signed route and later confirmations are still real product state.”
 - In agent human mode there is no Scout page, so do not promise a live Scout tap.
-- Never describe a model-written vouch as Rythm Panchal's own words.
+- Never describe a model-written vouch as Liam Patel's own words.
 
 ### Helper does not respond
 
 - In simulated mode, let the configured `SIM_DELAY_MS` window expire; a non-instant human answer is normal.
-- If the stand-in answered, say: “That acceptance is an AI stand-in for Runbo Li.”
+- If the stand-in answered, say: “That acceptance is an AI stand-in for Sofia Reyes.”
 - In human mode, wait or let the quest expire. No stand-in will rescue it.
 - Never fabricate an acceptance.
 
 ### Both participant steps time out
 
-- Use the exact disclosure when simulated stand-ins answer both: “Both Rythm Panchal's vouch and Runbo Li's acceptance were AI stand-ins. We are telling you instead of hiding it; the routing, signed links, state transitions, and receipt are real.”
+- Use the exact disclosure when simulated stand-ins answer both: “Both Liam Patel's vouch and Sofia Reyes's acceptance were AI stand-ins. We are telling you instead of hiding it; the routing, signed links, state transitions, and receipt are real.”
 - Do not improvise wording that makes either line sound human-written.
 
 ### QR scanner or camera fails
@@ -515,7 +515,7 @@ A rehearsal is green only when all are true:
 - [ ] The Scout vouch was either human or named aloud as an AI stand-in.
 - [ ] The Helper acceptance was either a real zero-install phone accept or named aloud as an AI stand-in.
 - [ ] PIN/QR check-in and the mode's confirmations completed, or any rehearsal-only automation was disclosed honestly.
-- [ ] Receipt showed the correct Rayan → Rythm Panchal → Runbo Li path and split.
+- [ ] Receipt showed the correct Emma → Liam Patel → Sofia Reyes path and split.
 - [ ] Stripe wording matched reality: test card, no real money; PaymentIntent/ledger/Transfer status stated exactly.
 - [ ] Real iPhone check, Auto-Lock mitigation, and venue-network/hotspot decision were completed.
 - [ ] Pre-arranged participant disclosure was given.
