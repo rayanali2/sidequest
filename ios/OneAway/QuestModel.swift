@@ -119,7 +119,7 @@ final class QuestModel {
             guard let secret = payment.clientSecret, let key = payment.publishableKey else {
                 throw APIError(status: 0, code: .paymentUnavailable, message: "The card form isn't set up here (no Stripe publishable key). Use the test card.")
             }
-            switch await CardSheet.present(clientSecret: secret, publishableKey: key) {
+            switch await CardSheet.present(clientSecret: secret, publishableKey: key, testModeLabels: self.testModeLabels) {
             case .cancelled:
                 return
             case .failed(let reason):

@@ -11,15 +11,16 @@ enum CardSheet {
 
     enum Outcome { case held, cancelled, failed(String) }
 
-    /// Shows the sheet for this PaymentIntent and waits until it closes.
-    static func present(clientSecret: String, publishableKey: String) async -> Outcome {
+    /// Shows the sheet for this PaymentIntent and waits until it closes. `testModeLabels` off (the demo) drops
+    /// "Stripe test mode" from the sheet's title, as everywhere else in the app.
+    static func present(clientSecret: String, publishableKey: String, testModeLabels: Bool = true) async -> Outcome {
         guard publishableKey.hasPrefix("pk_test_") else {
             return .failed("Only a Stripe test key is accepted here.")
         }
         guard let host = topViewController() else { return .failed("Couldn't open the card form.") }
         STPAPIClient.shared.publishableKey = publishableKey
         var configuration = PaymentSheet.Configuration()
-        configuration.merchantDisplayName = "OneAway (Stripe test mode)"
+        configuration.merchantDisplayName = testModeLabels ? "OneAway (Stripe test mode)" : "OneAway"
         configuration.returnURL = returnURL
         configuration.primaryButtonLabel = "Hold"
         configuration.style = .alwaysDark
