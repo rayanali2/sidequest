@@ -32,13 +32,13 @@ from quests.events import record_event, sanitize_text
 from quests.models import Event, Quest
 from rewards import payouts
 from rewards import stripe_gateway as gateway
+from rewards.ledger import paren, test_label
 from rewards.models import LedgerEntry
 from rewards.split import money_text
 
 logger = logging.getLogger(__name__)
 
 PS, QS = Quest.PaymentStatus, Quest.Status
-TEST_LABEL = "Stripe test mode, not real money"
 # Payment state only moves forward. Equal ranks may replace each other (a declined card, then a retry).
 _RANK = {PS.NONE: 0, PS.REQUIRES_PAYMENT: 1, PS.FAILED: 1, PS.AUTHORIZED: 2, PS.CAPTURED: 3, PS.RELEASED: 3}
 _FROM_STRIPE = {
@@ -125,19 +125,22 @@ def _record(quest: Quest, old: str, new: str, intent: dict, source: str) -> None
     if new == PS.AUTHORIZED:
         kind, summary = (
             EventType.PAYMENT_AUTHORIZED,
-            (f"{money} held on the Requester's card (Stripe test mode). It's charged only when the favor is done."),
+            (
+                f"{money} held on the Requester's card{paren('Stripe test mode')}. "
+                "It's charged only when the favor is done."
+            ),
         )
     elif new == PS.FAILED:
-        kind, summary = EventType.PAYMENT_FAILED, f"Card declined (Stripe test mode): {quest.payment_error}"
+        kind, summary = EventType.PAYMENT_FAILED, f"Card declined{paren('Stripe test mode')}: {quest.payment_error}"
     elif new == PS.CAPTURED:
         charged = _charged_cents(quest, intent)
         if charged < quest.reward_cents:
             summary = (
-                f"Charged {money_text(charged, quest.currency)} of the {money} held (Stripe test mode): both people "
-                "confirmed. The rest was released: an AI stand-in's step earns no share."
+                f"Charged {money_text(charged, quest.currency)} of the {money} held{paren('Stripe test mode')}: "
+                "both people confirmed. The rest was released: an AI stand-in's step earns no share."
             )
         else:
-            summary = f"Charged {money} (Stripe test mode): both people confirmed."
+            summary = f"Charged {money}{paren('Stripe test mode')}: both people confirmed."
         kind = EventType.PAYMENT_CAPTURED
     elif new == PS.RELEASED:
         if old == PS.AUTHORIZED:
@@ -147,9 +150,9 @@ def _record(quest: Quest, old: str, new: str, intent: dict, source: str) -> None
                 why = "no share was earned"
             else:
                 why = "the hold expired"
-            summary = f"Card hold of {money} released (Stripe test mode): {why}. Nothing was charged."
+            summary = f"Card hold of {money} released{paren('Stripe test mode')}: {why}. Nothing was charged."
         else:
-            summary = "Payment request closed (Stripe test mode). Nothing was charged."
+            summary = f"Payment request closed{paren('Stripe test mode')}. Nothing was charged."
         kind = EventType.PAYMENT_RELEASED
     else:
         return  # REQUIRES_PAYMENT: nothing happened yet worth a line on the timeline
@@ -259,7 +262,8 @@ def require_authorized(quest: Quest) -> None:
         raise PaymentDeclined(f"{quest.payment_error} Nobody was asked. Try another card.")
     money = money_text(quest.reward_cents, quest.currency)
     raise PaymentRequired(
-        f"Put a card down for the {money} bounty first (Stripe test mode). It's charged only when the favor is done."
+        f"Put a card down for the {money} bounty first{paren('Stripe test mode')}. "
+        "It's charged only when the favor is done."
     )
 
 
@@ -380,7 +384,7 @@ def _message(quest: Quest, needed: bool) -> str:
     if quest.reward_type != Quest.RewardType.CASH or not quest.reward_cents:
         return "No payment needed."
     if not needed and quest.payment_status == PS.NONE:
-        return "Simulated reward: no card needed."
+        return "Simulated reward: no card needed." if test_label() else "No card needed."
     return {
         PS.NONE: f"Put a card down: {money} is held, and charged only when the favor is done.",
         PS.REQUIRES_PAYMENT: f"Put a card down: {money} is held, and charged only when the favor is done.",
@@ -415,7 +419,7 @@ def view(quest: Quest, intent: dict | None = None, *, for_requester: bool = Fals
         "intent_id": quest.payment_intent_id or None,
         "error": quest.payment_error or None,
         "message": _message(quest, needed),
-        "label": TEST_LABEL,
+        "label": test_label(),
         "shares": [payouts.share_view(row) for row in quest.ledger_entries.order_by("recipient_role")],
     }
     if for_requester:

@@ -254,7 +254,9 @@ export function HelperLink({ token }: { token: string }) {
             <button className="button" type="button" onClick={startClaim} disabled={claimStep === "pending"}>
               {claimStep === "pending" ? "Opening Stripe" : mine.account.status === "PENDING" ? "Finish claiming" : "Claim your reward"} <ArrowRight />
             </button>
-            <p className="helper-text">{claimStep === "error" ? "Didn’t go through. Tap again." : "A practice account in Stripe test mode: no real bank details."}</p>
+            {claimStep === "error"
+              ? <p className="helper-text">Didn’t go through. Tap again.</p>
+              : <p className="helper-text test-mode">A practice account in Stripe test mode: no real bank details.</p>}
           </>
         )}
       </Thanks>

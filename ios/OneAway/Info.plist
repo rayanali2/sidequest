@@ -44,6 +44,8 @@
 	<string>$(SUPABASE_ANON_KEY)</string>
 	<key>OneAwaySupabaseURL</key>
 	<string>$(SUPABASE_URL)</string>
+	<key>OneAwayTestModeLabels</key>
+	<string>$(TEST_MODE_LABELS)</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>InstrumentSans-Regular.ttf</string>

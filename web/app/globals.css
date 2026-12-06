@@ -676,6 +676,22 @@ body > .masthead { position: relative; inset: auto; }
   transition: color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), background-color var(--dur-1) var(--ease);
 }
 .preset:hover, .preset:focus-visible { color: var(--accent); border-color: var(--accent); background-color: var(--accent-wash); }
+
+/* The cash reward under the asks (Django runs): a few amounts or one typed in, and the split before Start. */
+.reward-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 1rem; }
+.reward-pick-label { margin-right: 0.25rem; color: var(--muted-foreground); font: 500 var(--text-sm)/1 var(--font-ui); letter-spacing: var(--tracking-ui); }
+.reward-pick .preset[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background-color: var(--accent-wash); }
+.reward-pick-input {
+  width: 7rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--foreground);
+  font: 500 var(--text-sm)/1 var(--font-ui);
+}
+.reward-pick-split { flex-basis: 100%; margin: 0.25rem 0 0; color: var(--muted-foreground); font: 400 var(--text-sm)/1.4 var(--font-ui); }
 .entry > :nth-child(3) { animation-delay: 220ms; }
 
 .composer { width: 100%; }
@@ -958,3 +974,5 @@ body > .masthead { position: relative; inset: auto; }
 
 /* The agent demo shows amounts and answers plainly: no AI mark, no test-money label. Django runs keep both. */
 html[data-backend="agent"] :is(.test-money, .stand-in, .django-only) { display: none; }
+/* TEST_MODE_LABELS=off (the stage demo, everyone on screen is us): no test-money words and no test-card buttons. */
+html[data-labels="off"] :is(.test-money, .test-mode) { display: none; }

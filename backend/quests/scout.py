@@ -27,6 +27,7 @@ from quests.models import Invite, Quest, Route
 from quests.routing import invited_on_quest
 from quests.state import transition, transition_route
 from quests.tokens import invite_url, mint_invite
+from rewards.ledger import test_label
 from rewards.split import split_reward
 
 OPEN_FOR_SCOUT = (Route.Status.PENDING, Route.Status.VOUCHED)
@@ -43,7 +44,7 @@ def reward_view(quest: Quest, role: str) -> dict:
             "currency": split.currency,
             "total_cents": split.total_cents,
             "share_cents": share,
-            "label": "Stripe test mode, not real money",
+            "label": test_label(),
         }
     if quest.reward_type == Quest.RewardType.PERK and quest.perk:
         return {"type": "PERK", "perk": quest.perk, "label": quest.perk}

@@ -287,7 +287,7 @@ export function HoldReward({ questId, split, onHeld, onDropped }: {
           <button className="checkin-confirm" type="button" disabled={step === "busy"} onClick={() => void hold("pm_card_visa")}>
             {step === "busy" ? "Holding" : "Hold the reward"}
           </button>
-          <p className="checkin-note django-only">Stripe test mode: a test card, not a real payment.</p>
+          <p className="checkin-note django-only test-mode">Stripe test mode: a test card, not a real payment.</p>
         </>
       )}
       {note && <p className="checkin-note" role="alert">{note}</p>}
@@ -299,8 +299,8 @@ export function HoldReward({ questId, split, onHeld, onDropped }: {
         }} onClose={() => setPaying(false)} />
       ) : null}
       <div className="hold-row">
-        {!paying && <button type="button" disabled={step === "busy"} onClick={() => { setNote(""); setPaying(true); }}>Enter a card</button>}
-        {!paying && <button type="button" disabled={step === "busy"} onClick={() => void hold("pm_card_chargeDeclined")}>Try a declined card</button>}
+        {!paying && <button className="test-mode" type="button" disabled={step === "busy"} onClick={() => { setNote(""); setPaying(true); }}>Enter a card</button>}
+        {!paying && <button className="test-mode" type="button" disabled={step === "busy"} onClick={() => void hold("pm_card_chargeDeclined")}>Try a declined card</button>}
         <button type="button" disabled={step === "busy"} onClick={() => void drop()}>Not now</button>
       </div>
     </aside>
@@ -387,7 +387,7 @@ function CardForm({ questId, total, onHeld, onClose }: { questId: string; total:
         <button className="checkin-confirm" type="submit" disabled={state !== "ready"}>{state === "busy" ? "Holding" : `Hold ${total}`}</button>
       )}
       {note && <p className="checkin-note" role="alert">{note}</p>}
-      <p className="checkin-note">Card details go to Stripe, not to OneAway. Test mode: use 4242 4242 4242 4242.</p>
+      <p className="checkin-note">Card details go to Stripe, not to OneAway.<span className="test-mode"> Test mode: use 4242 4242 4242 4242.</span></p>
       <div className="hold-row"><button type="button" onClick={onClose} disabled={state === "busy"}>Back</button></div>
     </form>
   );

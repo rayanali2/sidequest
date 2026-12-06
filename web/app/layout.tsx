@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { connection } from "next/server";
 import { type ReactNode, ViewTransition } from "react";
-import { backendMode } from "@/lib/backend";
+import { backendMode, testLabels } from "@/lib/backend";
 import "./globals.css";
 import "./mobile.css";
 
@@ -30,11 +30,12 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: "#0a0b09", viewportFit: "cover" };
 
 // ONEAWAY_BACKEND is read per request, so the page tells its stylesheet which backend it is running on:
-// the agent demo carries no AI or test-money marks; Django runs keep them.
+// the agent demo carries no AI or test-money marks; Django runs keep them. TEST_MODE_LABELS=off (the stage demo)
+// drops the test-money marks on Django too.
 export default async function RootLayout({ children }: { children: ReactNode }) {
   await connection();
   return (
-    <html lang="en-CA" data-backend={backendMode()} className={`${sans.variable} ${serif.variable}`}>
+    <html lang="en-CA" data-backend={backendMode()} data-labels={testLabels() ? undefined : "off"} className={`${sans.variable} ${serif.variable}`}>
       <body>
         <ViewTransition>{children}</ViewTransition>
       </body>

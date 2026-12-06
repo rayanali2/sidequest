@@ -162,13 +162,16 @@ struct StatusPill: View {
 
 /// The one place an amount is drawn in a list: always with what kind of money it is next to it.
 struct RewardLabel: View {
+    @Environment(SessionStore.self) private var session
     let quest: Quest
 
     var body: some View {
         Group {
             switch quest.rewardType {
             case .cash:
-                Text("\(quest.split.total.text) · \(quest.payment.required ? "Stripe test mode" : "simulated")")
+                Text(session.config.testModeLabels
+                    ? "\(quest.split.total.text) · \(quest.payment.required ? "Stripe test mode" : "simulated")"
+                    : quest.split.total.text)
             case .perk:
                 Text(quest.perk)
             default:

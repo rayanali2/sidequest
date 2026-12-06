@@ -102,7 +102,11 @@ def load_prompt(name: str) -> tuple[str, str]:
     text = (PROMPTS / f"{name}.md").read_text()
     match = _VERSION.search(text)
     rules = (PROMPTS / "_rules.md").read_text().strip()
-    body = _VERSION.sub("", text).replace("{rules}", rules).strip()
+    # TEST_MODE_LABELS off (the stage): the money isn't called test mode anywhere, the summary included.
+    money_rule = (
+        ' and say "test mode" with it.' if settings.TEST_MODE_LABELS else ". Don't say whether it is test money."
+    )
+    body = _VERSION.sub("", text).replace("{rules}", rules).replace("{money_rule}", money_rule).strip()
     return body, (match.group(1) if match else "0")
 
 

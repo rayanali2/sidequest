@@ -177,18 +177,23 @@ struct QuestView: View {
                     .oaBareRow()
             }
             if model.needsCard {
-                Button("Hold \(model.quest.split.total.text) on Stripe's test card") {
+                Button(model.testModeLabels
+                    ? "Hold \(model.quest.split.total.text) on Stripe's test card"
+                    : "Hold \(model.quest.split.total.text)") {
                     Task { await model.holdOnTestCardAndStart() }
                 }
                 .buttonStyle(.oaPrimary)
                 .disabled(model.working)
                 .oaBareRow()
-                Button("Enter a card") {
-                    Task { await model.holdOnCardAndStart() }
+                // Stripe's own card form needs the real Stripe; the stage runs on a local stand-in.
+                if model.testModeLabels {
+                    Button("Enter a card") {
+                        Task { await model.holdOnCardAndStart() }
+                    }
+                    .buttonStyle(.oaSecondary)
+                    .disabled(model.working)
+                    .oaBareRow()
                 }
-                .buttonStyle(.oaSecondary)
-                .disabled(model.working)
-                .oaBareRow()
             } else {
                 Button("Find my person") { Task { await model.start() } }
                     .buttonStyle(.oaPrimary)
@@ -198,7 +203,9 @@ struct QuestView: View {
         } footer: {
             Group {
                 if model.needsCard {
-                    Text("Stripe test mode: no real card and no real money. The hold is charged only when you both confirm, and released if the quest is cancelled.")
+                    Text(model.testModeLabels
+                        ? "Stripe test mode: no real card and no real money. The hold is charged only when you both confirm, and released if the quest is cancelled."
+                        : "The hold is charged only when you both confirm, and released if the quest is cancelled.")
                 } else {
                     Text("This quest hasn't been sent yet.")
                 }

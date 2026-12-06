@@ -28,6 +28,9 @@ final class QuestModel {
     /// The run is waiting on a card hold (Stripe test mode).
     private(set) var needsCard: Bool
 
+    /// Whether amounts say "Stripe test mode" (off only on the stage demo).
+    var testModeLabels: Bool { session.config.testModeLabels }
+
     /// The latest status: the log is ahead of the last fetch while events are streaming in.
     var status: QuestStatus { timeline.status ?? quest.status }
 

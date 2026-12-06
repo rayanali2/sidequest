@@ -202,6 +202,7 @@ struct NewQuestView: View {
 
 /// The split before the button. Cash always says what kind of money it is; free shows no amounts.
 struct SplitPreview: View {
+    @Environment(SessionStore.self) private var session
     let rewardType: RewardType
     let split: Split?
 
@@ -213,7 +214,9 @@ struct SplitPreview: View {
                     Text("\(split.total.text) → \(split.helper.text) Helper / \(split.scout.text) Scout")
                         .font(.oaUI(15, .medium, relativeTo: .subheadline))
                         .foregroundStyle(OA.foreground)
-                    Text("Stripe test mode. Not real money. Released only when you both confirm it happened.")
+                    Text(session.config.testModeLabels
+                        ? "Stripe test mode. Not real money. Released only when you both confirm it happened."
+                        : "Released only when you both confirm it happened.")
                         .font(.oaXS)
                         .foregroundStyle(OA.quiet)
                 }

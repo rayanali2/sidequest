@@ -48,6 +48,7 @@ targets:
         OneAwaySupabaseURL: $(SUPABASE_URL)
         OneAwaySupabaseAnonKey: $(SUPABASE_ANON_KEY)
         OneAwayDevUser: $(DEV_USER)
+        OneAwayTestModeLabels: $(TEST_MODE_LABELS)
         # Invite and check-in links.
         CFBundleURLTypes:
           - CFBundleURLName: com.oneaway.requester

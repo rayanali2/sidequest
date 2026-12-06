@@ -1,6 +1,6 @@
 # Same commands for everyone. Run `make help` for the list.
 .DEFAULT_GOAL := help
-.PHONY: help install backend backend-offline timeouts enrich eval web migrate test ios ios-test ios-ui ios-ui-card ios-ui-signin ios-run contract up down reset logs compose-smoke fake-stripe fake-delivery real-stack real-rehearsal fake-supabase check-secrets lint fmt seed reseed smoke
+.PHONY: help install backend backend-offline timeouts enrich eval web migrate test ios ios-test ios-ui ios-ui-card ios-ui-signin ios-ui-stage ios-run contract up down reset logs compose-smoke fake-stripe fake-delivery real-stack real-rehearsal stage-demo fake-supabase check-secrets lint fmt seed reseed smoke
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -66,6 +66,9 @@ real-stack: ## The whole local stack for the genuine run, nothing delivered: Dja
 real-rehearsal: ## Rehearse the genuine two-hop run end to end in headless Chrome (laptop + two 390 px phones), every message to the local sink
 	cd web && npm run e2e:real
 
+stage-demo: ## The stage demo as three phones: Rayan in the iOS app, Rythm and Runbo on their pages, all on this Mac, no test-money wording, live AI ranking (STAGE_AI=rules for none). See DEMO.md
+	node scripts/stage-demo.mjs
+
 fake-supabase: ## A local stand-in for Supabase Auth on :54321 (email code 123456, a Google redirect), to run sign-in with no project
 	python3 scripts/fake-supabase.py 54321
 
@@ -101,6 +104,9 @@ ios-ui-card: ## Type Stripe's test card into the app's card form (PaymentSheet),
 
 ios-ui-signin: ## Tap through email + password sign-in in a simulator, against the fake Supabase and a throwaway key-free backend it starts itself (SIM="iPhone 17e")
 	scripts/ios-ui-signin.sh "$(or $(SIM),iPhone 17e)"
+
+ios-ui-stage: ## Tap the stage demo's app (labels off) in a simulator against a stage stack it starts itself (SIM="iPhone 17")
+	node scripts/ios-ui-stage.mjs "$(or $(SIM),iPhone 17)"
 
 ios-run: ## Open the iOS app in a simulator, signed in as Rayan, against a local backend (API=the URL `make real-stack` prints; SIM="iPhone 17e"). See DEMO.md
 	scripts/ios-run.sh "$(or $(API),http://localhost:8000)" "$(or $(SIM),iPhone 17e)"

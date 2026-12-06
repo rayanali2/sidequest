@@ -2,13 +2,15 @@ import { backendMode } from "@/lib/backend";
 import { startDjangoRun } from "@/lib/django/follow";
 import { redactedStream } from "@/lib/redact";
 import { cleanAsk, demoReward } from "@/lib/quest";
+import { cleanReward } from "@/lib/reward";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   if (backendMode() === "django") {
     try {
-      return await startDjangoRun(cleanAsk((await request.json()).ask), request);
+      const body = await request.json();
+      return await startDjangoRun(cleanAsk(body.ask), request, cleanReward(body.reward_cents) ?? demoReward.total);
     } catch {
       return new Response(null, { status: 502 });
     }

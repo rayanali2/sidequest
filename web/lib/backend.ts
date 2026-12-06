@@ -12,3 +12,12 @@ export type BackendMode = "agent" | "django";
 export function backendMode(): BackendMode {
   return process.env.ONEAWAY_BACKEND?.trim().toLowerCase() === "django" ? "django" : "agent";
 }
+
+/**
+ * TEST_MODE_LABELS (the same switch the Django backend reads). Off (`off`, `false`, `0`, `no`) only for the stage
+ * demo, where everyone on screen is us: the "Stripe test mode" / "test money" lines are hidden. On by default,
+ * so anyone a real message reaches is told the money isn't real.
+ */
+export function testLabels(): boolean {
+  return !["off", "false", "0", "no"].includes(process.env.TEST_MODE_LABELS?.trim().toLowerCase() ?? "");
+}

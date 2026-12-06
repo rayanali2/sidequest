@@ -202,6 +202,10 @@ STRIPE_DEMO_CARD = os.environ.get("STRIPE_DEMO_CARD", "").strip()
 # the spot (Stripe's test identity data), so both Transfers show at once. Off: their share waits as
 # UNCLAIMED until they connect (Scout: /api/me/payouts, Helper: the claim on their link).
 STRIPE_DEMO_PAYOUTS = env_bool("STRIPE_DEMO_PAYOUTS", default=False)
+# Stage only: false drops the "Stripe test mode" / "not real money" / "simulated" wording from every text,
+# email, label and timeline line people read (`make stage-demo`, where everyone on screen is us). Keep it on
+# whenever a real person gets a message: a share with no "test mode" next to it reads as real money.
+TEST_MODE_LABELS = env_bool("TEST_MODE_LABELS", default=True)
 
 
 def stripe_key_problem(secret: str, publishable: str) -> str | None:

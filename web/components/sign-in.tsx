@@ -53,6 +53,15 @@ export function SignIn({ ways, next, onSignedIn, googleContacts = false }: { way
     }
   }
 
+  // `?as=demo_rythm`: sign straight in as that test persona, for a stage phone that must open already signed in.
+  // Only where test personas are offered at all (no Supabase, a debug backend), so it never skips a real sign-in.
+  const asPersona = useRef(false);
+  useEffect(() => {
+    const persona = new URLSearchParams(window.location.search).get("as");
+    if (!persona || asPersona.current || !ways.personas.includes(persona)) return;
+    asPersona.current = true;
+    void post({ persona }).then((ok) => { if (ok?.ok) onSignedIn(); });
+  }, [ways.personas]);  // once, for the persona in the link
   const google = `/auth/google?next=${encodeURIComponent(next)}${googleContacts ? "&contacts=1" : ""}`;
   const apple = `/auth/apple?next=${encodeURIComponent(next)}`;
   const nothing = !ways.email && !ways.google && !ways.apple && ways.personas.length === 0;
