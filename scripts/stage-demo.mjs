@@ -4,7 +4,7 @@
 //
 // Emma asks in the iOS app (iPhone 17e simulator), the Requester's real client: she picks the reward and sees the
 // split before the button. Liam, the Scout (iPhone 17), and Sofia, the Helper (iPhone Air), each see their own
-// inbox: her email and his text arrive there, and the link opens their web page, as on their own phones.
+// inbox: his email and her text arrive there, and the link opens their web page, as on their own phones.
 // Everything runs on this Mac at 127.0.0.1, so venue Wi-Fi can't break it: texts and emails go to the local outbox,
 // Stripe is the local stand-in, and the people are the seeded test personas. The "Stripe test mode" / "test money"
 // wording is off (TEST_MODE_LABELS=off) in the app, the web and every message: everyone on screen is us. The
@@ -87,7 +87,7 @@ The run (three phones: Emma left, Liam middle, Sofia right)
   0. Open on the website ("You're closer than you think."). Full screen it if you like (green button);
      don't type in it. Then switch to the three phones (DeviceHub).
   Setup beat. Liam: tap "Your OneAway setup": his contacts (Sofia among them), "Let Emma's quests come
-     to me" on, payouts connected. Then Safari's back arrow to her messages.
+     to me" on, payouts connected. Then Safari's back arrow to his messages.
   1. Emma: New quest. Type "I want an intro to a CEO", Cash, 100 (the split shows), Find my person.
      Then "Hold $100.00 CAD". (Live AI: about 8 s while the agent picks Liam, then Sofia.)
   2. Liam: his email arrives. Open Scout link, Sofia is picked, write one line, Vouch, Send it for me.
