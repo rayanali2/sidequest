@@ -116,7 +116,7 @@ Windows: three simulators on one Space; Chrome on a second Space with the reques
 |---:|---|---|
 | 0:00 | Rayan | Judge sits. "First name, and what do you do?" Jimmy adds them on `/meet`: name, role, one line he means. Do not say why. |
 | 0:20 | Rayan | One line of story: the person you need is one away. |
-| 0:40 | Rayan | **Part 1.** Simulators up. In the app: type `I want an intro to a CEO`, Add a reward or a time, Cash, 100 (the split shows), Done, Find my person, Hold $100.00 CAD. |
+| 0:40 | Rayan | **Part 1.** Simulators up. In the app: New quest, `I want an intro to a CEO`, Cash, 100 (the split shows), Find my person, Hold $100.00 CAD. |
 | 1:10 | Jimmy | Adarsh's phone: his email, Open Scout link, Runbo is picked from his own contacts, one line, Vouch, Send it for me. |
 | 1:50 | Jimmy | Runbo's phone: his text, Open Helper link, Yes, I'll help. Rayan: Show check-in code; Jimmy types it on Runbo's page, Check in. |
 | 2:40 | Rayan | Receipt: Rayan, Adarsh, Runbo, his words, the split. Say the disclosure below. |
@@ -345,7 +345,7 @@ What it does that `make stage-demo` does not: Runbo has **no simulator**. A text
 |---|---|---|---|
 | 0 | Presenter | The web demo has just played. Switch to the two simulators | |
 | Setup | Adarsh (simulator 2) | **Your OneAway setup**: his contacts, "Let Rayan's quests come to me" on, payouts connected, then Safari's back arrow | Why he can be asked |
-| 1 | Rayan (simulator 1) | Type `I want an intro to a CEO` on the line, **Add a reward or a time**, **Cash**, `100`, **Done**, the arrow (**Find my person**), **Hold $100.00 CAD** | The split, then the hold |
+| 1 | Rayan (simulator 1) | **New quest**, `I want an intro to a CEO`, **Cash**, `100`, **Find my person**, **Hold $100.00 CAD** | The split, then the hold |
 | 2 | Adarsh | His email arrives in his inbox: **Open Scout link**, one line, **Vouch**, **Send it for me** | His words; Runbo picked from his own contacts |
 | 3 | Runbo (real phone) | The laptop's QR window turns from "Waiting for the text" to the QR. Scan it with the camera, **Yes, I'll help** | The link arrives the way a text would; Rayan's timeline moves |
 | 4 | Rayan, then Runbo | **Show check-in code**; Runbo types the PIN on the phone, **Check in** (the code lasts 5 minutes) | They met |

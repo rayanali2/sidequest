@@ -7,7 +7,6 @@ import SwiftUI
 struct FriendsView: View {
     @Environment(SessionStore.self) private var session
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.dismiss) private var dismiss
 
     @State private var friends: [Friendship] = []
     @State private var invite: FriendInvite?
@@ -20,99 +19,85 @@ struct FriendsView: View {
     private var confirmed: [Friendship] { friends.filter { $0.status == .confirmed } }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            OATopBar(onBack: { dismiss() })
-            ScrollView {
-                VStack(alignment: .leading, spacing: 32) {
-                    Text("Your friends.").oaHeadline(37, lineHeight: 1.02, tracking: -0.024).foregroundStyle(OA.foreground)
-                        .accessibilityAddTraits(.isHeader)
-                        .padding(.top, 16)
-
-                    Group {
-                        if let invite {
-                            ShareLink(item: invite.url, message: Text("Be my friend on OneAway, so we can help each other reach the right people.")) {
-                                Text("Invite a friend")
-                            }
-                        } else {
-                            Button("Invite a friend") {}.disabled(true)
+        List {
+            Section {
+                Group {
+                    if let invite {
+                        ShareLink(item: invite.url, message: Text("Be my friend on OneAway, so we can help each other reach the right people.")) {
+                            Text("Invite a friend")
                         }
+                    } else {
+                        Button("Invite a friend") {}.disabled(true)
                     }
-                    .buttonStyle(.oaPrimary)
-
-                    if let problem {
-                        Text(problem).font(.oaSM).foregroundStyle(OA.warn)
-                    }
-
-                    if !waitingOnMe.isEmpty {
-                        group("Waiting for you") {
-                            ForEach(waitingOnMe) { friendship in
-                                row(friendship.friend, detail: "Says you're friends") {
-                                    Button("Ignore") { Task { await ignore(friendship) } }.buttonStyle(.oaLink)
-                                    Button("Confirm") { Task { await confirm(friendship) } }
-                                        .buttonStyle(.oa(.primary, arrow: false, fullWidth: false, compact: true))
-                                }
-                                .disabled(busy.contains(friendship.id))
-                            }
-                        }
-                    }
-                    if !confirmed.isEmpty {
-                        group("Friends") {
-                            ForEach(confirmed) { friendship in
-                                row(friendship.friend, detail: friendship.canScoutForMe ? "Ready as a Scout" : "Hasn't set up as a Scout yet", lit: friendship.canScoutForMe) { EmptyView() }
-                            }
-                        }
-                    }
-                    if !waitingOnThem.isEmpty {
-                        group("Waiting for them") {
-                            ForEach(waitingOnThem) { friendship in
-                                row(friendship.friend, detail: "Hasn't confirmed yet") { EmptyView() }
-                            }
-                        }
-                    }
-                    if loaded && friends.isEmpty && problem == nil {
-                        OAEmptyState(title: "No friends yet.", message: "OneAway only asks people your friends know. Invite one to get started.")
-                    }
-                    if !loaded { HStack { Spacer(); OAWaiting(size: 44); Spacer() } }
                 }
-                .padding(.bottom, 32)
+                .buttonStyle(.oaPrimary)
+                .oaBareRow()
+            } footer: {
+                Text("They open your link, say you're friends and sign in. Then you confirm them here.")
+                    .font(.oaXS).foregroundStyle(OA.quiet)
             }
-            .scrollIndicators(.hidden)
-            .refreshable { await load() }
+
+            if let problem {
+                Section { Text(problem).font(.oaSM).foregroundStyle(OA.warn) }.oaRow()
+            }
+
+            if !waitingOnMe.isEmpty {
+                Section {
+                    ForEach(waitingOnMe) { friendship in
+                        HStack(spacing: 8) {
+                            PersonLabel(person: friendship.friend, detail: "Says you're friends")
+                            Spacer()
+                            Button("Ignore") { Task { await ignore(friendship) } }
+                                .buttonStyle(.oa(.secondary, arrow: false, fullWidth: false, compact: true))
+                            Button("Confirm") { Task { await confirm(friendship) } }
+                                .buttonStyle(.oa(.primary, arrow: false, fullWidth: false, compact: true))
+                        }
+                        .disabled(busy.contains(friendship.id))
+                    }
+                } header: {
+                    OAHeader("Waiting for you")
+                }
+                .oaRow()
+            }
+
+            if !confirmed.isEmpty {
+                Section {
+                    ForEach(confirmed) { friendship in
+                        PersonLabel(
+                            person: friendship.friend,
+                            detail: friendship.canScoutForMe ? "Ready as a Scout" : "Hasn't set up as a Scout yet",
+                            ready: friendship.canScoutForMe
+                        )
+                    }
+                } header: {
+                    OAHeader("Friends")
+                }
+                .oaRow()
+            }
+
+            if !waitingOnThem.isEmpty {
+                Section {
+                    ForEach(waitingOnThem) { friendship in
+                        PersonLabel(person: friendship.friend, detail: "Hasn't confirmed yet")
+                    }
+                } header: {
+                    OAHeader("Waiting for them")
+                }
+                .oaRow()
+            }
+
+            if loaded && friends.isEmpty && problem == nil {
+                OAEmptyState(title: "No friends yet", message: "OneAway only asks people your friends know. Invite one to get started.")
+                    .oaBareRow(EdgeInsets(top: 16, leading: 0, bottom: 8, trailing: 0))
+            }
         }
-        .padding(.horizontal, OA.gutter)
-        .background(OABackdrop(glow: false))
-        .toolbar(.hidden, for: .navigationBar)
+        .oaList()
+        .overlay { if !loaded { ProgressView().tint(OA.muted) } }
+        .navigationTitle("Friends")
+        .refreshable { await load() }
         .task { await load() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await load() } }  // someone may have accepted meanwhile
-        }
-    }
-
-    /// A muted label and plain rows divided by hairlines.
-    private func group<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.oaSM).foregroundStyle(OA.muted).padding(.bottom, 6)
-            OARule()
-            content()
-        }
-    }
-
-    private func row<Trailing: View>(_ person: Person, detail: String, lit: Bool = false, @ViewBuilder trailing: () -> Trailing) -> some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                OAFace(name: person.displayName, photo: person.photoUrl, size: 44, lit: lit)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(person.displayName.isEmpty ? "Someone" : person.displayName)
-                        .font(.oaDisplay(19, relativeTo: .headline))
-                        .foregroundStyle(OA.foreground)
-                    Text(detail).font(.oaXS).foregroundStyle(OA.quiet)
-                }
-                Spacer(minLength: 8)
-                trailing()
-            }
-            .padding(.vertical, 12)
-            .accessibilityElement(children: .contain)
-            OARule()
         }
     }
 
@@ -146,5 +131,26 @@ struct FriendsView: View {
             session.note(error)
             problem = (error as? APIError)?.message ?? "That didn't work. Try again."
         }
+    }
+}
+
+private struct PersonLabel: View {
+    let person: Person
+    let detail: String
+    var ready: Bool?
+
+    var body: some View {
+        HStack(spacing: 12) {
+            OAFace(name: person.displayName, photo: person.photoUrl, size: 40)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(person.displayName.isEmpty ? "Someone" : person.displayName)
+                    .oaDisplay(19, relativeTo: .headline)
+                    .foregroundStyle(OA.foreground)
+                Text(detail)
+                    .font(.oaXS)
+                    .foregroundStyle(ready == true ? OA.accent : OA.quiet)
+            }
+        }
+        .padding(.vertical, 2)
     }
 }

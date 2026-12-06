@@ -11,19 +11,19 @@ enum CardSheet {
 
     enum Outcome { case held, cancelled, failed(String) }
 
-    /// Shows the sheet for this PaymentIntent and waits until it closes.
-    static func present(clientSecret: String, publishableKey: String) async -> Outcome {
+    /// Shows the sheet for this PaymentIntent and waits until it closes. `testModeLabels` off (the demo) drops
+    /// "Stripe test mode" from the sheet's title, as everywhere else in the app.
+    static func present(clientSecret: String, publishableKey: String, testModeLabels: Bool = true) async -> Outcome {
         guard publishableKey.hasPrefix("pk_test_") else {
             return .failed("Only a Stripe test key is accepted here.")
         }
         guard let host = topViewController() else { return .failed("Couldn't open the card form.") }
         STPAPIClient.shared.publishableKey = publishableKey
         var configuration = PaymentSheet.Configuration()
-        configuration.merchantDisplayName = "OneAway (Stripe test mode)"
+        configuration.merchantDisplayName = testModeLabels ? "OneAway (Stripe test mode)" : "OneAway"
         configuration.returnURL = returnURL
         configuration.primaryButtonLabel = "Hold"
         configuration.style = .alwaysDark
-        configuration.appearance = appearance
         configuration.allowsDelayedPaymentMethods = false
         let sheet = PaymentSheet(paymentIntentClientSecret: clientSecret, configuration: configuration)
         return await withCheckedContinuation { continuation in
@@ -35,24 +35,6 @@ enum CardSheet {
                 }
             }
         }
-    }
-
-    /// Stripe's sheet is Stripe's; this matches where it allows: the field, the raised surface, the lime capsule.
-    private static var appearance: PaymentSheet.Appearance {
-        var appearance = PaymentSheet.Appearance()
-        appearance.colors.background = UIColor(OA.background)
-        appearance.colors.componentBackground = UIColor(OA.surface)
-        appearance.colors.componentBorder = UIColor(OA.controlEdge)
-        appearance.colors.text = UIColor(OA.foreground)
-        appearance.colors.textSecondary = UIColor(OA.muted)
-        appearance.colors.primary = UIColor(OA.accent)
-        appearance.cornerRadius = OA.radius
-        appearance.primaryButton.backgroundColor = UIColor(OA.accent)
-        appearance.primaryButton.textColor = UIColor(OA.onAccent)
-        appearance.primaryButton.cornerRadius = OA.controlHeight / 2
-        appearance.font.base = UIFont(name: OAWeight.regular.postScriptName, size: 17) ?? .systemFont(ofSize: 17)
-        appearance.font.sizeScaleFactor = 1
-        return appearance
     }
 
     /// The bank's check returning to the app. True if the link was Stripe's.

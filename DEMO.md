@@ -53,7 +53,7 @@ The simulator opens with OneAway signed in as **Rayan** ("Hi, Rayan"). This buil
 | # | Who | Do | You should see |
 | -- | -- | -- | -- |
 | 1 | **Adarsh** (Incognito) | Open `<web>/onboarding`, tap **Continue as Adarsh**. Under payouts tap **Connect Stripe**, then **Back to your setup** | "Stripe is connected." and "Let Rayan's quests come to me" switched on. Runbo is already in his contacts |
-| 2 | **Rayan** (simulator) | Type `An intro to a founder or CEO, for a short chat`, tap **Add a reward or a time**, choose **Cash**, amount `20`, **Done**, then **Find my person** | The split before the button: "$20.00 CAD → $16.00 CAD Helper / $4.00 CAD Scout" and "Stripe test mode. Not real money." |
+| 2 | **Rayan** (simulator) | **New quest**. Type `An intro to a founder or CEO, for a short chat`, choose **Cash**, amount `20`, tap **Find my person** | The split before the button: "$20.00 CAD → $16.00 CAD Helper / $4.00 CAD Scout" and "Stripe test mode. Not real money." |
 | 3 | **Rayan** | Tap **Hold $20.00 CAD on Stripe's test card** | The live timeline: Scout picked, sent to the Scout |
 | 4 | **Adarsh** | Open the **outbox** and find the email to Adarsh. Open its `/s/…` link in his Incognito window | The ask, his share, and Runbo picked first, from his own contacts |
 | 5 | **Adarsh** | Write one line of vouch, tap **Vouch**, then **Send it for me** | "Sent". Rayan's timeline shows that Adarsh vouched and names Runbo |
@@ -76,7 +76,7 @@ The outbox page shows each text and email, newest first, and updates by itself. 
 
 ## Don't
 
-- Tap **Hold** in the app with test-mode wording on. That opens Stripe's real card form, which needs the real Stripe sandbox; this stack fakes Stripe. To test card entry, use `make ios-ui-card` (iOS) or `npm run e2e:card-form` (web) against the sandbox.
+- Tap **Enter a card** in the app. That opens Stripe's real card form, which needs the real Stripe sandbox; this stack fakes Stripe. To test card entry, use `make ios-ui-card` (iOS) or `npm run e2e:card-form` (web) against the sandbox.
 - Point this at the real Supabase project or real keys. `make real-stack` blanks every key on purpose.
 
 ## Stop and reset
@@ -126,7 +126,7 @@ Arrange the windows once: Rayan left, Adarsh middle, Runbo right. Then:
 | -- | -- | -- | -- |
 | 0 | Presenter | Open on the website, full screen if you like. Don't type in it. Then switch to the three phones | "You're closer than you think." and the field of faces |
 | Setup | Adarsh | **Your OneAway setup** (top of his messages), scroll, then Safari's back arrow | Why he can be asked and where Runbo comes from: his own contacts (Runbo among them), "Let Rayan's quests come to me" switched on, payouts connected |
-| 1 | Rayan | type `I want an intro to a CEO`, **Add a reward or a time**, **Cash**, `100`, **Done** | The split before the button: $100.00 → $80.00 Helper / $20.00 Scout |
+| 1 | Rayan | **New quest**, type `I want an intro to a CEO`, **Cash**, `100` | The split before the button: $100.00 → $80.00 Helper / $20.00 Scout |
 | 2 | Rayan | **Find my person**, then **Hold $100.00 CAD** | The money held before anyone is asked. With live AI, about 8 s while the agent picks Adarsh, then Runbo, on the live timeline |
 | 3 | Adarsh | His email arrives: **Open Scout link** | Runbo picked first, from his own contacts |
 | 4 | Adarsh | Type one line of vouch, **Vouch**, then **Send it for me** | His words; "Sent". Rayan's timeline: Adarsh vouched for Runbo |

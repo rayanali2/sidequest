@@ -9,9 +9,10 @@ struct ContentView: View {
         Group {
             switch session.state {
             case .loading:
-                OAWaiting()
+                ProgressView()
+                    .tint(OA.muted)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(OABackdrop(glow: false))
+                    .background(OABackdrop())
             case .signedOut:
                 SignInView()
             case .signedIn(let me):
@@ -20,7 +21,7 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Wordmark()
                     Spacer()
-                    OAEmptyState(title: "Can't reach OneAway.", message: message) {
+                    OAEmptyState(title: "Can't reach OneAway", message: message) {
                         VStack(spacing: 12) {
                             Button("Try again") { Task { await session.start() } }
                                 .buttonStyle(.oaPrimary)
@@ -33,7 +34,7 @@ struct ContentView: View {
                 }
                 .padding(.horizontal, OA.gutter)
                 .padding(.top, 8)
-                .background(OABackdrop(glow: false))
+                .background(OABackdrop())
             }
         }
         .task { await session.start() }
