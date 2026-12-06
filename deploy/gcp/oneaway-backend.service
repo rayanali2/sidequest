@@ -1,0 +1,24 @@
+[Unit]
+Description=OneAway API (Django, ASGI)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=oneaway
+Group=oneaway
+WorkingDirectory=/opt/oneaway/app/backend
+EnvironmentFile=/etc/oneaway/backend.env
+EnvironmentFile=/etc/oneaway/secret.env
+# Made by stripe-webhook.sh once the Stripe sandbox knows this server.
+EnvironmentFile=-/etc/oneaway/stripe.env
+# One process on purpose: quest runs, timeouts and stand-ins are background threads in this process.
+ExecStart=/opt/oneaway/app/backend/.venv/bin/uvicorn config.asgi:application --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/oneaway
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

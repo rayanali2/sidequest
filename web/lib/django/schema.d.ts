@@ -203,7 +203,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Liveness + database check for docker compose and the demo sofiaok. */
+        /** @description Liveness + database check for docker compose and the demo runbook. */
         get: operations["health"];
         put?: never;
         post?: never;

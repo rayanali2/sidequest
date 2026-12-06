@@ -1,0 +1,15 @@
+# HTTPS for both names, certificates from Let's Encrypt. vm-setup.sh fills in the hosts.
+# The web (pages and its own /api routes, which call Django on the server):
+@WEB_HOST@ {
+	encode gzip
+	reverse_proxy 127.0.0.1:3000 {
+		flush_interval -1
+	}
+}
+
+# Django directly, for the iOS app and Stripe's webhooks. flush_interval -1 keeps the live timeline (SSE) streaming.
+@API_HOST@ {
+	reverse_proxy 127.0.0.1:8000 {
+		flush_interval -1
+	}
+}

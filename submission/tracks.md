@@ -111,7 +111,7 @@ Mapped to the weights:
 - Point out the ranked shortlist, reasons, tool marks, live/recorded marks, and `/metrics` latency data.
 - Explain that AI assists judgment but does not control trust state.
 - Name AI stand-ins aloud when they answer; the screens do not mark them.
-- Show a preset route (Designer or Video) and the Pastry chef no-match line; both are in `demo-sofiaok.md`.
+- Show a preset route (Designer or Video) and the Pastry chef no-match line; both are in `demo-runbook.md`.
 - Do not claim live model latency without keys/evidence; recorded fallbacks are marked and logged.
 
 ### Best Design, if it exists
