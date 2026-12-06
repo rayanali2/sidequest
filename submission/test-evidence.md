@@ -191,3 +191,20 @@ Not run here: a real iPhone, venue Wi-Fi, a live OpenRouter model (so live ranki
 - New: `reveal-scout-designer`, `reveal-helper-designer`, `invite-designer`, `reveal-scout-video`, `reveal-helper-video`, `invite-video` (each preset's route), `no-match`, `stage-qr` (1920 and 1280 only: the QR is hidden at phone width by design), `helper-yes` (the phone's green flood, held at 260 ms of its 800 ms), `found` (the line and source host under "Asking Runbo.").
 - Loop shots show model cells as "recorded" (no model key) and the Grok cell live. `django-*` and `links-*` are untouched.
 - Known nit, not a regression: at 390 the found line sits close to the invite message under the faces.
+
+## 2026-12-05 preflight: the combined demo on main (`09f7679`), second laptop
+
+Question: do #95 (`make stage-demo`) and #96 (the table runbook, #94's `/meet` closer) work together on main? Run on a laptop with Xcode, Node 26.13, `uv`, headless Chrome (`--mute-audio`, through `web/scripts/e2e-lib.mjs`; nothing opened in anyone's own Chrome). Not the demo laptop: no `cloudflared`, no `.env` files (so no model, no Stripe sandbox, no live ranking, no dashboard close), no iPhone 17e simulator, no DeviceHub. The runbook's preflight was run as written.
+
+| Step | Result |
+|---|---|
+| Preflight (runbook "The laptop") | `uv`, `node`, `npm` found; `cloudflared` missing (a person step: install it on the demo laptop, no system software installed here); iPhone 17 and iPhone Air simulators present, 17e absent; no DeviceHub; both `.env` greps fail (no files). The simulator grep printed iPhone 17 Pro lines too: fixed in the runbook. |
+| `make stage-demo` (`STAGE_AI=rules`, `open` stubbed so no window appeared) | Booted the stack, seeded the people, connected Rythm's payouts, booted the iPhone 17 and Air simulators and opened Rythm's and Runbo's inboxes. Rayan's app did not build: "No simulator named iPhone 17e", reported on the launcher's own summary line. Everything up to that point worked. |
+| `npm run e2e:stage` (the same stack, headless, laptop + two 390 px phones) | 15/15 in 32.8 s, then 15/15 in 21.5 s with the agent stack live on 8787 and 3000, and 15/15 in 21.2 s on the second pass. Receipt names Rythm and Runbo with her own vouch; $80 / $20 split; both paid by Stripe transfer (local stand-in); no page or message says test money. The runbook said 11/11; corrected. |
+| Agent stack by the runbook's terminals 2 and 3 (`SIM_DELAY_MS=30000 npm run demo`; web with `ONEAWAY_OPERATOR_CODE` and `ONEAWAY_PUBLIC_ORIGIN`) | `/health` `{"ok":true,"mode":"simulated"}`; `/` 200; `/meet?code=…` 200. Ports 8787/3000 did not clash with `make stage-demo`'s random ports. |
+| `npm run smoke:meet` (the closer, a 390 px phone for the judge, on its own ports) | 32/32 in 126.8 s, then 32/32 in 121.3 s. QR up at 30.8 s and 25.5 s; the judge's yes, PIN, receipt with their name and the 80/20 split, remove and reset all pass; the laptop's own pages made no request to the public address. The runbook said about 75 s; corrected to about 2 minutes (the run includes a 60 s "nobody answers for them" wait). |
+| Reset between runs | `npm run demo:reset` on the live agent: `{"quests":18,"events":176,"ledger":34,"in_room":0}`. Ctrl-C and `make stage-demo` again came up on a clean database. A second full pass (stage-demo, `e2e:stage`, `smoke:meet`) passed the same checks. |
+
+Found and fixed (docs only): the runbook's simulator grep also matched "iPhone 17 Pro"; "stage e2e 11/11" is 15; `smoke:meet` takes about 2 minutes; the QR comes up at about 30 s; the "needs #95 merged" notes are stale; DEMO.md said `SIM="iPhone 17"` swaps Rayan's simulator for `make stage-demo`, but the launcher ignores `SIM` and uses the 17 for Rythm. No code changed.
+
+Not run here, so still open for the demo laptop: the iOS app (needs the 17e), DeviceHub, a real iPhone, `cloudflared` and a phone reaching the public QR over cellular, live ranking and the Stripe dashboard close (need keys).

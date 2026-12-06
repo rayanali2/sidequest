@@ -20,7 +20,7 @@ Each person needs their own browser window because the web remembers who is sign
 make install          # backend (uv) and web (npm) dependencies
 ```
 
-You need Xcode with the iPhone 17e simulator (`SIM="iPhone 17"` to use another), `uv`, Node 22+, and Python 3.
+You need Xcode with the iPhone 17e simulator (`make stage-demo` needs exactly that one, plus the iPhone 17 and iPhone Air; `SIM=` only changes `make ios-run` and the `ios-ui` targets), `uv`, Node 22+, and Python 3.
 
 ## Start it
 
