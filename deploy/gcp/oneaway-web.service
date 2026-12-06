@@ -1,0 +1,21 @@
+[Unit]
+Description=OneAway web (Next.js)
+After=network-online.target oneaway-backend.service
+Wants=network-online.target
+
+[Service]
+User=oneaway
+Group=oneaway
+WorkingDirectory=/opt/oneaway/app/web
+EnvironmentFile=/etc/oneaway/web.env
+Environment=NODE_ENV=production
+ExecStart=/usr/local/bin/node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/oneaway/app/web/.next
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
