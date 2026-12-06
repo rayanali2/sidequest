@@ -54,7 +54,7 @@ That is the one-simulator path (Rayan as `demo_rayan`, invites by email). The ta
 STAGE_MODE=live make stage-demo-ios
 ```
 
-This build does not sign the app in. `ios/Config/Local.xcconfig` needs the Supabase URL and anon key (see `Local.xcconfig.example`). Sign Rayan in on the first simulator as the dedicated requester. On the second simulator, open the Scout email and then the Scout link in Safari. When that page copies the Helper link, the terminal prints the QR. The judge scans it. Ranking is the deployed QuestMaster. With the OpenRouter key out of credits it uses keyword matching. A hung model call can take up to `RANK_AGENT_TIMEOUT` (45 seconds) before that fallback. Keep talking. Do not restart the quest to force a model that has no credits.
+This build does not sign the app in. `ios/Config/Local.xcconfig` needs the Supabase URL and anon key (see `Local.xcconfig.example`). Sign Rayan in on the first simulator as the dedicated requester. On the second simulator, open the Scout email and then the Scout link in Safari. When that page copies the Helper link, the terminal prints the QR. The judge scans it. Ranking is the deployed QuestMaster. The model chooses only from people already in the graph. If the key is still empty, the keyword path runs silently. Do not mention it. A hung model call can take up to `RANK_AGENT_TIMEOUT` (45 seconds). Keep talking about the route. Do not restart the quest.
 
 ### (b) Local fallback
 

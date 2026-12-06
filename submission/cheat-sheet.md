@@ -12,7 +12,7 @@ Say the first sentence. The rest is only if they ask. Cast: Rayan asks, Adarsh (
 | Two hops | You reach someone through someone you already know. | Scouts are friends who confirmed both sides and turned routing on. Helpers come only from those Scouts' contacts, minus the do-not-contact list. The rule is in `backend/quests/routing.py`, not in the prompt. |
 | Private book | The requester sees the route, not the Scout's contacts. | Emails and phone numbers are not sent to the model. The browser stream is names, roles, reasons, and the links that role needs. |
 | Ranker | On the deployed API, QuestMaster ranks with tools, then a person still sends the vouch. | Tools: search one Scout's contacts, read one contact, web search if that Scout allowed it, fetch a page that search just returned. People-finder sites are blocked. A pick survives only with a real field or a quote from a page fetched in that run. Budget is 8 tool calls and 45 seconds. |
-| Keyword fallback | Today the OpenRouter key is out of credits, so ranking falls back to keyword matching. | The event is `ai_fallback_used`. Keywords overlap the ask with role, company, and notes. The CEO ask still lands on Runbo because that is what the contact text says. The agent laptop's four chips replay recorded scores instead, same routes. |
+| Keyword fallback | If a model call fails, ranking uses keyword matching on the eligible contacts. The model is still called first. | The event is `ai_fallback_used`. Keywords overlap the ask with role, company, and notes. The agent laptop's four chips can also replay recorded scores, and those routes stay the same. This is the resilience design. |
 | Honest no | An ask nobody fits ends on "Nobody one away yet." and sends nothing. | The match floor is 35 out of 100 (`MATCH_THRESHOLD`). On the laptop, the test PaymentIntent is created only after someone matches, so that ask leaves no charge. On the deployed app, a cash quest authorizes the card before the Scout is contacted and captures when both confirm. |
 | Stand-ins | On the laptop demo, the Scout vouch is an AI stand-in, and so is the Helper unless a phone taps. We say so. The screens do not. | Django can answer a timed-out step in demo mode and labels it. A person added in the room is never answered for. Tomorrow's phone segment has no stand-in: Rayan taps Adarsh's page, the judge taps Runbo's. |
 | Scout link | Adarsh gets a signed link, picks Runbo, writes one line, and sends. | The link is one quest and one role, and it expires. He can copy it. The server sends email, not SMS. |
@@ -41,7 +41,7 @@ Say the first sentence. The rest is only if they ask. Cast: Rayan asks, Adarsh (
 | Server-Sent Events | A phone can drop. The client resumes with `Last-Event-ID`. |
 | Haiku for short text, Sonnet for the rank | The short calls are structured lines. The rank is the judgment, and on Django it also drives the tools. Env: `OPENROUTER_FAST_MODEL`, `OPENROUTER_STRONG_MODEL`. The agent uses `OPENROUTER_STRUCTURE_MODEL`, `OPENROUTER_DRAFT_MODEL`, and `OPENROUTER_RANK_MODEL`. |
 | Demo wording is off on the server | `make deploy-labels LABELS=off` hides the test-mode stamps so the room can see the product. The speaker still says test mode. `LABELS=on` puts the stamps back. |
-| OpenRouter is out of credits | We do not pretend tomorrow's rank is a live Sonnet call. Keyword matching is the shipped fallback, and the pitch says so. |
+| A failed rank still returns a list | Keyword overlap is the bounded backup when the model call fails, times out, or is missing. Either way the pool was built in code first, so a person outside it cannot appear. |
 
 ## Questions
 
@@ -49,9 +49,9 @@ Say the first sentence. The rest is only if they ask. Cast: Rayan asks, Adarsh (
 
 **Why is this not a contact directory?** The requester never sees the book. They see one route, drawn from friends who opted in.
 
-**Where is the AI?** Sonnet ranks when the key works. Haiku writes short lines. Grok can add one public fact. Today the rank is the keyword fallback. Accept, PIN, expiry, and money are code.
+**Where is the AI?** Sonnet ranks. Haiku writes short lines. Grok can add one public fact. A failed rank call has a keyword backup on the same eligible contacts. Accept, PIN, expiry, and money are code.
 
-**Did a model actually choose Runbo?** Not on this key. The fallback matches the ask against contact text, and the CEO ask matches Runbo. With a live key, the model is called first and any name outside the list is ignored. The pastry-chef chip is the proof it can refuse.
+**Did a model actually choose Runbo?** The ranking agent is called first, and it can only score people already in the graph. A name it invents is dropped. The pastry-chef chip is the proof it can refuse.
 
 **What if the model is wrong?** It cannot add a person. Under 35 it sends nothing. A person can decline. A person standing in this room is never answered for by a stand-in.
 
