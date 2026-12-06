@@ -28,7 +28,8 @@ const liveAI = process.env.STAGE_AI !== "rules";
 // The opening website runs as its own Chrome instance with a throwaway profile, so closing it leaves the
 // presenter's own Chrome alone.
 const profile = mkdtempSync(path.join(os.tmpdir(), "oneaway-stage-chrome-"));
-const stack = await bootRealStack({ host: "127.0.0.1", labels: false, liveAI });
+// The check-in PIN lasts 5 minutes here, not 60 s: on stage someone reads it out and types it on another phone.
+const stack = await bootRealStack({ host: "127.0.0.1", labels: false, liveAI, backendEnv: { CHECKIN_CODE_TTL_SECONDS: "300" } });
 const stop = () => {
   spawnSync("pkill", ["-f", `--user-data-dir=${profile}`]);
   stack.close();

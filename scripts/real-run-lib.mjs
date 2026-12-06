@@ -59,8 +59,9 @@ function dotenvValues(names) {
  *   labels   false = TEST_MODE_LABELS=off on Django and the web: no "Stripe test mode" / "test money" wording.
  *   liveAI   true = the model and web search keys from the repo .env, so the ranking agent really runs (rules if the
  *            network drops). Nothing else in .env is used: texts, emails and Stripe stay local.
+ *   backendEnv  extra settings for Django (the stage gives the check-in code longer than 60 s).
  */
-export async function bootRealStack({ log = console.log, host = lanAddress(), labels = true, liveAI = false } = {}) {
+export async function bootRealStack({ log = console.log, host = lanAddress(), labels = true, liveAI = false, backendEnv: extra = {} } = {}) {
   const logs = [];
   const scratch = mkdtempSync(path.join(os.tmpdir(), "oneaway-real-"));
   const [sinkPort, stripePort, backendPort, webPort] = [await freePort(), await freePort(), await freePort(), await freePort()];
@@ -105,6 +106,7 @@ export async function bootRealStack({ log = console.log, host = lanAddress(), la
       STRIPE_CONNECT_RETURN_URL: `${webOrigin}/stripe/return`,
       ...(labels ? {} : { TEST_MODE_LABELS: "off" }),
       ...(liveAI ? dotenvValues(["OPENROUTER_API_KEY", "EXA_API_KEY", "BRAVE_SEARCH_API_KEY"]) : {}),
+      ...extra,
     };
     const backendDir = path.join(repoRoot, "backend");
     log("backend: migrate and seed the test people");
