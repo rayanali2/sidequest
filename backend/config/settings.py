@@ -238,6 +238,9 @@ SUPABASE_JWT_SECRET = os.environ.get("SUPABASE_JWT_SECRET", "")
 SUPABASE_JWKS_URL = os.environ.get("SUPABASE_JWKS_URL", "")
 # DEBUG-only `X-Dev-User` header for seeded test personas, so the app runs before Supabase keys exist.
 DEV_AUTH_ENABLED = env_bool("DEV_AUTH_ENABLED", default=True)
+# A demo server (hackathon) can let the seeded test personas sign in with `X-Dev-User` without DEBUG, so the stage
+# app needs no account. Only users with is_test=True; real accounts sign in with Supabase as always. Off by default.
+PERSONA_SIGNIN = env_bool("PERSONA_SIGNIN", default=False)
 
 REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
