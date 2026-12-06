@@ -1,6 +1,6 @@
 # Same commands for everyone. Run `make help` for the list.
 .DEFAULT_GOAL := help
-.PHONY: help install backend backend-offline timeouts enrich eval web migrate test ios ios-test ios-ui ios-ui-card ios-ui-signin ios-ui-stage ios-run contract up down reset logs compose-smoke fake-stripe fake-delivery real-stack real-rehearsal stage-demo stage-demo-ios fake-supabase check-secrets lint fmt seed reseed smoke deploy-create deploy deploy-webhook deploy-labels judge-demo judge-demo-reset
+.PHONY: help install backend backend-offline timeouts enrich eval web migrate test ios ios-test ios-ui ios-ui-card ios-ui-signin ios-ui-stage ios-run contract up down reset logs compose-smoke fake-stripe fake-delivery real-stack real-rehearsal stage-demo stage-demo-ios fake-supabase check-secrets lint fmt seed reseed smoke deploy-create deploy deploy-webhook deploy-labels judge-demo judge-demo-deployed judge-demo-reset
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -84,7 +84,10 @@ stage-demo: ## The stage demo as three phones: Rayan in the iOS app, Adarsh and 
 stage-demo-ios: ## Two simulators and a real Helper phone; STAGE_MODE=live uses the deployed server and normal sign-in. See submission/demo-runbook.md
 	node scripts/stage-demo.mjs --ios $(if $(filter live,$(STAGE_MODE)),--live)
 
-judge-demo: ## You ask in the iOS app (simulator, deployed server); the judge holds one phone as Scout and Helper via a QR. Run judge-demo-reset first (SIM="iPhone 17e")
+judge-demo: ## Rayan in the app (demo_rayan, this Mac); the judge holds one real phone as Scout, then Helper, via a QR on a cloudflared tunnel
+	node scripts/stage-demo.mjs --judge
+
+judge-demo-deployed: ## The same on the deployed server, with your real account in the app (run judge-demo-reset first; SIM="iPhone 17e")
 	node scripts/judge-demo.mjs
 
 judge-demo-reset: ## Set up / reset the judge demo on the deployed server: REQUESTER=<your email in the app> (it must have signed in once)

@@ -52,17 +52,21 @@ export async function publicOrigin(webPort, { env = process.env, spawnTunnel = s
   return { origin: `http://${lanAddress()}:${webPort}`, kind: "wifi", close() {} };
 }
 
-/** The Helper's link path ("/h/<token>") in the outbox, or null until the Scout has sent it. */
-export function helperPath(messages, to) {
+/** The newest link path of one kind ("/h/<token>" Helper, "/s/<token>" Scout) sent to `to`, or null until it arrives. */
+export function linkPath(messages, to, kind = "h") {
+  const pattern = new RegExp(`https?:\\/\\/[^\\s]+(\\/${kind}\\/[A-Za-z0-9_-]+)`);
   for (const m of [...messages].reverse()) {
     if (!to.includes(m.to)) continue;
-    const found = m.text.match(/https?:\/\/[^\s]+(\/h\/[A-Za-z0-9_-]+)/);
+    const found = m.text.match(pattern);
     if (found) return found[1];
   }
   return null;
 }
 
-const page = (name) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+/** The Helper's link path ("/h/<token>") in the outbox, or null until the Scout has sent it. */
+export const helperPath = (messages, to) => linkPath(messages, to, "h");
+
+const page = (name, waiting) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${name}</title><style>
 :root{color-scheme:light dark;--bg:#fff;--fg:#111;--mute:#6b6b6b}
 @media (prefers-color-scheme:dark){:root{--bg:#0b0b0b;--fg:#f4f4f4;--mute:#9a9a9a}}
@@ -77,7 +81,7 @@ code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mute);wor
 [hidden]{display:none!important}
 </style></head><body><main>
 <h1>${name}</h1>
-<div id="wait">Waiting for the text…</div>
+<div id="wait">${waiting}</div>
 <div id="qr" hidden role="img" aria-label="${name}’s link as a QR code"></div>
 <p id="hint" hidden>Scan with the camera</p>
 <code id="link" hidden></code>
@@ -102,8 +106,9 @@ tick();
 /**
  * The console page for the person on the real phone. `outbox` returns the local outbox's messages.
  * Resolves { url, close, onLink } where onLink(cb) calls cb(link) once, when the text first arrives.
+ * `kind` "s" shows the Scout's link instead of the Helper's (the judge demo).
  */
-export async function startConsole({ outbox, name, to, origin, port = 0 }) {
+export async function startConsole({ outbox, name, to, origin, port = 0, kind = "h", waiting = "Waiting for the text…" }) {
   let link = null;
   let svg = "";
   const listeners = [];
@@ -111,7 +116,7 @@ export async function startConsole({ outbox, name, to, origin, port = 0 }) {
     if (link) return;
     let messages;
     try { messages = await outbox(); } catch { return; }
-    const found = helperPath(messages, to);
+    const found = linkPath(messages, to, kind);
     if (!found) return;
     link = origin + found;
     svg = await QRCode.toString(link, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
@@ -125,7 +130,7 @@ export async function startConsole({ outbox, name, to, origin, port = 0 }) {
       return res.end(JSON.stringify({ link, svg }));
     }
     res.writeHead(route === "/" ? 200 : 404, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
-    res.end(route === "/" ? page(name) : "");
+    res.end(route === "/" ? page(name, waiting) : "");
   });
   await new Promise((resolve) => server.listen(port, "127.0.0.1", resolve));
   const timer = setInterval(refresh, 1000);  // the terminal learns of the link even if nobody has the page open
