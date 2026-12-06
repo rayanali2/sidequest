@@ -1,6 +1,6 @@
 # Same commands for everyone. Run `make help` for the list.
 .DEFAULT_GOAL := help
-.PHONY: help install backend backend-offline timeouts enrich eval web migrate test ios ios-test ios-ui ios-ui-card ios-ui-signin ios-ui-stage ios-run contract up down reset logs compose-smoke fake-stripe fake-delivery real-stack real-rehearsal stage-demo stage-demo-ios fake-supabase check-secrets lint fmt seed reseed smoke deploy-create deploy deploy-webhook
+.PHONY: help install backend backend-offline timeouts enrich eval web migrate test ios ios-test ios-ui ios-ui-card ios-ui-signin ios-ui-stage ios-run contract up down reset logs compose-smoke fake-stripe fake-delivery real-stack real-rehearsal stage-demo stage-demo-ios fake-supabase check-secrets lint fmt seed reseed smoke deploy-create deploy deploy-webhook deploy-labels
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -60,6 +60,9 @@ deploy: ## Ship the committed code (REF, default HEAD) to the GCP VM, keys from 
 deploy-webhook: ## Point the Stripe sandbox's webhooks at the deployed API and give the VM the signing secret
 	deploy/gcp/stripe-webhook.sh
 
+deploy-labels: ## LABELS=off drops the server's test-mode wording for a demo; LABELS=on brings it back (survives redeploys)
+	deploy/gcp/labels.sh $(LABELS)
+
 stripe-listen: ## Forward the Stripe sandbox's webhooks to localhost:8000 (Stripe CLI; uses STRIPE_SECRET_KEY from .env, no login)
 	@set -a; . ./.env; set +a; stripe listen --api-key "$$STRIPE_SECRET_KEY" --forward-to localhost:8000/webhooks/stripe
 
@@ -78,8 +81,8 @@ real-rehearsal: ## Rehearse the genuine two-hop run end to end in headless Chrom
 stage-demo: ## The stage demo as three phones: Rayan in the iOS app, Adarsh and Runbo on their pages, all on this Mac, no test-money wording, live AI ranking (STAGE_AI=rules for none). See DEMO.md
 	node scripts/stage-demo.mjs
 
-stage-demo-ios: ## The iOS stage after the web demo: the Requester's app and the Scout's inbox on two simulators, the Helper on a real iPhone via a QR on this screen (cloudflared tunnel if installed, else the Wi-Fi). See DEMO.md
-	node scripts/stage-demo.mjs --ios
+stage-demo-ios: ## Two simulators and a real Helper phone; STAGE_MODE=live uses the deployed server and normal sign-in. See submission/demo-runbook.md
+	node scripts/stage-demo.mjs --ios $(if $(filter live,$(STAGE_MODE)),--live)
 
 fake-supabase: ## A local stand-in for Supabase Auth on :54321 (email code 123456, a Google redirect), to run sign-in with no project
 	python3 scripts/fake-supabase.py 54321

@@ -51,6 +51,10 @@ Twilio keys are never copied: the server sends no texts. Scout and Helper links 
 
 The env files are root-owned and readable only by the `oneaway` service user (`/etc/oneaway/*.env`, mode 640).
 
+## Demo wording
+
+`make deploy-labels LABELS=off` hides "Stripe test mode" / "test money" on the server (pages, emails, the server's text in the app), as on the stage; build the iOS app with `TEST_MODE_LABELS=off` to match. `LABELS=on` brings it back. Keep it on whenever people outside the team use the server. The setting lives in `/etc/oneaway/demo.env` and survives `make deploy`.
+
 ## iOS against the server
 
 Put the API in `ios/Config/Local.xcconfig` (git-ignored), then `make ios`:

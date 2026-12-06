@@ -156,6 +156,7 @@ export async function bootRealStack({ log = console.log, host = lanAddress(), la
         ...process.env,
         ...blanked(),
         ONEAWAY_BACKEND: "django",
+        ONEAWAY_DJANGO_DEV_USER: "demo_rayan",
         ONEAWAY_DJANGO_URL: `http://127.0.0.1:${backendPort}`,
         ...(labels ? {} : { TEST_MODE_LABELS: "off" }),
       },
