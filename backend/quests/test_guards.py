@@ -71,7 +71,11 @@ class RequesterNeverSeesContactDetailsTests(TestCase):
     def setUp(self) -> None:
         build_world(self)
         self.unrelated = Contact.objects.create(
-            owner=self.adarsh, source="MANUAL", display_name="Zed Baker", title="Pastry chef", email="zed@bakery.example"
+            owner=self.adarsh,
+            source="MANUAL",
+            display_name="Zed Baker",
+            title="Pastry chef",
+            email="zed@bakery.example",
         )
         self.secrets = contact_strings(self.runbo, self.priya, self.unrelated) | {"+14165550101"}
 

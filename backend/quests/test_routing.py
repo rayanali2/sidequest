@@ -76,7 +76,9 @@ class EligibilityTests(RoutingFixture):
 
 class PoolTests(RoutingFixture):
     def test_excludes_requester_scout_suppressed_and_invited(self) -> None:
-        Contact.objects.create(owner=self.adarsh, source="GOOGLE", display_name="Rayan again", email="RAYAN@example.com")
+        Contact.objects.create(
+            owner=self.adarsh, source="GOOGLE", display_name="Rayan again", email="RAYAN@example.com"
+        )
         Contact.objects.create(owner=self.adarsh, source="GOOGLE", display_name="Myself", email="adarsh@example.com")
         opted_out = Contact.objects.create(
             owner=self.adarsh, source="GOOGLE", display_name="No thanks", phone="416-555-0199"

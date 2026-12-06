@@ -165,7 +165,9 @@ class OutcomeSummaryTests(TestCase):
         summary = self.stored()
         self.assertEqual(summary["source"], "template")
         self.assertTrue(
-            summary["text"].startswith("Rayan asked, Adarsh vouched for Runbo, and both confirmed it happened in 1 min.")
+            summary["text"].startswith(
+                "Rayan asked, Adarsh vouched for Runbo, and both confirmed it happened in 1 min."
+            )
         )
         self.assertIn("$16.00 CAD Helper / $4.00 CAD Scout (simulated).", summary["text"])
         event = Event.objects.get(type="outcome_summary")
