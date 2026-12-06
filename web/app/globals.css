@@ -520,6 +520,22 @@ body > .masthead { position: relative; inset: auto; }
 .stub-shell[data-screen="receipt"] .stub-detail dt b { margin-right: 0.6rem; font: 400 var(--text-lg)/1.2 var(--font-display); letter-spacing: -0.01em; }
 .stub-shell[data-screen="receipt"] .stub-detail dd { font-size: var(--text-lg); }
 .stub-shell[data-screen="receipt"] .receipt-total dd { color: var(--accent); font: 400 var(--text-xl)/1 var(--font-display); letter-spacing: var(--tracking-display); }
+/* /privacy and /support: long-form reading on the plain field (no still field behind the type). */
+.stub-shell.legal {
+  display: grid;
+  gap: var(--space-4);
+  /* mobile.css's .stub-shell width (safe-area aware), with a wider measure for reading. */
+  width: min(100% - 2 * max(var(--space-page, 1rem), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)), 38rem);
+}
+.legal .lede { margin-top: 0; }
+.legal h2 { margin: var(--space-4) 0 0; font: 400 var(--text-lg)/1.2 var(--font-display); letter-spacing: var(--tracking-display); }
+.legal p, .legal li { margin: 0; color: var(--muted-foreground); line-height: 1.55; text-wrap: pretty; }
+.legal ul { display: grid; gap: var(--space-3); margin: 0; padding-left: 1.1rem; list-style: disc; }
+.legal li::marker { color: var(--quiet-foreground); }
+.legal strong { color: var(--foreground); font-weight: 500; }
+.legal a { color: var(--foreground); text-decoration-color: var(--control-edge); }
+.legal a:hover { color: var(--accent); text-decoration-color: currentColor; }
+.legal .fine { margin-top: var(--space-4); color: var(--quiet-foreground); font-size: var(--text-sm); }
 @media (min-width: 60rem) {
   .stub-shell[data-screen="receipt"] { width: min(100% - 2 * var(--space-page), 40rem); }
   .stub-shell[data-screen="receipt"] .route { --face: 6.25rem; margin-bottom: var(--space-4); }
