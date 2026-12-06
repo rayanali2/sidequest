@@ -9,7 +9,7 @@ You're closer than you think.
 Rayan asks for an intro to a CEO.
 The agent picks Rayan's friend Adarsh as the Scout.
 The Helper is Runbo Li, CEO of Magic Hour, named in that file and in Adarsh's seeded contacts.
-Rayan knows both, and Adarsh works at Magic Hour. Adarsh's role is blank and editable in `demo/scenario.json`.
+Rayan knows both. Adarsh is a software engineer at Magic Hour, and his role is editable in `demo/scenario.json`.
 
 ## What is live
 

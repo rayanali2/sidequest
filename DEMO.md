@@ -57,7 +57,7 @@ The simulator opens with OneAway signed in as **Rayan** ("Hi, Rayan"). This buil
 | 3 | **Rayan** | Tap **Hold $20.00 CAD on Stripe's test card** | The live timeline: Scout picked, sent to the Scout |
 | 4 | **Adarsh** | Open the **outbox** and find the email to Adarsh. Open its `/s/…` link in his Incognito window | The ask, his share, and Runbo picked first, from his own contacts |
 | 5 | **Adarsh** | Write one line of vouch, tap **Vouch**, then **Send it for me** | "Sent". Rayan's timeline shows that Adarsh vouched and names Runbo |
-| 6 | **Runbo** (Safari) | Refresh the outbox and find the text to Runbo. Open its `/h/…` link | Who referred him, Adarsh's own words, his $16.00 share marked as test money |
+| 6 | **Runbo** (Safari) | Refresh the outbox and find the text to Runbo. Open its `/h/…` link | Who referred him, Adarsh's own words, him $16.00 share marked as test money |
 | 7 | **Runbo** | **Yes, I'll help** | A PIN box. Rayan's timeline: Runbo said yes |
 | 8 | **Rayan** | **Show check-in code** | A QR code and a 6-digit PIN |
 | 9 | **Runbo** | Type the PIN, tap **Check in** | **It happened** |
@@ -71,7 +71,7 @@ The outbox page shows each text and email, newest first, and updates by itself. 
 
 - **Runbo says "Not this time".** The quest goes back to Adarsh, who picks someone else.
 - **Rayan cancels** (in the app, **More**, then **Cancel quest**) at any point before it completes. Every link stops working and the hold is released.
-- **Rayan reschedules** after Runbo said yes. Runbo's same link asks him again with the new time.
+- **Rayan reschedules** after Runbo said yes. Runbo's same link asks his again with the new time.
 - **A real phone as Runbo or Adarsh.** A phone on the same Wi-Fi can open the `192.168…` links. Send the link from the outbox to the phone (AirDrop, Messages). Runbo's phone can also scan the QR on the simulator screen instead of typing the PIN.
 
 ## Don't
@@ -146,8 +146,11 @@ Don't tap **Not now** or **Cancel quest**: they cancel the quest.
 
 **Between runs:** Ctrl-C, then `make stage-demo` again for a clean database.
 
+**iOS stage, with a real iPhone as the Helper.** `make stage-demo-ios` is the same stack with two simulators (Rayan's app and Adarsh's inbox) and no simulator for Runbo: no text can reach a real phone here, so a window on the laptop shows Runbo's link as a QR (also printed in the terminal) once the Scout sends. The phone opens it through a `cloudflared` tunnel if that is installed, else over the laptop's Wi-Fi; `STAGE_PUBLIC_ORIGIN=https://…` uses a tunnel you started, `STAGE_TUNNEL=off` skips the tunnel. The three names are read from the seeded database. Runbo's phone ends at "Thank you." (Stripe's stand-in is not reachable from a phone, so skip **Claim your reward**). The exact steps are in `submission/demo-runbook.md`, "iOS stage".
+
 **Automated checks:**
 - `make ios-ui-stage` taps Rayan's app with the labels off: the reward, the split, the one-tap hold, and the quest sent to the Scout, with no test-money wording.
+- `cd web && npm run e2e:stage-ios` runs Runbo's side of the iOS stage headless: the QR page, then a phone-sized browser opening that link on the Wi-Fi address and checking in.
 - `cd web && npm run e2e:stage` runs the rest of the flow headless (with the web as the Requester), and checks that no page and no message mentions test money and that each inbox shows only its person's messages.
 
 **If something breaks:** fall back to the agent-stack demo in `submission/demo-runbook.md`.
