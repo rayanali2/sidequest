@@ -6,6 +6,113 @@ The demo screens carry no AI, simulated or test-money labels (#72). The honesty 
 
 Use the v5 quest-state names in stage narration: **created, scouting, vouched, accepted, checked in, completed**.
 
+## Stage plan: the real two-hop, then "you are one away" (judging at a table)
+
+One laptop, one real iPhone, a judge across the table. Rythm and Runbo are not in the room.
+
+1. **Real two-hop** (`make stage-demo`, Jimmy's #95): Rayan in the iOS app, Rythm and Runbo on two more simulators. Jimmy taps their phones. Django stack.
+2. **Closer** (agent stack, `/meet`, #94): the judge is added by name, Rayan asks for that kind of person, the route lands on the judge, and the judge says yes on the real iPhone.
+3. **Close on Stripe**: the closer's test payment and the two test transfers in the dashboard.
+
+> `make stage-demo` needs #95 merged. Until it is, run it from #95's branch (`stage-demo`, in a clean checkout) and treat the closer as the whole demo if it will not run. Re-check this note once #95 is in.
+
+### The laptop
+
+Use the one laptop that has all of these. Run the preflight on each candidate; the first that passes is the demo laptop.
+
+```sh
+# from the repo root; prints counts and names, never a key
+command -v cloudflared uv node npm
+xcrun simctl list devices available | grep -E "iPhone (17e|17|Air) "      # three lines
+ls /Applications/Xcode.app/Contents/Applications/DeviceHub.app
+grep -cE '^(OPENROUTER_API_KEY|EXA_API_KEY|BRAVE_SEARCH_API_KEY)=.+' .env  # 2 or 3 (live ranking in part 1)
+grep -cE '^OPENROUTER_API_KEY=.+' agent/.env                               # 1
+grep -cE '^STRIPE_SECRET_KEY=sk_test_' agent/.env                          # 1 (the dashboard close)
+```
+
+Why this one: the keys make the ranking live and the Stripe payment real, Xcode gives the three phones, and cloudflared is how a phone on its own data reaches the laptop. Checked 2026-12-05 on the machine this plan was prepared on: no `cloudflared`, no `.env` files, no iPhone 17e simulator, no DeviceHub. It is not the demo laptop. Without `cloudflared` the QR needs the room's Wi-Fi (fallback 2 below); without the keys part 1 still runs on rules and the closer still runs, with no dashboard to close on.
+
+### Start (about 4 minutes, once, on the demo laptop)
+
+Ports: the agent stack takes **8787** and **3000** and the tunnel points at 3000. `make stage-demo` takes free random ports on 127.0.0.1, so it cannot clash; start the agent stack first anyway. Checked 2026-12-05: both ran together, stage e2e 11/11 beside a live agent stack. One `next build` serves both stacks, but rebuild after every pull (a stale build failed the closer's checks).
+
+```sh
+(cd web && npm ci && npm run build)  &&  (cd agent && npm ci)
+
+# terminal 1: tunnel; copy the https://….trycloudflare.com address it prints
+cloudflared tunnel --url http://localhost:3000
+
+# terminal 2: agent, simulated, 30 s for the iPhone to say yes
+cd agent && SIM_DELAY_MS=30000 npm run demo
+
+# terminal 3: web for the agent stack (the address from terminal 1, a code only you know)
+cd web && ONEAWAY_AGENT_URL=http://127.0.0.1:8787 ONEAWAY_OPERATOR_CODE=<code> \
+  ONEAWAY_PUBLIC_ORIGIN=https://<tunnel>.trycloudflare.com npm run start -- --hostname 0.0.0.0
+
+# terminal 4: part 1, then arrange the three simulators left to right
+make stage-demo            # STAGE_AI=rules make stage-demo for no model
+```
+
+Windows: three simulators on one Space; Chrome on a second Space with the requester at `http://localhost:3000` (never the tunnel address: the laptop's own pages stay off it), a tab on `/stage/<id>` later, and the Stripe dashboard (test mode, signed in) in another tab. Jimmy's phone has `https://<tunnel>/meet?code=<code>` open. The real iPhone: Auto-Lock Never, camera ready, on any network with internet.
+
+### Script (about 5 minutes)
+
+| Time | Who | What |
+|---:|---|---|
+| 0:00 | Rayan | Judge sits. "First name, and what do you do?" Jimmy adds them on `/meet`: name, role, one line he means. Do not say why. |
+| 0:20 | Rayan | One line of story: the person you need is one away. |
+| 0:40 | Rayan | **Part 1.** Simulators up. In the app: New quest, `I want an intro to a CEO`, Cash, 100 (the split shows), Find my person, Hold $100.00 CAD. |
+| 1:10 | Jimmy | Rythm's phone: her email, Open Scout link, Runbo is picked from her own contacts, one line, Vouch, Send it for me. |
+| 1:50 | Jimmy | Runbo's phone: his text, Open Helper link, Yes, I'll help. Rayan: Show check-in code; Jimmy types it on Runbo's page, Check in. |
+| 2:40 | Rayan | Receipt: Rayan, Rythm, Runbo, her words, the split. Say the disclosure below. |
+| 3:00 | Rayan | **Closer.** Switch to Chrome. "Now someone who is actually here." Press Start on exactly the kind of person the judge is (their role, in the words Jimmy typed). |
+| 3:15 | Rayan | The route lands: Rayan, Jimmy Chung, the judge by name, Jimmy's line as the vouch. The QR comes up (about 25 s after Start in the rehearsal, with no keys). |
+| 3:40 | Judge | Scans the QR with the iPhone, taps yes. Their phone floods green. |
+| 4:00 | Rayan | Reads the PIN off the screen; the judge types it, Check in. Receipt with their name and the 80/20 split. |
+| 4:30 | Rayan | **Stripe.** Dashboard, test mode: the $20.00 CAD payment (2000 cents), then the two transfers ($16.00 and $4.00). |
+| 5:00 | Rayan | One line close; hand the iPhone back. |
+
+**Say out loud**
+- After part 1: "Rythm and Runbo are not here. Jimmy played their phones. The ranking agent, the texts, the links, the PIN and the split were the product; the money is Stripe test money, local to this laptop."
+- After the closer: "That yes was a real person on a real phone. Jimmy's line was Jimmy's. The payment is a Stripe test payment: test card, no real money."
+- Nothing answers for the judge. If they do not tap, say so and use a fallback; never say it completed.
+
+### Between runs (about 1 minute)
+
+```sh
+# part 1: Ctrl-C terminal 4, then again for a clean database
+make stage-demo
+# closer: clears quests, events, ledger and everyone added on /meet
+(cd agent && npm run demo:reset)
+```
+
+Refresh Chrome. Re-open the simulators' inboxes by re-running `make stage-demo`. The meet code and the tunnel address stay as they are. Start the closer's judge on a fresh `/meet` add each time.
+
+### If it goes wrong (in this order)
+
+1. **Model slow or down.** Do nothing: each AI step falls back to its rule on its own. To force it, restart part 1 with `STAGE_AI=rules`.
+2. **The iPhone cannot open the QR (tunnel dead, or the page will not load).** Restart `cloudflared`, restart terminal 3 with the new address, `npm run demo:reset`, add the judge again (30 s). If the tunnel will not come back: join the laptop and the iPhone to one network (the room's, or a third phone's hotspot), restart terminal 3 without `ONEAWAY_PUBLIC_ORIGIN`, and open the requester on `http://<LAN_IP>:3000` (`ipconfig getifaddr en0`).
+3. **The camera will not scan.** The phone icon in the masthead is the Helper link: open it, copy the address and send it to the iPhone by AirDrop or Messages.
+4. **No iPhone at all.** Open the same link in a second Chrome window and let the judge tap yes on the laptop. Say it was the laptop.
+5. **Part 1 will not run (app build, simulators, Django).** Skip it. Open with the closer; the agent stack stands alone. Do not run the old CEO preset as if it were this.
+6. **The judge does not tap.** Wait out the room, say it plainly, then run a second, willing person. No stand-in answers for a person from the room.
+7. **Stripe dashboard will not load or has no transfers.** Show the receipt and say what it shows: "PaymentIntent confirmed; split recorded; no transfers this run" if that is true.
+8. **Everything is down.** The local recording, introduced as a recording.
+
+### 10-minute rehearsal (before the room opens)
+
+- [ ] 0:00 Preflight above passes. Charger in. Do Not Disturb on. `git pull`, then `(cd web && npm run build)`.
+- [ ] 1:00 Terminals 1 to 3 up. `curl -s http://127.0.0.1:8787/health` says `simulated`. Tunnel address in terminal 3.
+- [ ] 2:00 `make stage-demo` (the first run builds Rayan's app: a minute). Three simulators placed. `.env` ranking live: the app's find step takes about 8 s.
+- [ ] 3:00 Part 1 once, all nine taps. Receipt shows Rythm's line and the split. Ctrl-C and start it again for a clean database.
+- [ ] 6:00 Closer once with Jimmy as the judge: add on `/meet`, ask, scan with the real iPhone, tap yes, PIN, receipt with the name. The QR opens on cellular too.
+- [ ] 8:00 Stripe dashboard shows the test payment and both transfers.
+- [ ] 9:00 `npm run demo:reset`, `make stage-demo` fresh, Auto-Lock Never, Chrome on the requester, dashboard tab open, recording on this laptop. Done.
+
+The whole closer is also automated headless: `cd web && npm run smoke:meet` (32 checks, about 75 s, no keys, a 390 px phone for the judge). Run it after any pull.
+
+The rest of this runbook is the agent stack in detail.
+
 ## Choose the run mode
 
 | Mode | When to use it | What is real | What must be disclosed |
