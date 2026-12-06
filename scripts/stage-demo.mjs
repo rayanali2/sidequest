@@ -17,6 +17,11 @@
 // The iOS stage follows the web demo: the Requester's iOS app on one simulator, the Scout's inbox on a second, and
 // the Helper on a real phone. No text can reach a real phone here, so the laptop shows the Helper's link as a QR
 // (scripts/stage-console.mjs) on an address the phone can open: a cloudflared tunnel, else the Wi-Fi.
+//
+//   make judge-demo            Rayan in the app (signed in as demo_rayan); a judge holds one real phone and is the Scout,
+//                              then the Helper. The laptop shows Adarsh's Scout link as a QR on the tunnel address the
+//                              moment his email reaches the local outbox; his page's "Helper link" opens Runbo's page on
+//                              the same phone. Local outbox only: no real email.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import os from "node:os";
@@ -30,6 +35,7 @@ if (process.argv.includes("--live")) {
 }
 
 const ios = process.argv.includes("--ios") || process.env.STAGE_MODE === "ios";
+const judge = process.argv.includes("--judge");
 const DEVICEHUB = "/Applications/Xcode.app/Contents/Applications/DeviceHub.app";
 const liveAI = process.env.STAGE_AI !== "rules";
 
@@ -41,7 +47,7 @@ const profile = mkdtempSync(path.join(os.tmpdir(), "oneaway-stage-chrome-"));
 // sent for real, through Resend, to inboxes you read in Gmail on their phones; no texts, so the Helper's invite is an email
 // too. Needs the internet. STAGE_EMAIL=local, or no addresses, keeps every message in the local outbox.
 const real = dotenvValues(["STAGE_SCOUT_EMAIL", "STAGE_HELPER_EMAIL"]);
-const realEmail = process.env.STAGE_EMAIL !== "local" && Boolean(real.STAGE_SCOUT_EMAIL && real.STAGE_HELPER_EMAIL);
+const realEmail = !judge && process.env.STAGE_EMAIL !== "local" && Boolean(real.STAGE_SCOUT_EMAIL && real.STAGE_HELPER_EMAIL);
 const forwardEmail = (cast) => (realEmail ? { [cast.scout.email]: real.STAGE_SCOUT_EMAIL, [cast.helper.email]: real.STAGE_HELPER_EMAIL } : {});
 const stack = await bootRealStack({ host: "127.0.0.1", labels: false, liveAI, backendEnv: { CHECKIN_CODE_TTL_SECONDS: "300" },
   texts: !realEmail, forwardEmail });
@@ -75,7 +81,7 @@ const devices = JSON.parse(spawnSync("xcrun", ["simctl", "list", "devices", "ava
 const udid = (name) => Object.values(devices).flat().find((d) => d.name === name)?.udid;
 // The iOS stage names its two simulators the same way but takes another iPhone when one is missing (the 17e comes with
 // newer Xcodes only), so the segment still runs; the summary says which simulator each person ended up on.
-if (ios) {
+if (ios || judge) {
   const taken = new Set();
   for (const who of [RAYAN, SCOUT]) {
     who.device = [who.device, "iPhone 17e", "iPhone 17", "iPhone Air", "iPhone 17 Pro", "iPhone 16e"].find((n) => udid(n) && !taken.has(n)) ?? who.device;
@@ -83,13 +89,18 @@ if (ios) {
   }
 }
 // The Helper on the iOS stage is a real phone: no simulator, and the laptop shows the link as a QR.
-const people = ios ? PEOPLE.filter((p) => p.role !== "Helper") : PEOPLE;
+// In the judge demo one real phone is both the Scout and the Helper: no simulator for either.
+const people = judge ? [] : ios ? PEOPLE.filter((p) => p.role !== "Helper") : PEOPLE;
 const helper = HELPER;
-if (ios) {
+if (ios || judge) {
   const web = new URL(stack.webOrigin).port;
   phoneLink = { reach: await publicOrigin(web) };
-  phoneLink.console = await startConsole({ outbox: () => outbox(stack.sink), name: helper.name, to: helper.to, origin: phoneLink.reach.origin });
-  phoneLink.console.onLink(async (link) => console.log(`\n${helper.name}'s link, for the real phone: ${link}\n${await terminalQr(link)}`));
+  phoneLink.console = judge
+    ? await startConsole({ outbox: () => outbox(stack.sink), name: `Scan to be ${SCOUT.name}, then ${helper.name}`, to: SCOUT.to,
+      origin: phoneLink.reach.origin, kind: "s", waiting: `Waiting for ${RAYAN.name}'s quest to reach ${SCOUT.name}…` })
+    : await startConsole({ outbox: () => outbox(stack.sink), name: helper.name, to: helper.to, origin: phoneLink.reach.origin });
+  const whose = judge ? `${SCOUT.name}'s Scout link, for the judge's phone` : `${helper.name}'s link, for the real phone`;
+  phoneLink.console.onLink(async (link) => console.log(`\n${whose}: ${link}\n${await terminalQr(link)}`));
 }
 
 // The Requester: the iOS app, built against this backend with the labels off, signed in as them (a minute the first time).
@@ -123,11 +134,34 @@ const chrome = (url, position, size) => spawnSync("open", ["-na", "Google Chrome
   "--no-default-browser-check", `--app=${url}`, `--window-position=${position}`, `--window-size=${size}`]);
 chrome(`${stack.webOrigin}/`, "0,0", "1440,900");
 // The iOS stage's real-phone page: the Helper's QR, in its own window next to the website's.
-if (ios) chrome(phoneLink.console.url, "0,0", "700,900");
+if (ios || judge) chrome(phoneLink.console.url, "0,0", "700,900");
 
 const mode = realEmail ? `REAL email to ${PEOPLE[0].name}'s and ${helper.name}'s Gmail` : "messages in the local outbox";
 const where = (p) => `${(p.name + " (" + p.role + ")").padEnd(17)}  ${p.ok ? p.device + " simulator" : "NO " + p.device + " simulator: open in a browser"}  ${p.inbox}`;
-if (ios) {
+if (judge) {
+  const reach = { given: "the address you gave", tunnel: "a cloudflared tunnel", wifi: "the Wi-Fi (the phone must be on the same network)" }[phoneLink.reach.kind];
+  console.log(`
+OneAway judge demo ${liveAI ? "(live AI ranking)" : "(rules, no model)"}, messages in the local outbox
+  ${RAYAN.name} (Requester)  ${appOk ? `iOS app on the ${RAYAN.device} simulator, signed in as ${RAYAN.name}` : "THE APP DIDN'T BUILD: see above"}
+  The judge          one real phone: ${SCOUT.name} (Scout), then ${helper.name} (Helper). The QR window: ${phoneLink.console.url}
+  The phone reaches  ${phoneLink.reach.origin} through ${reach}
+  ${SCOUT.name}'s payouts    ${payouts.status === "READY" ? "connected" : `not connected (${payouts.status})`}
+  outbox (all)       ${stack.sink}/outbox
+  backend            ${stack.backend}
+
+The run (${RAYAN.name} on the simulator, the judge on the phone)
+  1. ${RAYAN.name}: New quest. Type "I want an intro to a CEO", Cash, 100 (the split shows), Find my person.
+     Then "Hold $100.00 CAD". (Live AI: about 8 s while the agent picks ${SCOUT.name}.)
+  2. The QR window shows ${SCOUT.name}'s Scout link as soon as his email is sent. The judge scans it.
+  3. Judge, as ${SCOUT.name}: ${helper.name} is picked from his contacts. One line, Vouch, Copy the link, then "Helper link".
+  4. Judge, now ${helper.name}: Yes, I'll help.
+  5. ${RAYAN.name}: Show check-in code. The judge types the PIN, Check in. It happened on both.
+     (Leave "Claim your reward": it needs Stripe's local stand-in, which the phone can't reach.)
+  6. ${RAYAN.name}: Receipt.
+
+Don't tap "Not now" or "Cancel quest". Between runs: Ctrl-C and run it again for a clean database.
+Ctrl-C stops everything (the simulators stay open).`);
+} else if (ios) {
   const reach = { given: "the address you gave", tunnel: "a cloudflared tunnel", wifi: "the Wi-Fi (the phone must be on the same network)" }[phoneLink.reach.kind];
   const scout = inboxes[0];
   console.log(`

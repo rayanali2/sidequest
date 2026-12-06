@@ -21,7 +21,8 @@
     "e2e:card-form": "node scripts/e2e-card-form.mjs",
     "e2e:real": "node scripts/e2e-real-run.mjs",
     "e2e:stage": "node scripts/e2e-stage.mjs",
-    "e2e:stage-ios": "node scripts/e2e-stage-ios.mjs"
+    "e2e:stage-ios": "node scripts/e2e-stage-ios.mjs",
+    "e2e:judge": "node scripts/e2e-judge.mjs"
   },
   "dependencies": {
     "clsx": "^2.1.1",

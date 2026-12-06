@@ -65,3 +65,14 @@ test("the console waits, then shows the link on the public address as a QR", asy
     shown.close();
   }
 });
+
+test("the judge demo's console finds the Scout's link, not the Helper's", async () => {
+  const { linkPath } = await import("../../scripts/stage-console.mjs");
+  const messages = [
+    { to: "adarsh@example.com", text: "Rayan needs a favor: http://127.0.0.1:3000/s/scout_1" },
+    { to: "+14165550101", text: "Can you help? http://127.0.0.1:3000/h/helper_1" },
+  ];
+  assert.equal(linkPath(messages, ["adarsh@example.com"], "s"), "/s/scout_1");
+  assert.equal(linkPath(messages, ["adarsh@example.com"], "h"), null);
+  assert.equal(linkPath(messages, ["+14165550101"]), "/h/helper_1");
+});

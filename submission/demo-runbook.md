@@ -63,19 +63,17 @@ Use the v5 quest-state names in stage narration: **created, scouting, vouched, a
 
 ## Judge demo: the judge holds one phone and is both the Scout and the Helper
 
-Everything is on the deployed server (https://34-122-232-9.sslip.io), so the judge's phone needs only the internet: no app, no sign-in. You are the Requester, in the iOS app on a simulator (demo wording off).
+`make judge-demo`. Rayan is in the iOS app on a simulator, signed in as `demo_rayan` (no sign-in), on this Mac's stack with demo wording off. The judge holds one real phone: no app, no sign-in. A cloudflared tunnel gives the phone an address (`brew install cloudflared`; without it, the phone must be on the laptop's Wi-Fi).
 
-**Once, before judging:** sign in to the app with your account (the "OneAway Prod" simulator, or `make judge-demo` below opens it), then `make judge-demo-reset REQUESTER=<that email>`. It makes Adarsh your Scout (a test person who never signs in), with Runbo Li in his contacts, and marks your account as test data. `make deploy-labels LABELS=off` should already be set.
-
-**The run (`make judge-demo`):**
-
-1. You: **New quest**, `I want an intro to a CEO`, Cash, an amount (the split shows), **Find my person**, hold it.
-2. You: when Adarsh is picked, **Send Adarsh their link**, then **Copy**. The laptop shows the Scout link as a QR (terminal and a browser window).
-3. Judge: scan it. Runbo is picked from Adarsh's contacts; one line of vouch, **Vouch**, **Copy the link**, then **Helper link**.
+1. Rayan: **New quest**, `I want an intro to a CEO`, Cash, 100 (the split shows), **Find my person**, **Hold $100.00 CAD**.
+2. The QR window shows Adarsh's Scout link the moment his email is sent (local outbox). The judge scans it.
+3. Judge, as Adarsh: Runbo is picked from his contacts. One line, **Vouch**, **Copy the link**, then **Helper link**.
 4. Judge, now Runbo: **Yes, I'll help**.
-5. You: **Show check-in code**; the judge types the PIN and **Check in**. **It happened** on both; then your **Receipt**.
+5. Rayan: **Show check-in code**; the judge types the PIN, **Check in**. **It happened** on both; then Rayan's **Receipt**. Leave "Claim your reward": it needs Stripe's local stand-in, which the phone can't reach.
 
-**Between runs:** Ctrl-C, `make judge-demo-reset REQUESTER=<email>`, `make judge-demo`. If a quest still holds a reward, cancel it in the app first (that releases the hold); the reset says so. Adarsh's and Runbo's emails also go to `STAGE_SCOUT_EMAIL` / `STAGE_HELPER_EMAIL` from `.env` as a backup.
+Between runs: Ctrl-C and `make judge-demo` again (a clean database).
+
+**On the deployed server instead** (`make judge-demo-deployed`): the same run, but the app signs in with a real account (the server refuses test personas), and the QR comes from Rayan tapping **Send Adarsh their link**, then **Copy**. Once, and between runs: `make judge-demo-reset REQUESTER=<that account's email>`.
 
 ## Stage plan: the real two-hop, then "you are one away" (judging at a table)
 
