@@ -15,75 +15,69 @@ struct CheckinView: View {
     @State private var problem: String?
     @State private var restoreBrightness: CGFloat?
 
-    @State private var flood = 0
-
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Spacer()
-                Button("Close") { dismiss() }.buttonStyle(.oaLink).frame(minHeight: 44)
-            }
-            Spacer(minLength: 16)
-            if let code {
-                VStack(spacing: 28) {
-                    Text(code.message)
-                        .font(.oaDisplay(24, relativeTo: .title2)).tracking(-0.01 * 24)
-                        .foregroundStyle(OA.foreground)
-                        .multilineTextAlignment(.center)
+        NavigationStack {
+            VStack(spacing: 20) {
+                if let code {
+                    Text(code.message).oaDisplay(24, relativeTo: .title2).foregroundStyle(OA.foreground).multilineTextAlignment(.center)
                     if let image = QRCode.image(for: code.url.absoluteString) {
                         Image(uiImage: image)
                             .interpolation(.none)  // sharp squares scan; smoothed ones don't
                             .resizable()
                             .scaledToFit()
                             .frame(maxWidth: 280)
-                            .padding(5)
-                            .background(OA.foreground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))  // bone, as the web
+                            .padding(14)
+                            .background(.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))  // QR stays black on white to scan
                             .accessibilityLabel("Check-in QR code")
                     }
-                    Text(code.pin)
-                        .font(.oaFigures(40, .medium, relativeTo: .largeTitle))
-                        .tracking(0.3 * 40)
-                        .padding(.leading, 0.3 * 40)  // the last letter's tracking would push the PIN off centre
-                        .foregroundStyle(OA.accent)
-                        .accessibilityIdentifier("checkin-pin")
+                    VStack(spacing: 4) {
+                        Text("or enter this PIN").font(.oaXS).foregroundStyle(OA.quiet)
+                        Text(code.pin)
+                            .font(.system(size: 52, weight: .semibold, design: .monospaced))
+                            .tracking(6)
+                            .foregroundStyle(OA.foreground)
+                            .accessibilityIdentifier("checkin-pin")
+                    }
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         let left = max(Int(code.expiresAt.timeIntervalSince(context.date).rounded(.up)), 0)
-                        Text(left > 0 ? "New code in \(left) s" : "Getting a new code")
-                            .font(.oaFigures(13, .medium, relativeTo: .footnote))
+                        Text(left > 0 ? "New code in \(left) s" : "Getting a new code…")
+                            .font(.oaXS.monospacedDigit())
                             .foregroundStyle(OA.quiet)
                     }
+                } else if let problem {
+                    OAEmptyState(title: "No code to show", message: problem) {
+                        Button("Try again") { Task { await fetch() } }.buttonStyle(.oaPrimary)
+                    }
+                    .padding(.top, 24)
+                } else {
+                    ProgressView().tint(OA.muted)
                 }
-                .oaArrive()
-            } else if let problem {
-                OAEmptyState(title: "No code to show.", message: problem) {
-                    Button("Try again") { Task { await fetch() } }.buttonStyle(.oaPrimary)
+                Spacer()
+                if code != nil {
+                    Button("New code") { Task { await fetch() } }
+                        .buttonStyle(.oa(.secondary, arrow: false, fullWidth: false, compact: true))
+                    Text("If the PIN was entered wrong too many times, a new code starts fresh.")
+                        .font(.oaXS)
+                        .foregroundStyle(OA.quiet)
+                        .multilineTextAlignment(.center)
                 }
-            } else {
-                OAWaiting()
             }
-            Spacer()
-            Spacer()
+            .padding(24)
+            .frame(maxWidth: .infinity)
+            .background(OABackdrop())
+            .navigationTitle("Check in")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() }.foregroundStyle(OA.muted) }
+            }
         }
-        .padding(.horizontal, OA.gutter)
-        .padding(.bottom, 24)
-        .frame(maxWidth: .infinity)
-        .background(OABackdrop(glow: false))
-        .presentationBackground(OA.background)
         .oaChrome()
-        .oaYesFlood(flood)
         .task { await keepFresh() }
         .onAppear { stayAwake(true) }
         .onDisappear { stayAwake(false) }
         .onChange(of: scenePhase) { _, phase in stayAwake(phase == .active) }
-        // The Helper checked in: the yes, then straight back to the quest, where "It happened" is waiting.
-        .onChange(of: model.status) { _, status in
-            guard status != .accepted else { return }
-            flood += 1
-            Task {
-                try? await Task.sleep(for: .seconds(0.8))
-                dismiss()
-            }
-        }
+        // The Helper checked in: straight back to the quest, where "It happened" is waiting.
+        .onChange(of: model.status) { _, status in if status != .accepted { dismiss() } }
     }
 
     /// Fetch a code, then replace it a few seconds before it expires, for as long as the screen shows.

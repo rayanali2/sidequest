@@ -22,10 +22,9 @@ final class SignInFlowTests: XCTestCase {
     }
 
     func testCreateAnAccountThenSignBackIn() throws {
+        // The fake names people after their address, so this person is "Pat".
         let email = "pat.\(UUID().uuidString.prefix(8).lowercased())@example.com"
         let password = "hunter22"
-
-        shot("ios-signin")
 
         // Nothing to confirm by email: a new account goes straight to home.
         app.buttons["New here? Create an account"].tap()
@@ -33,7 +32,7 @@ final class SignInFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["Create account"].isEnabled, "Create account is on with no password")
         type(password, into: app.secureTextFields["Password"])
         app.buttons["Create account"].tap()
-        XCTAssertTrue(greeting.waitForExistence(timeout: 15), "a new account didn't reach home")
+        XCTAssertTrue(app.navigationBars["Hi, Pat"].waitForExistence(timeout: 15), "a new account didn't reach home")
 
         signOut()
 
@@ -51,11 +50,12 @@ final class SignInFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Invalid login credentials"].waitForExistence(timeout: 10))
         type(password, into: app.secureTextFields["Password"], replacing: true)
         app.buttons["Sign in"].tap()
-        XCTAssertTrue(greeting.waitForExistence(timeout: 15), "signing back in didn't reach home")
+        XCTAssertTrue(app.navigationBars["Hi, Pat"].waitForExistence(timeout: 15), "signing back in didn't reach home")
     }
 
-    /// Home has no greeting any more: it is the account control beside the wordmark, and the one serif line.
-    private var greeting: XCUIElement { app.buttons["Account"] }
+    private var greeting: XCUIElement {
+        app.navigationBars.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Hi, '")).firstMatch
+    }
 
     /// After a sign-in, iOS may ask to keep the password in Passwords, a moment later and over
     /// whatever is on screen (closing an open menu).
@@ -70,22 +70,12 @@ final class SignInFlowTests: XCTestCase {
             app.buttons["Account"].tap()
             let signOut = app.buttons["Sign out"]
             if signOut.waitForExistence(timeout: 3) {
-                // The menu is still opening: wait until it can be tapped.
-                let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: signOut)
-                _ = XCTWaiter.wait(for: [ready], timeout: 3)
                 signOut.tap()
                 break
             }
         }
         XCTAssertTrue(app.textFields["Email"].waitForExistence(timeout: 10), "signing out didn't return to sign-in")
         declineSavingThePassword(wait: 3)
-    }
-
-    /// With SCREENSHOT_DIR set (`SHOTS=folder scripts/ios-ui-signin.sh`), saves what's on screen there.
-    private func shot(_ name: String) {
-        guard let folder = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"], !folder.isEmpty else { return }
-        let file = URL(fileURLWithPath: folder).appendingPathComponent("\(name).png")
-        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: file)
     }
 
     private func type(_ text: String, into field: XCUIElement, replacing: Bool = false) {
