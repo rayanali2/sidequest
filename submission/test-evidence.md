@@ -208,3 +208,18 @@ Question: do #95 (`make stage-demo`) and #96 (the table runbook, #94's `/meet` c
 Found and fixed (docs only): the runbook's simulator grep also matched "iPhone 17 Pro"; "stage e2e 11/11" is 15; `smoke:meet` takes about 2 minutes; the QR comes up at about 30 s; the "needs #95 merged" notes are stale; DEMO.md said `SIM="iPhone 17"` swaps Rayan's simulator for `make stage-demo`, but the launcher ignores `SIM` and uses the 17 for Rythm. No code changed.
 
 Not run here, so still open for the demo laptop: the iOS app (needs the 17e), DeviceHub, a real iPhone, `cloudflared` and a phone reaching the public QR over cellular, live ranking and the Stripe dashboard close (need keys).
+
+## iOS stage: `make stage-demo-ios` (2026-12-05, branch `fm/sq-ios-stage`)
+
+Question: does the iOS segment after the web demo run on this Mac: the Requester's app and the Scout's inbox on two simulators, the Helper's link as a QR for a real iPhone? Mac with Xcode 26.2 (iPhone 17, 17 Pro and Air simulators; no 17e, no DeviceHub), Node 26, `uv`, headless Chrome with `--mute-audio` through `web/scripts/e2e-lib.mjs`; `open` stubbed so no window appeared and nothing played audio. No `cloudflared`, no `.env` keys, no real iPhone.
+
+| Step | Result |
+|---|---|
+| `STAGE_AI=rules node scripts/stage-demo.mjs --ios` (what `make stage-demo-ios` runs) | Booted the stack, connected the Scout's payouts, built the app (first build fetched its Swift packages, several minutes) and signed in as the seeded Requester on the iPhone 17 (no 17e: it took the next iPhone and printed which). Put the Scout's inbox on the iPhone Air. Started the QR console and chose the Wi-Fi address (no tunnel). Screenshots of both simulators checked: "Hi, <Requester>" with New quest (the seed read Emma at the time); the Scout's inbox with "Your OneAway setup". |
+| `npm run e2e:stage-ios` | 9/9 in 18.9 s, names read from the seed (not typed in the test): the console waits, shows the Helper's link as a QR on the Wi-Fi address after the Scout sends, a phone-sized browser opens that link (not 127.0.0.1), says yes, checks in with the PIN, both confirm, "Thank you."; the Requester's receipt; no page says test money. |
+| `npm test` (web) | 33/33, including 5 for the console and tunnel logic (fake `cloudflared`, no network). |
+| `npm run e2e:stage` (the unchanged `make stage-demo` stack) | 15/15 in 16.9 s. |
+| `make ios-ui-stage SIM="iPhone 17"` | Passed (18.7 s). A first run failed with "Mach error -308 server died" while the launcher's simulators were still booted; `simctl shutdown all` and a second run passed. |
+| `scripts/check-secrets.sh` | ok |
+
+Not run here, so still open for the demo laptop: a real iPhone opening the QR (the headless phone stands in), `cloudflared` (its output parsing and the Wi-Fi fallback are unit-tested with a fake), the iPhone 17e, DeviceHub, live ranking. The Helper's **Claim your reward** cannot work from a phone: the page only leaves for Stripe's own domain or localhost, and the stand-in lives on the laptop, so the runbook has the phone stop at "Thank you."

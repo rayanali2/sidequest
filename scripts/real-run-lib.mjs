@@ -39,7 +39,7 @@ function run(command, args, options) {
 
 /**
  * @param {{ log?: (line: string) => void }} options
- * Resolves with the web origin (on the LAN address, as a phone would open it), the sink's origin and a close().
+ * Resolves with the seeded cast, the web origin (on the LAN address, as a phone would open it), the sink's origin and a close().
  */
 /** Some keys from the repo's .env (git-ignored), read without printing them. Missing file or key: "". */
 export function dotenvValues(names) {
@@ -54,6 +54,29 @@ export function dotenvValues(names) {
 }
 
 /**
+ * The seeded cast, read from the database after `seed_demo` (never typed here, so a cast change in the seed needs no edit):
+ * the Scout is who has allowed the Requester to route through them, the Helper is the CEO in the Scout's contacts.
+ * { requester, scout, helper }, each { username, name, first, email, phone } (the Helper's username is "").
+ */
+export function readCast(backendDir, env) {
+  const script = [
+    "import json",
+    "from accounts.models import RoutingConsent",
+    "from contacts.models import Contact",
+    "c = RoutingConsent.objects.filter(routing_allowed=True, scout__is_test=True, requester__is_test=True).select_related('scout', 'requester').order_by('id').first()",
+    "h = Contact.objects.filter(owner=c.scout, title__icontains='ceo').order_by('id').first()",
+    "u = lambda x: {'username': x.username, 'name': x.display_name, 'email': x.email, 'phone': ''}",
+    "print('CAST=' + json.dumps({'requester': u(c.requester), 'scout': u(c.scout), 'helper': {'username': '', 'name': h.display_name, 'email': h.email, 'phone': h.phone}}))",
+  ].join("\n");
+  const done = spawnSync("uv", ["run", "python", "manage.py", "shell", "-c", script], { cwd: backendDir, env, encoding: "utf8" });
+  const line = (done.stdout || "").split("\n").find((l) => l.startsWith("CAST="));
+  if (done.status !== 0 || !line) throw new Error(`could not read the seeded cast:\n${(done.stdout + done.stderr).slice(-1500)}`);
+  const cast = JSON.parse(line.slice(5));
+  for (const who of Object.values(cast)) who.first = who.name.split(/\s+/)[0];
+  return cast;
+}
+
+/**
  * Options, all off by default (what the rehearsal and `make real-stack` use):
  *   host     the origin's host, LAN address by default; the stage demo uses 127.0.0.1 so venue Wi-Fi can't matter.
  *   labels   false = TEST_MODE_LABELS=off on Django and the web: no "Stripe test mode" / "test money" wording.
@@ -61,7 +84,7 @@ export function dotenvValues(names) {
  *            network drops). Nothing else in .env is used: texts, emails and Stripe stay local.
  *   backendEnv  extra settings for Django (the stage gives the check-in code longer than 60 s).
  *   texts    false = no texts at all, so every message goes by email (the stage's real-email mode).
- *   forwardEmail  { "demo@example.com": "real@inbox" }: those people's emails are also sent for real, through Resend
+ *   forwardEmail  { "demo@example.com": "real@inbox" } (or a function of the cast that returns it): those people's emails are also sent for real, through Resend
  *            with RESEND_API_KEY / RESEND_FROM from the repo .env (the sink sends them; Django keeps no real keys).
  */
 export async function bootRealStack({ log = console.log, host = lanAddress(), labels = true, liveAI = false, backendEnv: extra = {},
@@ -70,6 +93,7 @@ export async function bootRealStack({ log = console.log, host = lanAddress(), la
   const scratch = mkdtempSync(path.join(os.tmpdir(), "oneaway-real-"));
   const [sinkPort, stripePort, backendPort, webPort] = [await freePort(), await freePort(), await freePort(), await freePort()];
   const children = [];
+  let cast = null;
   const close = () => {
     for (const child of children) { try { process.kill(-child.pid, "SIGTERM"); } catch { /* already gone */ } }
     try { rmSync(scratch, { recursive: true, force: true }); } catch { /* best effort */ }
@@ -113,8 +137,9 @@ export async function bootRealStack({ log = console.log, host = lanAddress(), la
     log("backend: migrate and seed the test people");
     run("uv", ["run", "python", "manage.py", "migrate", "--noinput"], { cwd: backendDir, env: backendEnv });
     run("uv", ["run", "python", "manage.py", "seed_demo"], { cwd: backendDir, env: backendEnv });
+    cast = readCast(backendDir, backendEnv);
 
-    const forwarding = Object.entries(forwardEmail);
+    const forwarding = Object.entries(typeof forwardEmail === "function" ? forwardEmail(cast) : forwardEmail);
     const resend = forwarding.length ? dotenvValues(["RESEND_API_KEY", "RESEND_FROM"]) : {};
     const sinkEnv = forwarding.length
       ? { ...process.env, FORWARD_EMAIL_MAP: forwarding.map(([demo, real]) => `${demo}=${real}`).join(","),
@@ -143,7 +168,7 @@ export async function bootRealStack({ log = console.log, host = lanAddress(), la
     close();
     throw new Error(`${error.message}\n${logs.join("").slice(-3000)}`);
   }
-  return { webOrigin: `http://${host}:${webPort}`, backend: `http://127.0.0.1:${backendPort}`, sink: `http://127.0.0.1:${sinkPort}`, logs, close };
+  return { cast, webOrigin: `http://${host}:${webPort}`, backend: `http://127.0.0.1:${backendPort}`, sink: `http://127.0.0.1:${sinkPort}`, logs, close };
 }
 
 /** Every message the sink was handed, oldest first: { id, channel, to, subject, text }. */
