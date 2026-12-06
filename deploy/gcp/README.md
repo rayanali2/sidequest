@@ -32,6 +32,17 @@ make deploy-webhook   # once (or after the IP changes): Stripe sandbox webhooks 
 
 The env files are root-owned and readable only by the `oneaway` service user (`/etc/oneaway/*.env`, mode 640).
 
+## Texts (Twilio)
+
+The server texts the Scout and Helper links when `.env` has a Twilio number. Once the Twilio account has a balance:
+
+```
+make twilio-check                 # balance, numbers the account owns, whether TWILIO_FROM is one of them
+make twilio-check BUY=437         # buy one Toronto SMS number (skipped if the account already owns one)
+```
+
+Then set `TWILIO_FROM=<that number>` and `TWILIO_VERIFIED_NUMBERS=*` (a paid account can text anyone; on a trial, list the verified numbers instead) in `.env`, run `make twilio-check TO=<your phone>` to get one test text, and `make deploy`. A Canadian number texting Canadian phones needs no US A2P 10DLC registration.
+
 ## iOS against the server
 
 Put the API in `ios/Config/Local.xcconfig` (git-ignored), then `make ios`:
