@@ -274,8 +274,10 @@ def vouch(
             took = f"{first_name(scout_name)} wrote their own vouch, replacing the AI stand-in's."
             take_over(quest, locked, took, step="SCOUT")
         # The Requester sees who is being asked as soon as the Scout vouches (Jimmy, Dec 5): name, title
-        # and company, never contact details. The vouch itself follows on route_accepted. helper_choice
-        # says whether the Scout took QuestMaster's suggestion or chose someone themselves (SID-122).
+        # and company, never contact details. The Scout's words go out with the invite (and again on
+        # route_accepted). helper_choice says whether the Scout took QuestMaster's suggestion or chose
+        # someone themselves (SID-122). The ranked list is those same public fields for the suggestions,
+        # so the run screen can light the near-misses.
         asked = contact.display_name or "someone they know"
         vouched = {
             "helper": {
@@ -285,6 +287,11 @@ def vouch(
             },
             "helper_choice": choice,
             "stand_in": stand_in,
+            "ranked": [
+                {"display_name": row["display_name"], "title": row["title"], "company": row["company"]}
+                for row in _suggestions(route)
+                if row.get("display_name")
+            ][:5],
         }
         if locked.status == Route.Status.PENDING:
             transition_route(
@@ -422,6 +429,7 @@ def forward(route: Route, *, channel: str, stand_in: bool = False) -> dict:
             "stand_in": stand_in,
             "sent_by": result.channel if sent else None,
             "message_id": (result.provider_id or None) if sent else None,
+            "vouch": (route.vouch or "").strip() or None,
         },
     )
     return {"status": "FORWARDED"}

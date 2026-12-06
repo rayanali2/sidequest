@@ -1,5 +1,5 @@
 {
-  "note": "Edit requester, contacts, scout_x_handle, and helper. Set photo to a path under web/public/people/ (empty draws a monogram). Adarsh has no photo yet (a monogram is drawn), and Rythm Panchal is an ordinary contact. The Samir Adeyemi and Helen Ward rows are placeholders. The network rows are other people Rayan knows (Nitya and Jay through Adarsh, Jack and Sammy through Jimmy Chung), so the agent ranks the Helper against them. First names and a plausible demo role, nothing else claimed.",
+  "note": "Edit requester, contacts, scout_x_handle, and helper. Set photo to a path under web/public/people/ (empty draws a monogram). Rythm Panchal is an ordinary contact. The Samir Adeyemi and Helen Ward rows are placeholders. The network rows are other people Rayan knows (Nitya and Jay through Adarsh, Jack and Sammy through Jimmy Chung), so the agent ranks the Helper against them. First names and a plausible demo role, nothing else claimed.",
   "requester": {
     "name": "Rayan",
     "photo": "/people/rayan.jpg"
@@ -21,7 +21,7 @@
       "profile_url": "",
       "channel": "sms",
       "x_handle": "adarsh",
-      "photo": ""
+      "photo": "/people/adarsh.jpg"
     },
     {
       "name": "Rythm Panchal",

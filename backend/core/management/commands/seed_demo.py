@@ -10,6 +10,7 @@ the Scout, Runbo Li (a CEO Adarsh knows) is the Helper. Facts about real people 
 
 from __future__ import annotations
 
+from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
@@ -29,6 +30,7 @@ ADARSH_CONTACTS = [
     {
         "display_name": "Runbo Li",
         "title": "CEO",
+        "company": "Magic Hour",
         "email": "runbo.demo@example.com",
         "phone": "+1 416 555 0101",
         "tags": ["founder", "ceo"],
@@ -64,7 +66,15 @@ ADARSH_CONTACTS = [
 ]
 
 
-# Rayan's own address book: an ordinary friend, not a OneAway user, so he is never a Scout.
+# The photographed network from the web demo. Example addresses cannot contact the real people.
+ADARSH_CONTACTS += [
+    {"display_name": "Nitya", "title": "Videographer", "email": "nitya.demo@example.com", "tags": ["video"]},
+    {"display_name": "Jay", "title": "Angel investor", "email": "jay.demo@example.com", "tags": ["investor"]},
+]
+JIMMY_CONTACTS = [
+    {"display_name": "Jack", "title": "Software engineer", "email": "jack.demo@example.com", "tags": ["engineering"]},
+    {"display_name": "Sammy", "title": "Product designer", "email": "sammy.demo@example.com", "tags": ["design"]},
+]
 RAYAN_CONTACTS = [{"display_name": "Rythm Panchal", "email": "rythm.demo@example.com", "tags": ["friend"]}]
 
 
@@ -82,7 +92,11 @@ class Command(BaseCommand):
 
         users = {}
         for username, fields in PEOPLE.items():
-            user, _ = User.objects.update_or_create(username=username, defaults={**fields, "is_test": True})
+            photo = {"demo_rayan": "rayan.jpg", "demo_adarsh": "adarsh.jpg", "demo_jimmy": "jimmy.jpg"}.get(username)
+            defaults = {**fields, "is_test": True}
+            if photo:
+                defaults["photo_url"] = f"{settings.PUBLIC_BASE_URL}/people/{photo}"
+            user, _ = User.objects.update_or_create(username=username, defaults=defaults)
             user.set_unusable_password()
             user.save(update_fields=["password"])
             users[username] = user
@@ -103,21 +117,14 @@ class Command(BaseCommand):
             scout=jimmy, requester=rayan, defaults={"routing_allowed": False, "mention_allowed": False}
         )
 
-        for row in ADARSH_CONTACTS:
-            fields = {k: v for k, v in row.items() if k != "display_name"}
-            fields["tags"] = sorted(set(fields.get("tags", [])) | {TEST_TAG})
-            fields["provenance"] = {key: "MANUAL" for key in fields if key not in ("tags",)}
-            Contact.objects.update_or_create(
-                owner=adarsh, display_name=row["display_name"], defaults={"source": Contact.Source.MANUAL, **fields}
-            )
-
-        for row in RAYAN_CONTACTS:
-            fields = {k: v for k, v in row.items() if k != "display_name"}
-            fields["tags"] = sorted(set(fields.get("tags", [])) | {TEST_TAG})
-            fields["provenance"] = {key: "MANUAL" for key in fields if key not in ("tags",)}
-            Contact.objects.update_or_create(
-                owner=rayan, display_name=row["display_name"], defaults={"source": Contact.Source.MANUAL, **fields}
-            )
+        for owner, contacts in ((adarsh, ADARSH_CONTACTS), (jimmy, JIMMY_CONTACTS), (rayan, RAYAN_CONTACTS)):
+            for row in contacts:
+                fields = {k: v for k, v in row.items() if k != "display_name"}
+                fields["tags"] = sorted(set(fields.get("tags", [])) | {TEST_TAG})
+                fields["provenance"] = {key: "MANUAL" for key in fields if key not in ("tags",)}
+                Contact.objects.update_or_create(
+                    owner=owner, display_name=row["display_name"], defaults={"source": Contact.Source.MANUAL, **fields}
+                )
 
         self.stdout.write(
             self.style.SUCCESS(

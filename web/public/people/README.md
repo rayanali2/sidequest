@@ -8,4 +8,4 @@ Every photo goes through the same treatment in the browser (`web/lib/people.ts`)
 - **Size.** 512px on the long side is plenty; keep files small.
 - **The crowd.** Everyone photographed here except the requester also sits in the field's crowd, out of focus and unnamed, and comes into focus if the agent names them. The other faces in the crowd are drawn, not photographed, and are nobody.
 
-Use photos you have the right to use, with the person's consent; nothing is fetched from the internet. The eight files here are the demo cast and people the requester knows. `jimmy.jpg` is Jimmy Chung, cropped square around his face from a team photo.
+Use photos you have the right to use, with the person's consent; nothing is fetched from the internet. The nine files here are the demo cast and people the requester knows. `adarsh.jpg` is Adarsh, cropped square from a portrait. `jimmy.jpg` is Jimmy Chung, cropped square around his face from a team photo.

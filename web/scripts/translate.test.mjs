@@ -24,6 +24,52 @@ test("the Helper is named from the Scout's vouch on", () => {
   const { frames } = run(untilAccepted().slice(0, 2));
   assert.equal(find(frames, "helpers").data.evidence.chosen.name, "Runbo Li");
   assert.equal(find(frames, "helpers").data.evidence.chosen.role, "CEO");
+  assert.equal(find(frames, "helpers").data.evidence.chosen.reason, "CEO at Magic Hour");
+});
+
+test("a scout reveal carries the real ranking and a photo file, not a ranking tally", () => {
+  const { frames } = run([
+    ev("scout_picked", {
+      reason: "2 contact(s) match the ask.",
+      scout: { display_name: "Adarsh", photo_url: "https://cdn.example/adarsh.jpg" },
+      ranked: [
+        { display_name: "Adarsh", reason: "2 contact(s) match the ask." },
+        { display_name: "Jimmy", reason: "Knows the room.", photo_url: "https://demo.example/people/jimmy.jpg?size=2" },
+      ],
+    }),
+  ]);
+  const evidence = find(frames, "scouts").data.evidence;
+  assert.equal(evidence.chosen.reason, "A friend who agreed to make introductions.");
+  assert.equal(evidence.chosen.photo, undefined);
+  assert.deepEqual(evidence.ranked, [{ name: "Jimmy", reason: "Knows the room.", photo: "jimmy.jpg" }]);
+});
+
+test("the Scout's words travel with the invite, and a stand-in is not marked as the Scout", () => {
+  const human = run([ev("scout_picked", { scout: { display_name: "Adarsh" } }), ev("route_vouched", { helper: { display_name: "Runbo Li", title: "CEO" } }), ev("invite_sent", { channel: "COPY", vouch: "I know Runbo Li. I can make this intro." })]);
+  assert.equal(find(human.frames, "invite").data.evidence.vouch, "I know Runbo Li. I can make this intro.");
+  assert.equal(find(human.frames, "invite").data.evidence.vouch_by, "scout");
+  const longLine = "a".repeat(280);
+  const long = run([ev("invite_sent", { channel: "COPY", vouch: longLine })]);
+  assert.equal(find(long.frames, "invite").data.evidence.vouch, longLine);
+  const stand = run([ev("invite_sent", { channel: "COPY", stand_in: true, vouch: "Happy to introduce them." })]);
+  assert.equal(find(stand.frames, "invite").data.evidence.vouch_by, undefined);
+});
+
+test("suggested Helpers light up beside the one who was picked, with no contact details", () => {
+  const { frames } = run([
+    ev("scout_picked", { scout: { display_name: "Adarsh" } }),
+    ev("route_vouched", {
+      helper: { display_name: "Runbo Li", title: "CEO", company: "Magic Hour" },
+      ranked: [
+        { display_name: "Runbo Li", title: "CEO", company: "Magic Hour" },
+        { display_name: "Nitya", title: "Videographer" },
+        { display_name: "hidden", email: "secret@example.com" },
+      ],
+    }),
+  ]);
+  const ranked = find(frames, "helpers").data.evidence.ranked;
+  assert.deepEqual(ranked, [{ name: "Nitya", role: "Videographer" }, { name: "hidden" }]);
+  assert.equal(JSON.stringify(ranked).includes("secret@example.com"), false);
 });
 
 test("a log from before names were sent still reads as 'Helper'", () => {
