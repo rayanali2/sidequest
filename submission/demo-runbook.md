@@ -1,4 +1,4 @@
-# OneAway — stage demo sofiaok
+# OneAway — stage demo runbook
 
 Goal: prove the trusted two-hop loop inside the pitch's 105-second demo window (0:50–2:35) without hiding what is live, recorded, simulated, or AI-answered. Never present a recorded, static, or test run as live.
 
@@ -111,7 +111,7 @@ Refresh Chrome. Re-open the simulators' inboxes by re-running `make stage-demo`.
 
 The whole closer is also automated headless: `cd web && npm run smoke:meet` (32 checks, about 2 minutes, no keys, on its own ports, a 390 px phone for the judge). Run it after any pull.
 
-The rest of this sofiaok is the agent stack in detail.
+The rest of this runbook is the agent stack in detail.
 
 ## Choose the run mode
 
