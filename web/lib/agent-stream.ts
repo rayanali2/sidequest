@@ -391,7 +391,7 @@ const follow = (existing: string): QuestEventSource => async function* (ask, sig
         : await fetch("/api/run", {
           method: "POST",
           headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-          body: JSON.stringify({ ask }),
+          body: JSON.stringify(runReward ? { ask, reward_cents: runReward } : { ask }),
           signal: combined,
         });
       if (!response.ok && !questId) {
@@ -472,6 +472,12 @@ export function onReroute(listener: ((scout: string) => void) | undefined) {
 let questIdListener: ((id: string) => void) | undefined;
 
 /** The run page learns the quest id from the stream so it can link the stage view. */
+/** The cash reward the Requester picked, sent with the next run (Django runs; the agent reads it from the ask). */
+let runReward: number | undefined;
+export function setRunReward(cents: number | undefined) {
+  runReward = cents;
+}
+
 export function onQuestId(listener: ((id: string) => void) | undefined) {
   questIdListener = listener;
 }

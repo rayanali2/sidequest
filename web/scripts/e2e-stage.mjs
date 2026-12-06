@@ -59,10 +59,15 @@ try {
   await requester.goto(origin + "/", { waitUntil: "domcontentloaded" });
   check("the page is told the labels are off", (await requester.locator("html").getAttribute("data-labels")) === "off");
   await requester.locator("#ask").fill("I want an intro to a CEO");
+  // The reward is Rayan's choice, with the split shown before Start.
+  const reward = requester.getByRole("group", { name: "Reward" });
+  await reward.getByRole("button", { name: "$100" }).click();
+  check("the split shows before Start", /\$100\.00: \$80\.00 to the Helper, \$20\.00 to the Scout/.test(await reward.innerText()), (await reward.innerText()).replace(/\s+/g, " "));
   await requester.getByRole("button", { name: "Start" }).click();
   const hold = requester.locator('aside[aria-label="Hold the reward"]');
   await hold.waitFor({ timeout: 120000 });
   const holdText = await read(requester, "hold panel");
+  check("the hold is for the $100 Rayan picked", /\$100\.00/.test(holdText));
   check("the hold panel has only the one-tap hold", !(await hold.getByRole("button", { name: /Enter a card|declined/ }).first().isVisible().catch(() => false)), holdText.replace(/\s+/g, " ").slice(0, 120));
   await hold.getByRole("button", { name: "Hold the reward" }).click();
   clock.lap("reward held");
@@ -126,6 +131,7 @@ try {
   }
   const receipt = await read(requester, "receipt");
   check("the receipt names Rythm and Runbo and Rythm's own vouch", receipt.includes("Rythm Panchal") && receipt.includes("Runbo Li") && receipt.includes(vouchWords));
+  check("the receipt splits the $100: $80 to Runbo, $20 to Rythm", /\$80\.00/.test(receipt) && /\$20\.00/.test(receipt));
   check("both people were paid by Stripe transfer", /Helper transfer\s*tr_/.test(receipt) && /Scout transfer\s*tr_/.test(receipt));
 
   // --- Nothing anyone read says it was test money. ---

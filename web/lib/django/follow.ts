@@ -121,13 +121,13 @@ function refusal(status: number, body: unknown, extra: Record<string, unknown> =
   return Response.json({ error: { code: error.code, message }, ...extra }, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-/** POST /api/run in django mode: create the quest, press the one button, and follow the timeline. */
-export async function startDjangoRun(ask: string, request: Request): Promise<Response> {
+/** POST /api/run in django mode: create the quest (with the reward the Requester picked), press the one button, and follow the timeline. */
+export async function startDjangoRun(ask: string, request: Request, rewardCents: number = demoReward.total): Promise<Response> {
   if (!ask) return new Response(null, { status: 400 });
   const who = await requesterHeaders();
   const client = djangoClient(who);
   const created = await client.POST("/api/quests", {
-    body: { ask, mode: "IRL", duration_minutes: 5, reward_type: "CASH", reward_cents: demoReward.total, currency: demoReward.currency },
+    body: { ask, mode: "IRL", duration_minutes: 5, reward_type: "CASH", reward_cents: rewardCents, currency: demoReward.currency },
     signal: request.signal,
   });
   if (!created.data) return refusal(created.response.status, created.error);

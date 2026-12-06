@@ -14,8 +14,9 @@ import { InviteQr } from "@/components/invite-qr";
 import { Masthead } from "@/components/masthead";
 import { NetworkField, type NetworkFieldApi } from "@/components/network-field";
 import { CancelQuest, HoldReward, RequesterCheckIn, ScoutHandoff } from "@/components/requester-actions";
+import { RewardPicker } from "@/components/reward-picker";
 import { StandIn } from "@/components/stand-in";
-import { HumanRunStopped, PaymentNeeded, RunRefused, onQuestId, onReroute, setConnectPatience, streamAgent, streamQuest } from "@/lib/agent-stream";
+import { HumanRunStopped, PaymentNeeded, RunRefused, onQuestId, onReroute, setConnectPatience, setRunReward, streamAgent, streamQuest } from "@/lib/agent-stream";
 import type { Actor, Beat, FieldInput } from "@/lib/field";
 import type { FacePerson } from "@/lib/people";
 import { armSound, holdWhileSpeaking, play as playCue, readMode, setSoundMode, type Cue, type SoundMode } from "@/lib/sound";
@@ -27,6 +28,7 @@ import {
   presetAsks,
   type DemoMode,
   demoLink,
+  demoReward,
   type QuestEvent,
   type QuestEventSource,
   type Resume,
@@ -59,6 +61,8 @@ export function QuestRun() {
   const [ask, setAsk] = useState("");
   const [submittedAsk, setSubmittedAsk] = useState("");
   const [status, setStatus] = useState<RunStatus>("ready");
+  // The cash reward picked before Start (Django runs): sent with the ask, held, then split 80/20.
+  const [rewardCents, setRewardCents] = useState<number>(demoReward.total);
   const [events, setEvents] = useState<QuestEvent[]>([]);
   const [focus, setFocus] = useState<{ who: "scout" | "helper"; candidate: Candidate } | null>(null);
   // True from the moment a person is named until the field lets go of them.
@@ -274,6 +278,7 @@ export function QuestRun() {
 
   async function run(text: string) {
     if (controller.current) return;
+    setRunReward(rewardCents);
     const request = cleanAsk(text) || sampleAsk;
     const runController = new AbortController();
     controller.current = runController;
@@ -506,6 +511,7 @@ export function QuestRun() {
               </button>
             ))}
           </div>
+          <RewardPicker cents={rewardCents} onChange={setRewardCents} disabled={running} />
         </section>
 
         <p className="sr-only" role="status">
