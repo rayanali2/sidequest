@@ -10,10 +10,10 @@ use Stripe test mode. Do not claim a transfer occurred unless its status confirm
 
 ### Before the table
 
-1. Jimmy deploys the merged commit with `make deploy REF=origin/main` from his authorized checkout.
-   Put `TEST_MODE_LABELS=off` in the env file that deploy reads (`.env` by default). The deploy copies
-   that name into the VM's `backend.env` and `web.env`; the web process does not read `secret.env`.
-   Put `DEMO_REQUESTER_SUB` and `DEMO_SCOUT_SUB` only in the VM's private `/etc/oneaway/secret.env`,
+1. Jimmy deploys the merged commit with `make deploy REF=origin/main` from his authorized checkout,
+   then runs `make deploy-labels LABELS=off`. That writes `/etc/oneaway/demo.env` and restarts both
+   services, and it survives later deploys. `LABELS=on` brings the wording back. Put
+   `DEMO_REQUESTER_SUB` and `DEMO_SCOUT_SUB` only in the VM's private `/etc/oneaway/secret.env`,
    as the Supabase subject IDs of two dedicated accounts. Deploy does not overwrite `secret.env`.
    Never put those values in git or terminal output.
 2. Sign in once with each dedicated account so Django creates its user. On the VM, run the reset below.
