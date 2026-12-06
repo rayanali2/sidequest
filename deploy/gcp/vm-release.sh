@@ -11,7 +11,13 @@ rm -rf /opt/oneaway/incoming
 
 cd "$APP/backend"
 as_app uv sync --frozen --no-dev --quiet
-set -a; . /etc/oneaway/backend.env; . /etc/oneaway/secret.env; set +a
+# Read the env files the way systemd does (KEY=value per line), not as shell: values like "Name <a@b>" stay intact.
+for f in /etc/oneaway/backend.env /etc/oneaway/secret.env /etc/oneaway/stripe.env; do
+  [ -f "$f" ] || continue
+  while IFS= read -r line; do
+    [[ $line =~ ^[A-Z][A-Z0-9_]*= ]] && export "$line"
+  done < "$f"
+done
 as_app .venv/bin/python manage.py migrate --noinput | tail -1
 
 cd "$APP/web"
