@@ -40,7 +40,7 @@ elif [ "$auth" != live ]; then
 fi
 xcodebuild build -quiet -project "$root/ios/OneAway.xcodeproj" -scheme OneAway -configuration Debug \
   -destination "id=$udid" -derivedDataPath "$build" CODE_SIGNING_ALLOWED=NO \
-  API_BASE_URL="$api" TEST_MODE_LABELS="$labels" "${extra[@]}"
+  API_BASE_URL="$api" TEST_MODE_LABELS="$labels" ${extra[@]+"${extra[@]}"}
 
 if [ "$auth" = live ]; then
   plist="$build/Build/Products/Debug-iphonesimulator/OneAway.app/Info.plist"
@@ -56,5 +56,5 @@ xcrun simctl boot "$udid" 2>/dev/null || true
 open -a /Applications/Xcode.app/Contents/Applications/DeviceHub.app 2>/dev/null || open -a Simulator 2>/dev/null || true
 xcrun simctl install "$udid" "$build/Build/Products/Debug-iphonesimulator/OneAway.app"
 xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
-xcrun simctl launch "$udid" "$bundle" "${launch_args[@]}" >/dev/null
+xcrun simctl launch "$udid" "$bundle" ${launch_args[@]+"${launch_args[@]}"} >/dev/null
 echo "OneAway is open in $sim using $api ($auth authentication)"
