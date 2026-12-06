@@ -21,7 +21,7 @@ HealthResponse = inline_serializer(
 @authentication_classes([])
 @permission_classes([AllowAny])
 def health(request: Request) -> Response:
-    """Liveness + database check for docker compose and the demo sofiaok."""
+    """Liveness + database check for docker compose and the demo runbook."""
     try:
         with connection.cursor() as cursor:
             cursor.execute("SELECT 1")

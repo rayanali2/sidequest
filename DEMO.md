@@ -2,7 +2,7 @@
 
 The whole loop on one Mac, by hand: Emma asks in the **iOS app**, Liam (the Scout) and Sofia (the Helper) answer on the **web**, like they would on their phones. Nothing reaches a real person or service: texts and emails land in a local outbox, Stripe is a local stand-in, the database is a scratch copy with seeded test people, and every AI step uses its rule (no model).
 
-**For the stage, see [Stage: three people on one screen](#stage-three-people-on-one-screen) below.** The agent-stack demo in `submission/demo-sofiaok.md` is the fallback. For a run with real phones, real texts and the Stripe sandbox, see `submission/real-run.md`.
+**For the stage, see [Stage: three people on one screen](#stage-three-people-on-one-screen) below.** The agent-stack demo in `submission/demo-runbook.md` is the fallback. For a run with real phones, real texts and the Stripe sandbox, see `submission/real-run.md`.
 
 ## Who uses what
 
@@ -153,4 +153,4 @@ Don't tap **Not now** or **Cancel quest**: they cancel the quest.
 - `cd web && npm run e2e:stage-ios` runs the Helper's side of the iOS stage headless: the QR page, then a phone-sized browser opening that link on the Wi-Fi address and checking in.
 - `cd web && npm run e2e:stage` runs the rest of the flow headless (with the web as the Requester), and checks that no page and no message mentions test money and that each inbox shows only its person's messages.
 
-**If something breaks:** fall back to the agent-stack demo in `submission/demo-sofiaok.md`.
+**If something breaks:** fall back to the agent-stack demo in `submission/demo-runbook.md`.
