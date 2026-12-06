@@ -14,33 +14,28 @@ final class StageTests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = ["--test-persona"]
         app.launch()
-        XCTAssertTrue(app.navigationBars.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Hi, '")).firstMatch
-            .waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["Account"].waitForExistence(timeout: 15))
     }
 
     func testRayanPicksTheRewardAndHoldsItWithNoTestModeWording() throws {
-        app.buttons["New quest"].firstMatch.tap()
-        let ask = app.textFields.firstMatch
-        XCTAssertTrue(ask.waitForExistence(timeout: 5))
-        ask.tap()
-        ask.typeText("I want an intro to a CEO")
-        app.buttons["Cash"].tap()
-        let amount = app.textFields["20"]
-        amount.tap()
-        amount.typeText("100")
+        app.compose("I want an intro to a CEO", cash: "100")
         // The split before the button, in plain words.
         XCTAssertTrue(app.staticTexts["$100.00 CAD → $80.00 CAD Helper / $20.00 CAD Scout"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Released only when you both confirm it happened."].exists)
         assertNoTestWording()
+        app.buttons["Done"].tap()
 
         app.buttons["Find my person"].tap()
         // One tap holds the reward; Stripe's own card form isn't offered on the stage's local stand-in.
         let hold = app.buttons["Hold $100.00 CAD"]
         XCTAssertTrue(hold.waitForExistence(timeout: 20))
         XCTAssertFalse(app.buttons["Enter a card"].exists)
+        XCTAssertFalse(app.buttons["Use Stripe's test card"].exists)
         assertNoTestWording()
         hold.tap()
-        XCTAssertTrue(app.staticTexts["Sent to the Scout"].waitForExistence(timeout: 40))
+        let headline = app.staticTexts["quest-headline"]
+        let asking = NSPredicate(format: "label BEGINSWITH 'Asking'")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: asking, object: headline)], timeout: 40), .completed)
         assertNoTestWording()
     }
 

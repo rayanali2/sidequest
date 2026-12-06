@@ -140,7 +140,7 @@ The run (left to right: ${RAYAN.name} simulator, ${scout.name} simulator, ${help
   0. The web demo has just played. Switch to the simulators (DeviceHub); the QR window waits behind them.
   Setup beat. ${scout.name}: tap "Your OneAway setup": his contacts (${helper.name} among them), "Let ${RAYAN.name}'s quests come
      to me" on, payouts connected. Then Safari's back arrow to his messages.
-  1. ${RAYAN.name}: New quest. Type "I want an intro to a CEO", Cash, 100 (the split shows), Find my person.
+  1. ${RAYAN.name}: Type "I want an intro to a CEO" on the line, "Add a reward or a time", Cash, 100 (the split shows), Done, then the arrow (Find my person).
      Then "Hold $100.00 CAD".
   2. ${scout.name}: his email arrives. Open Scout link, ${helper.name} is picked, write one line, Vouch, Send it for me.
   3. ${helper.name}: the QR window now shows his link. Scan it with the real iPhone: Yes, I'll help.
@@ -166,7 +166,7 @@ The run (three phones: ${RAYAN.name} left, ${SCOUT.name} middle, ${HELPER.name} 
      don't type in it. Then switch to the three phones (DeviceHub).
   Setup beat. ${SCOUT.name}: tap "Your OneAway setup": his contacts (${HELPER.name} among them), "Let ${RAYAN.name}'s quests come
      to me" on, payouts connected. Then Safari's back arrow to his messages.
-  1. ${RAYAN.name}: New quest. Type "I want an intro to a CEO", Cash, 100 (the split shows), Find my person.
+  1. ${RAYAN.name}: Type "I want an intro to a CEO" on the line, "Add a reward or a time", Cash, 100 (the split shows), Done, then the arrow (Find my person).
      Then "Hold $100.00 CAD". (Live AI: about 8 s while the agent picks ${SCOUT.name}, then ${HELPER.name}.)
   2. ${SCOUT.name}: his email arrives. Open Scout link, ${HELPER.name} is picked, write one line, Vouch, Send it for me.
   3. ${HELPER.name}: the text arrives. Open Helper link, Yes, I'll help.
