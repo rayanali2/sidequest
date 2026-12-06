@@ -124,7 +124,7 @@ Arrange the windows once: Emma left, Liam middle, Sofia right. Then:
 | -- | -- | -- | -- |
 | 0 | Presenter | Open on the website, full screen if you like. Don't type in it. Then switch to the three phones | "You're closer than you think." and the field of faces |
 | Setup | Liam | **Your OneAway setup** (top of his messages), scroll, then Safari's back arrow | Why he can be asked and where Sofia comes from: his own contacts (Sofia among them), "Let Emma's quests come to me" switched on, payouts connected |
-| 1 | Emma | **New quest**, type `I want an intro to a CEO`, **Cash**, `100` | The split before the button: $100.00 → $80.00 Helper / $20.00 Scout |
+| 1 | Emma | Type `I want an intro to a CEO` on the line, **Add a reward or a time**, **Cash**, `100`, **Done** | The split before the button: $100.00 → $80.00 Helper / $20.00 Scout |
 | 2 | Emma | **Find my person**, then **Hold $100.00 CAD** | The money held before anyone is asked. With live AI, about 8 s while the agent picks Liam, then Sofia, on the live timeline |
 | 3 | Liam | His email arrives: **Open Scout link** | Sofia picked first, from his own contacts |
 | 4 | Liam | Type one line of vouch, **Vouch**, then **Send it for me** | His words; "Sent". Emma's timeline: Liam vouched for Sofia |
