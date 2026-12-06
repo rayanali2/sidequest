@@ -9,8 +9,11 @@
 // Stripe is the local stand-in, and the people are the seeded test personas. The "Stripe test mode" / "test money"
 // wording is off (TEST_MODE_LABELS=off) in the app, the web and every message: everyone on screen is us. The
 // ranking agent uses the model key in .env; without it, or offline, each AI step falls back to its rule.
+// The website opens last, in its own window, as the pitch's opening shot; then the presenter switches to the phones.
 // Ctrl-C stops everything (the simulators stay open).
 import { spawnSync } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { bootRealStack, repoRoot } from "./real-run-lib.mjs";
 
@@ -22,8 +25,15 @@ const PEOPLE = [
 const DEVICEHUB = "/Applications/Xcode.app/Contents/Applications/DeviceHub.app";
 const liveAI = process.env.STAGE_AI !== "rules";
 
+// The opening website runs as its own Chrome instance with a throwaway profile, so closing it leaves the
+// presenter's own Chrome alone.
+const profile = mkdtempSync(path.join(os.tmpdir(), "oneaway-stage-chrome-"));
 const stack = await bootRealStack({ host: "127.0.0.1", labels: false, liveAI });
-const stop = () => { stack.close(); process.exit(0); };
+const stop = () => {
+  spawnSync("pkill", ["-f", `--user-data-dir=${profile}`]);
+  stack.close();
+  process.exit(0);
+};
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
 
@@ -56,8 +66,14 @@ for (const person of PEOPLE) {
   spawnSync("xcrun", ["simctl", "openurl", id, inbox]);
 }
 
+// The opening shot: the website ("You're closer than you think"), in front, no address bar. Don't type in it:
+// the quest is asked from Rayan's app.
+spawnSync("open", ["-na", "Google Chrome", "--args", `--user-data-dir=${profile}`, "--no-first-run",
+  "--no-default-browser-check", `--app=${stack.webOrigin}/`, "--window-position=0,0", "--window-size=1440,900"]);
+
 console.log(`
 OneAway stage demo ${liveAI ? "(live AI ranking)" : "(rules, no model)"}
+  Opening shot       the website ${stack.webOrigin}/ in its own window (in front)
   Rayan (Requester)  ${appOk ? "iOS app on the iPhone 17e simulator, signed in as Rayan" : "THE APP DIDN'T BUILD: see above"}
 ${inboxes.map((p) => `  ${(p.name + " (" + p.role + ")").padEnd(17)}  ${p.ok ? p.device + " simulator" : "NO " + p.device + " simulator: open in a browser"}  ${p.inbox}`).join("\n")}
   Rythm's payouts    ${payouts.status === "READY" ? "connected" : `not connected (${payouts.status})`}
@@ -65,6 +81,8 @@ ${inboxes.map((p) => `  ${(p.name + " (" + p.role + ")").padEnd(17)}  ${p.ok ? p
   backend            ${stack.backend}
 
 The run (three phones: Rayan left, Rythm middle, Runbo right)
+  0. Open on the website ("You're closer than you think."). Full screen it if you like (green button);
+     don't type in it. Then switch to the three phones (DeviceHub).
   1. Rayan: New quest. Type "I want an intro to a CEO", Cash, 100 (the split shows), Find my person.
      Then "Hold $100.00 CAD". (Live AI: about 8 s while the agent picks Rythm, then Runbo.)
   2. Rythm: her email arrives. Open Scout link, Runbo is picked, write one line, Vouch, Send it for me.

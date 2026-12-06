@@ -105,6 +105,7 @@ make stage-demo        # STAGE_AI=rules make stage-demo for no model at all
 
 | On screen | Who | What it is |
 | -- | -- | -- |
+| Opening shot | | the website ("You're closer than you think."), in its own window, in front |
 | Left | **Rayan**, the Requester | the **iOS app** on the iPhone 17e simulator, signed in as Rayan |
 | Middle | **Rythm**, the Scout | iPhone 17 simulator: her inbox, then her Scout page |
 | Right | **Runbo**, the Helper | iPhone Air simulator: his inbox, then his Helper page |
@@ -121,6 +122,7 @@ Arrange the windows once: Rayan left, Rythm middle, Runbo right. Then:
 
 | # | Who | Tap | The room sees |
 | -- | -- | -- | -- |
+| 0 | Presenter | Open on the website, full screen if you like. Don't type in it. Then switch to the three phones | "You're closer than you think." and the field of faces |
 | 1 | Rayan | **New quest**, type `I want an intro to a CEO`, **Cash**, `100` | The split before the button: $100.00 → $80.00 Helper / $20.00 Scout |
 | 2 | Rayan | **Find my person**, then **Hold $100.00 CAD** | The money held before anyone is asked. With live AI, about 8 s while the agent picks Rythm, then Runbo, on the live timeline |
 | 3 | Rythm | Her email arrives: **Open Scout link** | Runbo picked first, from her own contacts |
