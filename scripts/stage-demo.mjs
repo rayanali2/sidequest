@@ -29,13 +29,13 @@ const liveAI = process.env.STAGE_AI !== "rules";
 // presenter's own Chrome alone.
 const profile = mkdtempSync(path.join(os.tmpdir(), "oneaway-stage-chrome-"));
 // The check-in PIN lasts 5 minutes here, not 60 s: on stage someone reads it out and types it on another phone.
-// Real email (STAGE_SCOUT_EMAIL / STAGE_HELPER_EMAIL in the repo .env, git-ignored): Liam's and Sofia's emails are also
-// sent for real, through Resend, to inboxes you read in Gmail on their phones; no texts, so Sofia's invite is an email
+// Real email (STAGE_SCOUT_EMAIL / STAGE_HELPER_EMAIL in the repo .env, git-ignored): Adarsh's and Runbo's emails are also
+// sent for real, through Resend, to inboxes you read in Gmail on their phones; no texts, so Runbo's invite is an email
 // too. Needs the internet. STAGE_EMAIL=local, or no addresses, keeps every message in the local outbox.
 const real = dotenvValues(["STAGE_SCOUT_EMAIL", "STAGE_HELPER_EMAIL"]);
 const realEmail = process.env.STAGE_EMAIL !== "local" && Boolean(real.STAGE_SCOUT_EMAIL && real.STAGE_HELPER_EMAIL);
-const inboxFor = { Liam: real.STAGE_SCOUT_EMAIL, Sofia: real.STAGE_HELPER_EMAIL };
-const forwardEmail = realEmail ? { "liam.demo@example.com": real.STAGE_SCOUT_EMAIL, "sofia.demo@example.com": real.STAGE_HELPER_EMAIL } : {};
+const inboxFor = { Adarsh: real.STAGE_SCOUT_EMAIL, Runbo: real.STAGE_HELPER_EMAIL };
+const forwardEmail = realEmail ? { "adarsh.demo@example.com": real.STAGE_SCOUT_EMAIL, "runbo.demo@example.com": real.STAGE_HELPER_EMAIL } : {};
 const stack = await bootRealStack({ host: "127.0.0.1", labels: false, liveAI, backendEnv: { CHECKIN_CODE_TTL_SECONDS: "300" },
   texts: !realEmail, forwardEmail });
 const stop = () => {
@@ -85,7 +85,7 @@ spawnSync("open", ["-na", "Google Chrome", "--args", `--user-data-dir=${profile}
   "--no-default-browser-check", `--app=${stack.webOrigin}/`, "--window-position=0,0", "--window-size=1440,900"]);
 
 console.log(`
-OneAway stage demo ${liveAI ? "(live AI ranking)" : "(rules, no model)"}, ${realEmail ? "REAL email to Liam's and Sofia's Gmail" : "messages in the local outbox"}
+OneAway stage demo ${liveAI ? "(live AI ranking)" : "(rules, no model)"}, ${realEmail ? "REAL email to Adarsh's and Runbo's Gmail" : "messages in the local outbox"}
   Opening shot       the website ${stack.webOrigin}/ in its own window (in front)
   Rayan (Requester)  ${appOk ? "iOS app on the iPhone 17e simulator, signed in as Rayan" : "THE APP DIDN'T BUILD: see above"}
 ${inboxes.map((p) => `  ${(p.name + " (" + p.role + ")").padEnd(17)}  ${p.ok ? p.device + " simulator" : "NO " + p.device + " simulator: open in a browser"}  ${p.inbox}`).join("\n")}
