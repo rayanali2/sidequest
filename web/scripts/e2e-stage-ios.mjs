@@ -28,8 +28,9 @@ try {
   const web = new URL(stack.webOrigin).port;
   reach = await publicOrigin(web, { env: { STAGE_TUNNEL: "off" } });
   check("with no tunnel the phone is sent to the Wi-Fi address", reach.kind === "wifi" && reach.origin.endsWith(`:${web}`) && !reach.origin.includes("127.0.0.1") || reach.origin.startsWith("http://127.0.0.1"), reach.origin);
-  const helperTo = ["+14165550101", "sofia.demo@example.com"];
-  shown = await startConsole({ outbox: () => outbox(stack.sink), name: "Sofia", to: helperTo, origin: reach.origin });
+  const { requester: who, scout: scoutPerson, helper: helperPerson } = stack.cast;  // read from the seed
+  const helperTo = [helperPerson.phone, helperPerson.email].filter(Boolean);
+  shown = await startConsole({ outbox: () => outbox(stack.sink), name: helperPerson.first, to: helperTo, origin: reach.origin });
 
   browser = await launch();
   const requester = await (await browser.newContext(laptop)).newPage();
@@ -39,7 +40,7 @@ try {
   await console_.goto(shown.url, { waitUntil: "domcontentloaded" });
   check("before the Scout sends, the console waits", await console_.getByText("Waiting for the text").isVisible());
 
-  await scout.goto(`${stack.sink}/outbox?to=${encodeURIComponent("liam.demo@example.com")}&name=Liam`, { waitUntil: "domcontentloaded" });
+  await scout.goto(`${stack.sink}/outbox?to=${encodeURIComponent(scoutPerson.email)}&name=${scoutPerson.first}`, { waitUntil: "domcontentloaded" });
   await requester.goto(stack.webOrigin + "/", { waitUntil: "networkidle" });
   await requester.locator("#ask").fill("I want an intro to a CEO");
   await requester.getByRole("group", { name: "Reward" }).getByRole("button", { name: "$100" }).click();
@@ -53,7 +54,7 @@ try {
   await openScout.waitFor({ timeout: 60000 });
   await openScout.tap();
   await scout.locator("#vouch").waitFor({ timeout: 30000 });
-  await scout.locator("#vouch").fill("Sofia is the person for this, and she will make time for you.");
+  await scout.locator("#vouch").fill(`${helperPerson.first} is the person for this, and will make time for you.`);
   await scout.getByRole("button", { name: /^Vouch/ }).tap();
   await scout.getByRole("button", { name: /Send it for me/ }).tap();
   await scout.getByRole("button", { name: /^Sent/ }).waitFor({ timeout: 30000 });
@@ -86,7 +87,8 @@ try {
   check("nothing on the phone says test money", !TEST_WORDS.test(thanks));
   await requester.getByRole("link", { name: /Receipt/ }).click();
   await requester.waitForURL(/\/receipt/);
-  check("the Requester's receipt is reached", (await requester.locator("body").innerText()).includes("$100.00"));
+  const receipt = await requester.locator("body").innerText();
+  check("the Requester's receipt names the Scout and the Helper from the seed", receipt.includes(scoutPerson.name) && receipt.includes(helperPerson.name) && receipt.includes("$100.00"), `${who.first} -> ${scoutPerson.first} -> ${helperPerson.first}`);
   clock.lap("checked in and confirmed on the phone");
 
   console.log("\ntimings:\n" + table(clock.laps));

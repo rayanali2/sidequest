@@ -258,13 +258,13 @@ The cast also holds Jay (angel investor, Liam's network) and Jack (software engi
 
 ## iOS stage: the three screens after the web demo
 
-The web demo plays first (the agent stack above: the CEO preset on the laptop). Then the room sees the same ask as three real phones: **simulator 1** is the Requester's iOS app (Emma here), **simulator 2** is the Scout's phone (Liam Patel here), and **a real iPhone** in a person's hand is the Helper (Sofia Reyes here). The names are the seed's; whoever the cast is when you run it, the launcher prints them. This extends Jimmy's `make stage-demo` (#95, with #98's iMessage-style texts and the 5-minute check-in code); that command and its behavior are unchanged.
+The web demo plays first (the agent stack above: the CEO preset on the laptop). Then the room sees the same ask as three real phones: **simulator 1** is Rayan's iOS app (the Requester), **simulator 2** is Adarsh's phone (the Scout, a software engineer at Magic Hour), and **a real iPhone** in a person's hand is Runbo (the Helper, CEO of Magic Hour). The launcher reads the three names from the seeded database, not from a list in the code, and prints them in its summary; if the seed has not been switched to this cast yet it prints the seed's names, and the steps are the same. This extends Jimmy's `make stage-demo` (#95, with #98's iMessage-style texts and the 5-minute check-in code); that command and its behavior are unchanged.
 
 ```sh
 make stage-demo-ios        # STAGE_AI=rules for no model; the first run builds the app (a minute)
 ```
 
-What it does that `make stage-demo` does not: the Helper has **no simulator**. A text cannot reach a real phone without Twilio, so the laptop opens a window with the Helper's name and a QR. It waits until the Scout sends, then shows the Helper's link as a QR on an address the phone can open, and prints the same QR in the terminal. Everything else (Django on 127.0.0.1, Stripe stand-in, labels off, the Scout's inbox on a simulator) is the stage demo.
+What it does that `make stage-demo` does not: Runbo has **no simulator**. A text cannot reach a real phone without Twilio, so the laptop opens a window with Runbo's name and a QR. It waits until the Scout sends, then shows Runbo's link as a QR on an address the phone can open, and prints the same QR in the terminal. Everything else (Django on 127.0.0.1, Stripe stand-in, labels off, the Scout's inbox on a simulator) is the stage demo.
 
 **Where the phone reaches the laptop** (the summary prints which one it chose):
 
@@ -289,15 +289,15 @@ What it does that `make stage-demo` does not: the Helper has **no simulator**. A
 | # | Who | Do | The room sees |
 |---|---|---|---|
 | 0 | Presenter | The web demo has just played. Switch to the two simulators | |
-| Setup | Scout (simulator 2) | **Your OneAway setup**: his contacts, "Let Emma's quests come to me" on, payouts connected, then Safari's back arrow | Why he can be asked |
-| 1 | Requester (simulator 1) | **New quest**, `I want an intro to a CEO`, **Cash**, `100`, **Find my person**, **Hold $100.00 CAD** | The split, then the hold |
-| 2 | Scout | His email arrives in his inbox: **Open Scout link**, one line, **Vouch**, **Send it for me** | His words; the Helper picked from his own contacts |
-| 3 | Helper (real phone) | The laptop's QR window turns from "Waiting for the text" to the QR. Scan it with the camera, **Yes, I'll help** | The link arrives the way a text would; Requester's timeline moves |
-| 4 | Requester, then Helper | **Show check-in code**; the Helper types the PIN on the phone, **Check in** (the code lasts 5 minutes) | They met |
+| Setup | Adarsh (simulator 2) | **Your OneAway setup**: his contacts, "Let Rayan's quests come to me" on, payouts connected, then Safari's back arrow | Why he can be asked |
+| 1 | Rayan (simulator 1) | **New quest**, `I want an intro to a CEO`, **Cash**, `100`, **Find my person**, **Hold $100.00 CAD** | The split, then the hold |
+| 2 | Adarsh | His email arrives in his inbox: **Open Scout link**, one line, **Vouch**, **Send it for me** | His words; Runbo picked from his own contacts |
+| 3 | Runbo (real phone) | The laptop's QR window turns from "Waiting for the text" to the QR. Scan it with the camera, **Yes, I'll help** | The link arrives the way a text would; Rayan's timeline moves |
+| 4 | Rayan, then Runbo | **Show check-in code**; Runbo types the PIN on the phone, **Check in** (the code lasts 5 minutes) | They met |
 | 5 | Both | **It happened** in the app and on the phone: **Thank you.** | Completed |
-| 6 | Requester | **Receipt** | Requester, Scout, Helper, his words, the 80/20 split |
+| 6 | Rayan | **Receipt** | Rayan, Adarsh, Runbo, Adarsh's words, the 80/20 split |
 
-Do not tap **Not now** or **Cancel quest**. Do not tap **Claim your reward** on the real phone: Stripe's stand-in lives at 127.0.0.1 on the laptop, which the phone cannot reach, and the page only leaves for Stripe's own domain or localhost. The Helper's share stays unclaimed; the receipt shows the split. Say that in the beat after.
+Do not tap **Not now** or **Cancel quest**. Runbo does not tap **Claim your reward** on the real phone: Stripe's stand-in lives at 127.0.0.1 on the laptop, which the phone cannot reach, and the page only leaves for Stripe's own domain or localhost. Runbo's share stays unclaimed; the receipt shows the split. Say that in the beat after.
 
 **Say out loud.** "That was a real phone in a real hand. The other two are simulators on this laptop, and the ranking agent, the link, the PIN and the 80/20 split are the product. The money is Stripe test money." The screens carry no test-money labels, so the honesty is spoken.
 
@@ -305,12 +305,12 @@ Do not tap **Not now** or **Cancel quest**. Do not tap **Claim your reward** on 
 
 ### If it goes wrong
 
-1. **The QR window stays on "Waiting for the text".** The Scout has not sent yet, or sent from an old run. Check `http://127.0.0.1:<outbox port>/outbox` (printed in the summary) for a message to the Helper.
+1. **The QR window stays on "Waiting for the text".** Adarsh has not sent yet, or sent from an old run. Check `http://127.0.0.1:<outbox port>/outbox` (printed in the summary) for a message to Runbo.
 2. **The phone cannot open the link.** Wi-Fi mode: join the phone to the laptop's network, or a hotspot, and restart. Tunnel mode: restart `make stage-demo-ios` for a new address. Last resort: type the printed link into the phone's browser.
 3. **No real iPhone.** Open the same link in a Chrome window on the laptop and answer there; say it was the laptop.
 4. **The app did not build** ("THE APP DIDN'T BUILD" in the summary). Fix the build (see `ios/README.md`), or run the same segment with `make stage-demo`.
 
-**Checked** (see `test-evidence.md`, "iOS stage"): `cd web && npm run e2e:stage-ios` runs the Helper's side headless on the Wi-Fi address, not 127.0.0.1.
+**Checked** (see `test-evidence.md`, "iOS stage"): `cd web && npm run e2e:stage-ios` runs Runbo's side headless on the Wi-Fi address, not 127.0.0.1.
 
 ## One-command rehearsal test
 

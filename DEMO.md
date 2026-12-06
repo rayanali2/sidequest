@@ -146,11 +146,11 @@ Don't tap **Not now** or **Cancel quest**: they cancel the quest.
 
 **Between runs:** Ctrl-C, then `make stage-demo` again for a clean database.
 
-**iOS stage, with a real iPhone as the Helper.** `make stage-demo-ios` is the same stack with two simulators (the Requester's app and the Scout's inbox) and no simulator for the Helper: no text can reach a real phone here, so a window on the laptop shows the Helper's link as a QR (also printed in the terminal) once the Scout sends. The phone opens it through a `cloudflared` tunnel if that is installed, else over the laptop's Wi-Fi; `STAGE_PUBLIC_ORIGIN=https://…` uses a tunnel you started, `STAGE_TUNNEL=off` skips the tunnel. The phone's run ends at "Thank you." (Stripe's stand-in is not reachable from a phone, so skip **Claim your reward**). The exact steps are in `submission/demo-runbook.md`, "iOS stage".
+**iOS stage, with a real iPhone as the Helper.** `make stage-demo-ios` is the same stack with two simulators (Rayan's app and Adarsh's inbox) and no simulator for Runbo: no text can reach a real phone here, so a window on the laptop shows Runbo's link as a QR (also printed in the terminal) once the Scout sends. The phone opens it through a `cloudflared` tunnel if that is installed, else over the laptop's Wi-Fi; `STAGE_PUBLIC_ORIGIN=https://…` uses a tunnel you started, `STAGE_TUNNEL=off` skips the tunnel. The three names are read from the seeded database. Runbo's phone ends at "Thank you." (Stripe's stand-in is not reachable from a phone, so skip **Claim your reward**). The exact steps are in `submission/demo-runbook.md`, "iOS stage".
 
 **Automated checks:**
 - `make ios-ui-stage` taps Emma's app with the labels off: the reward, the split, the one-tap hold, and the quest sent to the Scout, with no test-money wording.
-- `cd web && npm run e2e:stage-ios` runs the Helper's side of the iOS stage headless: the QR page, then a phone-sized browser opening that link on the Wi-Fi address and checking in.
+- `cd web && npm run e2e:stage-ios` runs Runbo's side of the iOS stage headless: the QR page, then a phone-sized browser opening that link on the Wi-Fi address and checking in.
 - `cd web && npm run e2e:stage` runs the rest of the flow headless (with the web as the Requester), and checks that no page and no message mentions test money and that each inbox shows only its person's messages.
 
 **If something breaks:** fall back to the agent-stack demo in `submission/demo-runbook.md`.
