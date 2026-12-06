@@ -22,8 +22,11 @@ struct SignInView: View {
 
                 VStack(alignment: .leading, spacing: 14) {
                     Text("You’re closer \(Text("than you think.").foregroundStyle(OA.accent))")
-                        .oaHeadline(43, lineHeight: 1.02, tracking: -0.024)
+                        .oaDisplay(46, relativeTo: .largeTitle)
                         .foregroundStyle(OA.foreground)
+                    Text("One ask, routed through a friend to the person who can help.")
+                        .font(.oaLG)
+                        .foregroundStyle(OA.muted)
                 }
                 .padding(.top, 72)
                 .padding(.bottom, 40)
@@ -44,6 +47,7 @@ struct SignInView: View {
         .scrollDismissesKeyboard(.interactively)
         .background(OABackdrop())
         .disabled(working)
+        .overlay { if working { ProgressView().tint(OA.muted) } }
     }
 
     private var emailPassword: some View {
@@ -55,12 +59,17 @@ struct SignInView: View {
                 .autocorrectionDisabled()
                 .textFieldStyle(.oa)
 
-            SecureField(creating ? "Password, at least \(Self.minimumPassword) characters" : "Password", text: $password)
+            SecureField("Password", text: $password)
                 .textContentType(creating ? .newPassword : .password)
-                .accessibilityIdentifier("Password")
                 .textFieldStyle(.oa)
 
-            Button(working ? (creating ? "Creating account" : "Signing in") : (creating ? "Create account" : "Sign in")) {
+            if creating {
+                Text("At least \(Self.minimumPassword) characters.")
+                    .font(.oaXS)
+                    .foregroundStyle(OA.quiet)
+            }
+
+            Button(creating ? "Create account" : "Sign in") {
                 let email = email.trimmed, password = password, creating = creating
                 attempt {
                     if creating {
@@ -91,9 +100,12 @@ struct SignInView: View {
                     attempt { await session.signInAsTestPersona() }
                 }
                 .buttonStyle(.oaPrimary)
+                Text("Test persona: a seeded account for trying this out, in Debug builds against a local backend. Real sign-in isn't set up in this build (no Supabase project in Config/Local.xcconfig).")
+                    .font(.oaXS)
+                    .foregroundStyle(OA.quiet)
             }
         } else {
-            Text("Sign-in isn't set up here.").font(.oaSM).foregroundStyle(OA.muted)
+            Text("Sign-in isn't set up in this build.").font(.oaSM).foregroundStyle(OA.muted)
         }
     }
 

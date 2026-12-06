@@ -22,63 +22,57 @@ struct RescheduleView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Spacer()
-                Button("Close") { dismiss() }.buttonStyle(.oaLink).frame(minHeight: 44)
-            }
-            Text("Move it.").oaHeadline(37, lineHeight: 1.02, tracking: -0.024).foregroundStyle(OA.foreground).padding(.top, 8)
-            VStack(spacing: 0) {
-                OARule()
-                row("From") { DatePicker("From", selection: $start, in: Date()...).labelsHidden() }
-                row("Until") { DatePicker("Until", selection: $end, in: start...).labelsHidden() }
-                if model.quest.mode == .remote {
-                    row("Call link") {
-                        TextField("https://", text: $callLink)
-                            .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                            .multilineTextAlignment(.trailing)
+        NavigationStack {
+            Form {
+                Section {
+                    DatePicker("From", selection: $start, in: Date()...)
+                    DatePicker("Until", selection: $end, in: start...)
+                } header: {
+                    OAHeader("When")
+                }
+                .oaRow()
+                Section {
+                    if model.quest.mode == .remote {
+                        TextField("https://…", text: $callLink).keyboardType(.URL).textInputAutocapitalization(.never)
+                    } else {
+                        TextField("Place", text: $place)
                     }
-                } else {
-                    row("Place") { TextField("Place", text: $place).multilineTextAlignment(.trailing) }
+                } header: {
+                    OAHeader(model.quest.mode == .remote ? "Call link" : "Where")
+                }
+                .oaRow()
+                if let problem = model.problem {
+                    Section { Text(problem).font(.oaSM).foregroundStyle(OA.warn) }.oaRow()
+                }
+                if model.status == .accepted {
+                    Section {
+                        Text("\(model.quest.meetup?.helper.displayName ?? "The Helper") already said yes, so they'll be asked to accept the new time.")
+                            .font(.oaXS)
+                            .foregroundStyle(OA.quiet)
+                    }
+                    .oaBareRow()
                 }
             }
-            .padding(.top, 28)
-            if let problem = model.problem {
-                Text(problem).font(.oaSM).foregroundStyle(OA.warn).padding(.top, 16)
-            } else if model.status == .accepted {
-                Text("\(model.quest.meetup?.helper.displayName ?? "The Helper") will be asked to accept the new time.")
-                    .font(.oaXS).foregroundStyle(OA.quiet).padding(.top, 16)
-            }
-            Spacer()
-            Button("Save") {
-                Task {
-                    let remote = model.quest.mode == .remote
-                    let changes = Reschedule(
-                        windowStart: start, windowEnd: end,
-                        location: remote ? nil : place, callLink: remote ? callLink : nil
-                    )
-                    if await model.reschedule(changes) { dismiss() }
+            .oaList()
+            .navigationTitle("Reschedule")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() }.foregroundStyle(OA.muted) }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        Task {
+                            let remote = model.quest.mode == .remote
+                            let changes = Reschedule(
+                                windowStart: start, windowEnd: end,
+                                location: remote ? nil : place, callLink: remote ? callLink : nil
+                            )
+                            if await model.reschedule(changes) { dismiss() }
+                        }
+                    }
+                    .disabled(model.working)
                 }
             }
-            .buttonStyle(.oa(.primary, arrow: false))
-            .disabled(model.working)
         }
-        .padding(.horizontal, OA.gutter)
-        .padding(.bottom, 12)
-        .background(OABackdrop(glow: false))
-        .presentationBackground(OA.background)
         .oaChrome()
-    }
-
-    private func row<Value: View>(_ label: String, @ViewBuilder value: () -> Value) -> some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                Text(label).font(.oaSM).foregroundStyle(OA.muted)
-                Spacer(minLength: 12)
-                value().font(.oaSM).foregroundStyle(OA.foreground)
-            }
-            .frame(minHeight: 56)
-            OARule()
-        }
     }
 }

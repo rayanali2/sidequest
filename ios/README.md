@@ -1,6 +1,6 @@
 # OneAway iOS (Requester app)
 
-The SwiftUI app the Requester uses: sign in, invite and confirm friends, type the ask on one line, watch the route light up (you, the Scout, the Helper), show the check-in QR and PIN, confirm it happened, and read the receipt. It follows the web's composition (`submission/ios-alignment.md`): faces on a route, one serif line for the moment, one action at the thumb. The full log of what happened is behind "More" on the quest. Scouts and Helpers use the web.
+The SwiftUI app the Requester uses: sign in, invite and confirm friends, press the one button, watch the live timeline, show the check-in QR and PIN, confirm it happened, and read the receipt. Scouts and Helpers use the web.
 
 ## Layout
 
@@ -39,8 +39,8 @@ Edit `project.yml`, not the `.xcodeproj`, then run `make ios`. The generated pro
 
 With Stripe on, a cash quest asks for a card hold before anyone is asked. The quest screen offers two ways:
 
-- **Hold $20**: with the stage's labels off, one tap and the backend confirms Stripe's test Visa. With test-mode wording on, it opens Stripe's own card form (below), and a quiet link, "Use Stripe's test card", does the one-tap hold.
-- **Stripe's own card form** (PaymentSheet, `StripePaymentSheet` 26.16.1, pinned). Card details go to Stripe, never to OneAway; a bank check (3-D Secure) opens in the sheet and returns through `oneaway://stripe-redirect`. It needs `STRIPE_PUBLISHABLE_KEY` (a `pk_test_` key) on the backend, which hands it to the app with the PaymentIntent's client secret. Test card: 4242 4242 4242 4242, any future date, any CVC.
+- **Hold on Stripe's test card**: one tap, the backend confirms Stripe's test Visa. For the stage.
+- **Enter a card**: Stripe's own card form (PaymentSheet, `StripePaymentSheet` 26.16.1, pinned). Card details go to Stripe, never to OneAway; a bank check (3-D Secure) opens in the sheet and returns through `oneaway://stripe-redirect`. It needs `STRIPE_PUBLISHABLE_KEY` (a `pk_test_` key) on the backend, which hands it to the app with the PaymentIntent's client secret. Test card: 4242 4242 4242 4242, any future date, any CVC.
 
 ## Tests
 
@@ -53,9 +53,9 @@ make ios-ui-signin   # real taps through email + password sign-in; starts its ow
 
 `make ios-ui-signin` makes an account, signs out, tries the same address again and a wrong password, then signs back in, all against `scripts/fake-supabase.py`, never your real Supabase project. Any other test run skips it.
 
-`make ios-ui` taps everything the Requester does (the composer line and the reward sheet, the one action on the quest screen, check-in code, "It happened", receipt, friends) while the test plays the Scout and the Helper over the API. It skips itself when no local backend with seeded personas is running. `make ios-ui SHOTS=/some/folder` also saves a screenshot of each screen there (the committed ones in `web/screenshots/ios-*.png` are from an iPhone 16e, 390 pt wide: `make ios-ui SIM="iPhone 16e" SHOTS=...`; the sign-in one comes from `make ios-ui-signin SIM="iPhone 16e" SHOTS=...`).
+`make ios-ui` taps everything the Requester does (new quest, the one button, check-in code, "It happened", receipt, friends) while the test plays the Scout and the Helper over the API. It skips itself when no local backend with seeded personas is running. `make ios-ui SHOTS=/some/folder` also saves a screenshot of each screen there.
 
-Debug builds also take two launch arguments, used by the UI test and handy for screenshots: `--test-persona` signs straight in as the test persona, and `--open <link>` behaves as if that link had opened the app. The links the app understands are `oneaway://quest/<id>` (that quest's screen) and `oneaway://new` (the composer, focused). A link that arrives before sign-in is held until after it.
+Debug builds also take two launch arguments, used by the UI test and handy for screenshots: `--test-persona` signs straight in as the test persona, and `--open <link>` behaves as if that link had opened the app. The links the app understands are `oneaway://quest/<id>` (that quest's screen) and `oneaway://new` (a new quest). A link that arrives before sign-in is held until after it.
 
 The tests decode JSON files in `OneAwayKit/Tests/OneAwayKitTests/Fixtures`. Those files are real API responses written by `backend/core/test_ios_fixtures.py`, which also fails the backend's CI when the API's shape drifts from them. After an intended API change:
 

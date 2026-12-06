@@ -23,7 +23,6 @@ enum CardSheet {
         configuration.returnURL = returnURL
         configuration.primaryButtonLabel = "Hold"
         configuration.style = .alwaysDark
-        configuration.appearance = appearance
         configuration.allowsDelayedPaymentMethods = false
         let sheet = PaymentSheet(paymentIntentClientSecret: clientSecret, configuration: configuration)
         return await withCheckedContinuation { continuation in
@@ -35,24 +34,6 @@ enum CardSheet {
                 }
             }
         }
-    }
-
-    /// Stripe's sheet is Stripe's; this matches where it allows: the field, the raised surface, the lime capsule.
-    private static var appearance: PaymentSheet.Appearance {
-        var appearance = PaymentSheet.Appearance()
-        appearance.colors.background = UIColor(OA.background)
-        appearance.colors.componentBackground = UIColor(OA.surface)
-        appearance.colors.componentBorder = UIColor(OA.controlEdge)
-        appearance.colors.text = UIColor(OA.foreground)
-        appearance.colors.textSecondary = UIColor(OA.muted)
-        appearance.colors.primary = UIColor(OA.accent)
-        appearance.cornerRadius = OA.radius
-        appearance.primaryButton.backgroundColor = UIColor(OA.accent)
-        appearance.primaryButton.textColor = UIColor(OA.onAccent)
-        appearance.primaryButton.cornerRadius = OA.controlHeight / 2
-        appearance.font.base = UIFont(name: OAWeight.regular.postScriptName, size: 17) ?? .systemFont(ofSize: 17)
-        appearance.font.sizeScaleFactor = 1
-        return appearance
     }
 
     /// The bank's check returning to the app. True if the link was Stripe's.
