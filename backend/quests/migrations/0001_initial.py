@@ -55,7 +55,7 @@ class Migration(migrations.Migration):
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('timestamp', models.DateTimeField(auto_now_add=True, db_index=True)),
-                ('actor', models.CharField(blank=True, help_text="Display name or role, e.g. 'Emma', 'QuestMaster'", max_length=120)),
+                ('actor', models.CharField(blank=True, help_text="Display name or role, e.g. 'Rayan', 'QuestMaster'", max_length=120)),
                 ('actor_kind', models.CharField(choices=[('HUMAN', 'Human'), ('AI', 'Ai'), ('STAND_IN', 'Stand In'), ('SYSTEM', 'System')], max_length=8)),
                 ('type', models.CharField(db_index=True, max_length=48)),
                 ('reference', models.CharField(blank=True, help_text='e.g. a route or invite id', max_length=64)),

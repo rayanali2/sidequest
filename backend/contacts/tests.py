@@ -14,7 +14,7 @@ class IdentityTests(TestCase):
 
     def test_email_case_insensitive_hash(self) -> None:
         self.assertEqual(
-            identity.primary_hash("Sofia@Example.com ", None), identity.primary_hash("sofia@example.com", None)
+            identity.primary_hash("Runbo@Example.com ", None), identity.primary_hash("runbo@example.com", None)
         )
 
     def test_no_identifiers_means_no_hash(self) -> None:
@@ -29,19 +29,19 @@ class IdentityTests(TestCase):
 
 class ContactTests(TestCase):
     def setUp(self) -> None:
-        self.scout = User.objects.create(username="liam")
+        self.scout = User.objects.create(username="rythm")
 
     def test_save_normalizes_and_hashes(self) -> None:
         contact = Contact.objects.create(
             owner=self.scout,
             source=Contact.Source.GOOGLE,
-            display_name="Sofia Reyes",
-            email="SOFIA@example.com",
+            display_name="Runbo Li",
+            email="RUNBO@example.com",
             phone="(416) 555-0100",
         )
-        self.assertEqual(contact.email, "sofia@example.com")
+        self.assertEqual(contact.email, "runbo@example.com")
         self.assertEqual(contact.phone, "+14165550100")
-        self.assertEqual(contact.contact_hash, identity.primary_hash("sofia@example.com", None))
+        self.assertEqual(contact.contact_hash, identity.primary_hash("runbo@example.com", None))
 
     def test_linkedin_only_row_has_null_hash(self) -> None:
         contact = Contact.objects.create(owner=self.scout, source=Contact.Source.LINKEDIN, display_name="No Email")
@@ -51,8 +51,8 @@ class ContactTests(TestCase):
 
 class SuppressionTests(TestCase):
     def test_suppress_covers_every_identifier_and_is_idempotent(self) -> None:
-        self.assertEqual(Suppression.suppress("sofia@example.com", "(416) 555-0100"), 2)
-        self.assertEqual(Suppression.suppress("Sofia@Example.com", "+14165550100"), 0)
+        self.assertEqual(Suppression.suppress("runbo@example.com", "(416) 555-0100"), 2)
+        self.assertEqual(Suppression.suppress("Runbo@Example.com", "+14165550100"), 0)
         self.assertTrue(Suppression.is_suppressed(identity.identifier_hashes(None, "416-555-0100")))
 
     def test_survives_contact_deletion(self) -> None:

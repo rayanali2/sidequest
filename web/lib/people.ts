@@ -8,7 +8,7 @@
 export interface FacePerson {
   id: string;
   name: string;
-  /** A file name in web/public/people/, for example "liam.jpg". Anything else is ignored. */
+  /** A file name in web/public/people/, for example "rythm.jpg". Anything else is ignored. */
   photo?: string;
 }
 
@@ -559,7 +559,7 @@ const slug = (value: string) => value.normalize("NFKD").replace(/[\u0300-\u036f]
 
 /**
  * The photo for a person: the file the scenario names, else a file named after them
- * ("liam-patel.jpg", then "liam.jpg"). So dropping a photo in the folder is enough.
+ * ("rythm-panchal.jpg", then "rythm.jpg"). So dropping a photo in the folder is enough.
  */
 export function photoFor(person: FacePerson, photos: string[]) {
   if (validPhoto(person.photo) && photos.includes(person.photo)) return person.photo;

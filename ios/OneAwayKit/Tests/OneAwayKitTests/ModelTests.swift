@@ -19,7 +19,7 @@ final class ModelTests: XCTestCase {
         XCTAssertTrue(accepted.needsCheckin)
         XCTAssertFalse(accepted.canConfirm)
         XCTAssertEqual(accepted.deadline?.step, .checkin)
-        XCTAssertEqual(accepted.meetup?.helper.displayName, "Sofia Reyes")
+        XCTAssertEqual(accepted.meetup?.helper.displayName, "Runbo Li")
         XCTAssertNotNil(accepted.meetup?.brief?.brief)
 
         let done = try decodeFixture(Quest.self, "quest_completed")
@@ -44,10 +44,10 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(page.questStatus, .completed)
         XCTAssertEqual(page.lastId, page.events.last?.id)
         let picked = try XCTUnwrap(page.events.first { $0.type == "scout_picked" })
-        XCTAssertEqual(picked.data.scout?.displayName, "Liam Patel")
+        XCTAssertEqual(picked.data.scout?.displayName, "Rythm Panchal")
         XCTAssertEqual(picked.data.ranked?.count, 2)
         let accepted = try XCTUnwrap(page.events.first { $0.type == "route_accepted" })
-        XCTAssertEqual(accepted.data.helper?.displayName, "Sofia Reyes")
+        XCTAssertEqual(accepted.data.helper?.displayName, "Runbo Li")
         XCTAssertEqual(accepted.data.standIn, false)
         XCTAssertEqual(page.events.first { $0.type == "quest_checked_in" }?.data.method, "PIN")
         XCTAssertEqual(page.events.first { $0.type == "reward_allocated" }?.data.helperCents, 1600)
@@ -56,13 +56,13 @@ final class ModelTests: XCTestCase {
     func testReceipt() throws {
         let receipt = try decodeFixture(Receipt.self, "receipt")
         XCTAssertEqual(receipt.outcome.status, .completed)
-        XCTAssertEqual(receipt.path.requester.displayName, "Emma")
-        XCTAssertEqual(receipt.path.scout?.displayName, "Liam Patel")
+        XCTAssertEqual(receipt.path.requester.displayName, "Rayan")
+        XCTAssertEqual(receipt.path.scout?.displayName, "Rythm Panchal")
         XCTAssertEqual(receipt.path.helper?.title, "CEO")
         XCTAssertEqual(receipt.path.helper?.accepted, true)
         XCTAssertNil(receipt.path.scout?.accepted)  // only Helpers are asked
         XCTAssertEqual(receipt.path.helper?.choice, "SUGGESTED")
-        XCTAssertEqual(receipt.vouch?.text, "Sofia Reyes fits")
+        XCTAssertEqual(receipt.vouch?.text, "Runbo Li fits")
         XCTAssertEqual(receipt.evidence.checkinMethod, "PIN")
         XCTAssertTrue(receipt.reward.allocated && receipt.reward.simulated)
         XCTAssertEqual(receipt.reward.shares.count, 2)
@@ -71,7 +71,7 @@ final class ModelTests: XCTestCase {
     }
 
     func testTheSmallerShapes() throws {
-        XCTAssertEqual(try decodeFixture(Me.self, "me").displayName, "Emma")
+        XCTAssertEqual(try decodeFixture(Me.self, "me").displayName, "Rayan")
         XCTAssertEqual(try decodeFixture(Split.self, "split_preview").helperCents, 2044)  // $25.55 → 20.44 / 5.11
         XCTAssertEqual(try decodeFixture(Split.self, "split_preview").scoutCents, 511)
         let code = try decodeFixture(CheckinCode.self, "checkin_code")
@@ -79,7 +79,7 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(code.ttlSeconds, 60)
         XCTAssertTrue(code.url.path.hasPrefix("/c/"))
         XCTAssertEqual(try decodeFixture(ConfirmResult.self, "confirm").status, .completed)
-        XCTAssertEqual(try decodeFixture(ScoutLink.self, "scout_link").scout.displayName, "Liam Patel")
+        XCTAssertEqual(try decodeFixture(ScoutLink.self, "scout_link").scout.displayName, "Rythm Panchal")
         let payment = try decodeFixture(Payment.self, "payment")
         XCTAssertFalse(payment.required || payment.blocksRun)
         XCTAssertNil(payment.clientSecret)

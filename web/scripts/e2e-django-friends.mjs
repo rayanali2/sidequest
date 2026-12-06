@@ -40,11 +40,11 @@ try {
   await stranger.goto(origin + "/invite/not-a-real-link", { waitUntil: "domcontentloaded" });
   await stranger.getByRole("heading", { name: "This invite link isn’t valid." }).waitFor({ timeout: 30000 });
 
-  // Liam signs in and gets their invite link.
+  // Rythm signs in and gets their invite link.
   await inviter.goto(origin + "/friends", { waitUntil: "domcontentloaded" });
-  const asLiam = inviter.getByRole("button", { name: /Continue as Liam/ });
-  if (!(await asLiam.waitFor({ timeout: 30000 }).then(() => true, () => false))) throw new Error("No test personas on this stack (is Supabase configured on the web?)");
-  await asLiam.tap();
+  const asRythm = inviter.getByRole("button", { name: /Continue as Rythm/ });
+  if (!(await asRythm.waitFor({ timeout: 30000 }).then(() => true, () => false))) throw new Error("No test personas on this stack (is Supabase configured on the web?)");
+  await asRythm.tap();
   const linkText = inviter.locator(".invite-link");
   await linkText.waitFor({ timeout: 30000 });
   const link = "http://" + ((await linkText.textContent()) ?? "").trim();
@@ -60,7 +60,7 @@ try {
 
   // Jimmy opens it: sees who sent it before signing in, and nothing private.
   await friend.goto(link, { waitUntil: "domcontentloaded" });
-  await friend.getByRole("heading", { name: "Liam invited you." }).waitFor({ timeout: 30000 });
+  await friend.getByRole("heading", { name: "Rythm invited you." }).waitFor({ timeout: 30000 });
   const landing = await friend.locator("main").innerText();
   check("the landing page shows no email or phone", !/@|\+?\d{7,}/.test(landing));
   check("no yes button before signing in", (await friend.getByRole("button", { name: /Yes, we.re friends/ }).count()) === 0);
@@ -70,21 +70,21 @@ try {
   const box = await yes.boundingBox();
   check("Yes button is a >=44px tap target", box.height >= 44, `${Math.round(box.height)}px`);
   await yes.evaluate((el) => { el.click(); el.click(); }); // a double tap
-  await friend.getByRole("heading", { name: "Waiting for Liam." }).waitFor({ timeout: 30000 });
+  await friend.getByRole("heading", { name: "Waiting for Rythm." }).waitFor({ timeout: 30000 });
   clock.lap("friend said yes");
 
   // One yes is not a friendship: the inviter's quests can't reach Jimmy yet, and consent starts off.
-  const routing = friend.getByRole("checkbox", { name: /Let Liam.s quests come to me/ });
+  const routing = friend.getByRole("checkbox", { name: /Let Rythm.s quests come to me/ });
   const mention = friend.getByRole("checkbox", { name: /Invites may say I referred them/ });
   await routing.waitFor({ timeout: 30000 });
   check("consent starts switched off", !(await routing.isChecked()) && !(await mention.isChecked()));
   check("naming can't be allowed before routing", await mention.isDisabled());
   await routing.check();
   await friend.reload({ waitUntil: "domcontentloaded" });
-  await friend.getByRole("heading", { name: "Waiting for Liam." }).waitFor({ timeout: 30000 });
-  check("a reload comes back to the same place with consent kept", await friend.getByRole("checkbox", { name: /Let Liam.s quests come to me/ }).isChecked());
+  await friend.getByRole("heading", { name: "Waiting for Rythm." }).waitFor({ timeout: 30000 });
+  check("a reload comes back to the same place with consent kept", await friend.getByRole("checkbox", { name: /Let Rythm.s quests come to me/ }).isChecked());
 
-  // Liam confirms it is really Jimmy.
+  // Rythm confirms it is really Jimmy.
   await inviter.goto(origin + "/friends", { waitUntil: "domcontentloaded" });
   const pending = inviter.locator('section[aria-label="Waiting for you"] li.friend', { hasText: "Jimmy" });
   await pending.waitFor({ timeout: 30000 });
@@ -97,9 +97,9 @@ try {
   check("no email or phone on the friends page", !/@|\+?\d{7,}/.test((await inviter.locator("main").innerText()).replace(/\S+\/invite\/\S+/, "")));
 
   await friend.reload({ waitUntil: "domcontentloaded" });
-  await friend.getByRole("heading", { name: "You and Liam are friends." }).waitFor({ timeout: 30000 });
+  await friend.getByRole("heading", { name: "You and Rythm are friends." }).waitFor({ timeout: 30000 });
   // Switching consent off again is one tap and holds.
-  await friend.getByRole("checkbox", { name: /Let Liam.s quests come to me/ }).uncheck();
+  await friend.getByRole("checkbox", { name: /Let Rythm.s quests come to me/ }).uncheck();
   await inviter.reload({ waitUntil: "domcontentloaded" });
   await inviter.locator('section[aria-label="Friends"] li.friend', { hasText: "Jimmy" }).getByText(/hasn.t opened their network/).waitFor({ timeout: 30000 });
   check("consent switched off is seen by the other side", true);
@@ -131,7 +131,7 @@ try {
 
   // The invite page has a way out that shares nothing.
   await stranger.goto(link, { waitUntil: "domcontentloaded" });
-  await stranger.getByRole("button", { name: /I don.t know Liam/ }).tap();
+  await stranger.getByRole("button", { name: /I don.t know Rythm/ }).tap();
   await stranger.getByRole("heading", { name: "No problem." }).waitFor({ timeout: 30000 });
 
   // Sign out really signs out.

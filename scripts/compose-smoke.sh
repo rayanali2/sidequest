@@ -58,24 +58,24 @@ health=$(curl -fsS "$API/health")
 [ "$(echo "$health" | json "d['status']+'/'+d['database']")" = "ok/ok" ] || fail "health says: $health"
 
 step "Seed created the labeled test personas"
-me=$(curl -fsS -H "X-Dev-User: demo_emma" "$API/me")
-[ "$(echo "$me" | json "d['display_name']")" = "Emma" ] || fail "seeded persona missing: $me"
-friends=$(curl -fsS -H "X-Dev-User: demo_emma" "$API/friends" | json "len(d)")
+me=$(curl -fsS -H "X-Dev-User: demo_rayan" "$API/me")
+[ "$(echo "$me" | json "d['display_name']")" = "Rayan" ] || fail "seeded persona missing: $me"
+friends=$(curl -fsS -H "X-Dev-User: demo_rayan" "$API/friends" | json "len(d)")
 [ "$friends" -ge 1 ] || fail "seeded friendships missing"
 
 step "A quest can be created and run with no API keys"
-quest=$(curl -fsS -X POST -H "X-Dev-User: demo_emma" -H "Content-Type: application/json" \
+quest=$(curl -fsS -X POST -H "X-Dev-User: demo_rayan" -H "Content-Type: application/json" \
   -d '{"ask":"A 5-minute intro chat with a founder, at Stan HQ today","location":"Stan HQ"}' "$API/quests")
 quest_id=$(echo "$quest" | json "d['id']")
-curl -fsS -X POST -H "X-Dev-User: demo_emma" "$API/quests/$quest_id/run" >/dev/null
+curl -fsS -X POST -H "X-Dev-User: demo_rayan" "$API/quests/$quest_id/run" >/dev/null
 status=""
 for _ in $(seq 1 30); do
-  status=$(curl -fsS -H "X-Dev-User: demo_emma" "$API/quests/$quest_id" | json "d['status']")
+  status=$(curl -fsS -H "X-Dev-User: demo_rayan" "$API/quests/$quest_id" | json "d['status']")
   [ "$status" = "SCOUTING" ] && break
   sleep 1
 done
 [ "$status" = "SCOUTING" ] || fail "the run never reached a Scout (status: $status)"
-events=$(curl -fsS -H "X-Dev-User: demo_emma" "$API/quests/$quest_id/events" | json "[e['type'] for e in d['events']]")
+events=$(curl -fsS -H "X-Dev-User: demo_rayan" "$API/quests/$quest_id/events" | json "[e['type'] for e in d['events']]")
 echo "$events" | grep -q "scout_picked" || fail "no scout_picked event: $events"
 
 step "The timeouts worker is running"

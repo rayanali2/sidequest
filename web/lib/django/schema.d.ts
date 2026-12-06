@@ -203,7 +203,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Liveness + database check for docker compose and the demo sofiaok. */
+        /** @description Liveness + database check for docker compose and the demo runbook. */
         get: operations["health"];
         put?: never;
         post?: never;
@@ -1321,7 +1321,7 @@ export interface components {
             readonly timestamp: string;
             /** Format: uuid */
             readonly quest: string | null;
-            /** @description Display name or role, e.g. 'Emma', 'QuestMaster' */
+            /** @description Display name or role, e.g. 'Rayan', 'QuestMaster' */
             readonly actor: string;
             readonly actor_kind: components["schemas"]["ActorKindEnum"];
             type: components["schemas"]["EventTypeEnum"];

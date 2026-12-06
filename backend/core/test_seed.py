@@ -14,12 +14,12 @@ class SeedDemoTests(TestCase):
         self.seed()
         self.assertEqual(User.objects.filter(is_test=True).count(), 3)
         self.assertEqual(Friendship.objects.filter(status=Friendship.Status.CONFIRMED).count(), 2)
-        liam = User.objects.get(username="demo_liam")
-        contacts = Contact.objects.filter(owner=liam)
+        rythm = User.objects.get(username="demo_rythm")
+        contacts = Contact.objects.filter(owner=rythm)
         self.assertEqual(contacts.count(), 5)
         self.assertTrue(all("test-data" in c.tags for c in contacts))
         self.assertTrue(all(c.email.endswith("@example.com") for c in contacts if c.email))
-        self.assertTrue(RoutingConsent.objects.get(scout=liam).routing_allowed)
+        self.assertTrue(RoutingConsent.objects.get(scout=rythm).routing_allowed)
         self.assertFalse(RoutingConsent.objects.get(scout__username="demo_jimmy").routing_allowed)
 
     def test_reset_wipes_only_test_data(self) -> None:

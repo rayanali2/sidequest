@@ -10,26 +10,26 @@ def make_user(name: str) -> User:
 
 class FriendshipTests(TestCase):
     def setUp(self) -> None:
-        self.emma, self.liam = make_user("emma"), make_user("liam")
+        self.rayan, self.rythm = make_user("rayan"), make_user("rythm")
 
     def test_ordered_pair_and_uniqueness(self) -> None:
-        a, b = Friendship.ordered(self.liam, self.emma)
+        a, b = Friendship.ordered(self.rythm, self.rayan)
         self.assertLess(a.pk, b.pk)
         Friendship.objects.create(user_a=a, user_b=b)
         with self.assertRaises(IntegrityError), transaction.atomic():
             Friendship.objects.create(user_a=a, user_b=b)
 
     def test_unordered_pair_rejected_by_database(self) -> None:
-        a, b = Friendship.ordered(self.emma, self.liam)
+        a, b = Friendship.ordered(self.rayan, self.rythm)
         with self.assertRaises(IntegrityError), transaction.atomic():
             Friendship.objects.create(user_a=b, user_b=a)
 
     def test_cannot_befriend_self(self) -> None:
         with self.assertRaises(ValueError):
-            Friendship.ordered(self.emma, self.emma)
+            Friendship.ordered(self.rayan, self.rayan)
 
     def test_confirmed_only_when_both_confirm(self) -> None:
-        a, b = Friendship.ordered(self.emma, self.liam)
+        a, b = Friendship.ordered(self.rayan, self.rythm)
         friendship = Friendship(user_a=a, user_b=b, confirmed_by_a=True)
         friendship.refresh_status()
         self.assertEqual(friendship.status, Friendship.Status.PENDING)
@@ -38,7 +38,7 @@ class FriendshipTests(TestCase):
         self.assertEqual(friendship.status, Friendship.Status.CONFIRMED)
 
     def test_removed_is_not_resurrected(self) -> None:
-        a, b = Friendship.ordered(self.emma, self.liam)
+        a, b = Friendship.ordered(self.rayan, self.rythm)
         friendship = Friendship(user_a=a, user_b=b, confirmed_by_a=True, confirmed_by_b=True)
         friendship.status = Friendship.Status.REMOVED
         friendship.refresh_status()

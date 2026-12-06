@@ -15,27 +15,27 @@ from quests.routing import fallback_ranking
 @override_settings(OPENROUTER_API_KEY="", QUESTMASTER_FIXTURES=False, RESEND_API_KEY="", RESEND_FROM="")
 class ScoutFlowTests(TestCase):
     def setUp(self) -> None:
-        self.emma = User.objects.create(username="emma", display_name="Emma", email="emma@example.com")
-        self.liam = User.objects.create(username="liam", display_name="Liam", email="liam@example.com")
+        self.rayan = User.objects.create(username="rayan", display_name="Rayan", email="rayan@example.com")
+        self.rythm = User.objects.create(username="rythm", display_name="Rythm", email="rythm@example.com")
         self.jimmy = User.objects.create(username="jimmy", display_name="Jimmy", email="jimmy@example.com")
-        for scout in (self.liam, self.jimmy):
-            x, y = Friendship.ordered(self.emma, scout)
+        for scout in (self.rythm, self.jimmy):
+            x, y = Friendship.ordered(self.rayan, scout)
             Friendship.objects.create(user_a=x, user_b=y, confirmed_by_a=True, confirmed_by_b=True, status="CONFIRMED")
-            RoutingConsent.objects.create(scout=scout, requester=self.emma, routing_allowed=True)
-        self.sofia = Contact.objects.create(
-            owner=self.liam,
+            RoutingConsent.objects.create(scout=scout, requester=self.rayan, routing_allowed=True)
+        self.runbo = Contact.objects.create(
+            owner=self.rythm,
             source="MANUAL",
-            display_name="Sofia Reyes",
+            display_name="Runbo Li",
             title="CEO",
-            email="sofia@example.com",
+            email="runbo@example.com",
             tags=["founder"],
         )
         self.priya = Contact.objects.create(
-            owner=self.liam, source="MANUAL", display_name="Priya", title="Designer", email="priya@example.com"
+            owner=self.rythm, source="MANUAL", display_name="Priya", title="Designer", email="priya@example.com"
         )
         Contact.objects.create(owner=self.jimmy, source="MANUAL", display_name="Sam", title="Engineer")
         self.quest = Quest.objects.create(
-            requester=self.emma,
+            requester=self.rayan,
             ask="Intro chat with a founder or CEO",
             reward_type="CASH",
             reward_cents=2000,
@@ -53,8 +53,8 @@ class ScoutFlowTests(TestCase):
         self.assertEqual(card["status"], "OPEN")
         self.assertEqual(card["reward"]["share_cents"], 400)
         self.assertTrue(card["reward"]["simulated"])
-        self.assertEqual(card["suggested_helpers"][0]["display_name"], "Sofia Reyes")
-        self.assertNotIn("sofia@example.com", str(card))
+        self.assertEqual(card["suggested_helpers"][0]["display_name"], "Runbo Li")
+        self.assertNotIn("runbo@example.com", str(card))
         self.assertEqual(Event.objects.filter(type="scout_opened").count(), 1)
         self.client.get(self.url())
         self.assertEqual(Event.objects.filter(type="scout_opened").count(), 1)  # only first open
@@ -63,7 +63,7 @@ class ScoutFlowTests(TestCase):
         with use_model(TestModel(custom_output_args={"fits": True, "clarification": None})):
             result = self.client.post(
                 self.url("/vouch"),
-                {"contact_id": self.sofia.pk, "vouch": "Sofia founded two startups"},
+                {"contact_id": self.runbo.pk, "vouch": "Runbo founded two startups"},
                 content_type="application/json",
             ).json()
         self.assertEqual(result["status"], "VOUCHED")
@@ -79,26 +79,26 @@ class ScoutFlowTests(TestCase):
             ).json()
         self.assertEqual(forwarded["status"], "FORWARDED")
         to, subject, body, html = send.call_args.args
-        self.assertEqual(to, "sofia@example.com")
+        self.assertEqual(to, "runbo@example.com")
         self.assertTrue(send.call_args.kwargs["idempotency_key"].startswith("helper-invite:"))
-        self.assertIn("a friend of Emma", html)
-        self.assertIn("a friend of Emma", body)  # mention_allowed is off → Scout not named
-        self.assertNotIn("Liam", body)
+        self.assertIn("a friend of Rayan", html)
+        self.assertIn("a friend of Rayan", body)  # mention_allowed is off → Scout not named
+        self.assertNotIn("Rythm", body)
         self.route.refresh_from_db()
         self.assertEqual(self.route.status, Route.Status.FORWARDED)
 
     def test_mention_allowed_names_the_scout(self) -> None:
-        RoutingConsent.objects.filter(scout=self.liam).update(mention_allowed=True)
+        RoutingConsent.objects.filter(scout=self.rythm).update(mention_allowed=True)
         self.client.post(
-            self.url("/vouch"), {"contact_id": self.sofia.pk, "vouch": "Great founder"}, content_type="application/json"
+            self.url("/vouch"), {"contact_id": self.runbo.pk, "vouch": "Great founder"}, content_type="application/json"
         )
         with mock.patch("core.messaging.send_email", return_value=SendResult(True, "EMAIL")) as send:
             self.client.post(self.url("/forward"), {"channel": "SEND_FOR_ME"}, content_type="application/json")
-        self.assertIn("Liam (a friend of Emma)", send.call_args.args[2])
+        self.assertIn("Rythm (a friend of Rayan)", send.call_args.args[2])
 
     def test_send_for_me_failure_keeps_route_vouched_for_copy_link(self) -> None:
         self.client.post(
-            self.url("/vouch"), {"contact_id": self.sofia.pk, "vouch": "Great founder"}, content_type="application/json"
+            self.url("/vouch"), {"contact_id": self.runbo.pk, "vouch": "Great founder"}, content_type="application/json"
         )
         result = self.client.post(
             self.url("/forward"), {"channel": "SEND_FOR_ME"}, content_type="application/json"
@@ -108,18 +108,18 @@ class ScoutFlowTests(TestCase):
         self.assertEqual(self.route.status, Route.Status.VOUCHED)
 
     def test_one_clarification_then_it_goes_through(self) -> None:
-        ask = TestModel(custom_output_args={"fits": False, "clarification": "Has Sofia founded a consumer app?"})
+        ask = TestModel(custom_output_args={"fits": False, "clarification": "Has Runbo founded a consumer app?"})
         with use_model(ask):
             first = self.client.post(
                 self.url("/vouch"),
-                {"contact_id": self.sofia.pk, "vouch": "Smart person"},
+                {"contact_id": self.runbo.pk, "vouch": "Smart person"},
                 content_type="application/json",
             ).json()
-            self.assertEqual(first, {"status": "CLARIFY", "clarification": "Has Sofia founded a consumer app?"})
-            self.assertEqual(self.client.get(self.url()).json()["clarification"], "Has Sofia founded a consumer app?")
+            self.assertEqual(first, {"status": "CLARIFY", "clarification": "Has Runbo founded a consumer app?"})
+            self.assertEqual(self.client.get(self.url()).json()["clarification"], "Has Runbo founded a consumer app?")
             second = self.client.post(
                 self.url("/vouch"),
-                {"contact_id": self.sofia.pk, "vouch": "Yes, two consumer apps"},
+                {"contact_id": self.runbo.pk, "vouch": "Yes, two consumer apps"},
                 content_type="application/json",
             ).json()
         self.assertEqual(second["status"], "VOUCHED")
@@ -150,7 +150,7 @@ class ScoutFlowTests(TestCase):
         self.assertIn("can't be invited", str(blocked.json()))
 
     def test_cannot_pick_requester_or_self(self) -> None:
-        for email in ("emma@example.com", "liam@example.com"):
+        for email in ("rayan@example.com", "rythm@example.com"):
             response = self.client.post(
                 self.url("/vouch"),
                 {"new_person": {"name": "X", "email": email}, "vouch": "x"},
@@ -166,36 +166,36 @@ class ScoutFlowTests(TestCase):
 
     def test_requester_never_sees_helper_contact(self) -> None:
         self.client.post(
-            self.url("/vouch"), {"contact_id": self.sofia.pk, "vouch": "Great founder"}, content_type="application/json"
+            self.url("/vouch"), {"contact_id": self.runbo.pk, "vouch": "Great founder"}, content_type="application/json"
         )
-        self.client.force_login(self.emma)
+        self.client.force_login(self.rayan)
         quest = self.client.get(f"/api/quests/{self.quest.pk}").json()
         events = self.client.get(f"/api/quests/{self.quest.pk}/events").json()
-        self.assertNotIn("sofia@example.com", str(quest) + str(events))
+        self.assertNotIn("runbo@example.com", str(quest) + str(events))
 
     def test_bad_token_and_helper_token_rejected(self) -> None:
         self.assertEqual(self.client.get("/api/scout/not-a-token").status_code, 404)
         self.assertFalse(Invite.objects.filter(role="HELPER").exists())
 
     def test_vouch_with_contact_details_rejected(self) -> None:
-        for text in ("Email her at sofia@example.com", "Call 416 555 0101 first"):
+        for text in ("Email her at runbo@example.com", "Call 416 555 0101 first"):
             response = self.client.post(
-                self.url("/vouch"), {"contact_id": self.sofia.pk, "vouch": text}, content_type="application/json"
+                self.url("/vouch"), {"contact_id": self.runbo.pk, "vouch": text}, content_type="application/json"
             )
             self.assertEqual(response.status_code, 400, text)
         self.route.refresh_from_db()
         self.assertEqual(self.route.status, Route.Status.PENDING)
 
     def test_new_person_with_known_email_reuses_contact(self) -> None:
-        before = Contact.objects.filter(owner=self.liam).count()
+        before = Contact.objects.filter(owner=self.rythm).count()
         self.client.post(
             self.url("/vouch"),
-            {"new_person": {"name": "Sofia", "email": "SOFIA@example.com"}, "vouch": "Founder I trust"},
+            {"new_person": {"name": "Runbo", "email": "RUNBO@example.com"}, "vouch": "Founder I trust"},
             content_type="application/json",
         )
-        self.assertEqual(Contact.objects.filter(owner=self.liam).count(), before)
+        self.assertEqual(Contact.objects.filter(owner=self.rythm).count(), before)
         self.route.refresh_from_db()
-        self.assertEqual((self.route.helper_contact, self.route.helper_choice), (self.sofia, "SCOUT_CHOSEN"))
+        self.assertEqual((self.route.helper_contact, self.route.helper_choice), (self.runbo, "SCOUT_CHOSEN"))
 
     def test_new_person_saved_with_quest_provenance(self) -> None:
         self.client.post(
@@ -203,28 +203,28 @@ class ScoutFlowTests(TestCase):
             {"new_person": {"name": "Kai", "email": "kai@example.com"}, "vouch": "Built two apps"},
             content_type="application/json",
         )
-        kai = Contact.objects.get(owner=self.liam, display_name="Kai")
+        kai = Contact.objects.get(owner=self.rythm, display_name="Kai")
         self.assertEqual((kai.source, kai.provenance["added_on_quest"]), ("MANUAL", str(self.quest.pk)))
         self.route.refresh_from_db()
         self.assertEqual(self.route.helper_choice, Route.HelperChoice.NEW_PERSON)
 
     def test_person_invited_on_another_route_is_blocked(self) -> None:
         other = Contact.objects.create(
-            owner=self.jimmy, source="MANUAL", display_name="Sofia", email="sofia@example.com"
+            owner=self.jimmy, source="MANUAL", display_name="Runbo", email="runbo@example.com"
         )
         Route.objects.create(quest=self.quest, scout=self.jimmy, helper_contact=other, status=Route.Status.DECLINED)
         response = self.client.post(
-            self.url("/vouch"), {"contact_id": self.sofia.pk, "vouch": "Great founder"}, content_type="application/json"
+            self.url("/vouch"), {"contact_id": self.runbo.pk, "vouch": "Great founder"}, content_type="application/json"
         )
         self.assertEqual(response.status_code, 400)
         names = {c["display_name"] for c in self.client.get(self.url("/contacts")).json()}
-        self.assertNotIn("Sofia Reyes", names)
+        self.assertNotIn("Runbo Li", names)
 
     def test_decline_reason_kept_off_requester_timeline(self) -> None:
         self.client.post(self.url("/decline"), {"reason": "no_fit"}, content_type="application/json")
         self.route.refresh_from_db()
         self.assertEqual(self.route.decline_reason, "NO_FIT")
-        self.client.force_login(self.emma)
+        self.client.force_login(self.rayan)
         events = str(self.client.get(f"/api/quests/{self.quest.pk}/events").json())
         self.assertIn("Trying someone else.", events)
         self.assertNotIn("contacts fits", events)

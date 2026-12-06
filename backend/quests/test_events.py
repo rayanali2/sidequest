@@ -6,7 +6,7 @@ from quests.models import Event
 
 class SanitizeTests(TestCase):
     def test_emails_and_phones_redacted(self) -> None:
-        text = sanitize_text("Ping sofia@example.com or (416) 555-0100 / +1 416 555 0100")
+        text = sanitize_text("Ping runbo@example.com or (416) 555-0100 / +1 416 555 0100")
         self.assertNotIn("example.com", text)
         self.assertNotIn("555", text)
         self.assertEqual(text.count(REDACTED), 3)
@@ -37,7 +37,7 @@ class RecordEventTests(TestCase):
                 type="scout_picked",
                 actor="QuestMaster",
                 actor_kind=Event.ActorKind.AI,
-                summary="Picked Liam; reach him at liam@example.com",
+                summary="Picked Rythm; reach her at rythm@example.com",
                 data={"phone": "+14165550100", "reason": "knows founders"},
             )
             self.assertEqual(received, [])  # nothing announced before commit

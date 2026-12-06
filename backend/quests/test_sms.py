@@ -99,10 +99,10 @@ class SendSmsTests(TestCase):
 @override_settings(**QUIET, **TWILIO)
 class SmsInTheLoopTests(TestCase):
     def setUp(self) -> None:
-        build_world(self)  # Sofia's phone is +14165550101 (verified above)
+        build_world(self)  # Runbo's phone is +14165550101 (verified above)
 
     def test_helper_invite_goes_by_text_with_the_referral_wording(self) -> None:
-        scout.vouch(self.route, contact_id=self.sofia.pk, new_person=None, text="Sofia fits")
+        scout.vouch(self.route, contact_id=self.runbo.pk, new_person=None, text="Runbo fits")
         with (
             mock.patch("core.messaging.send_sms", return_value=SMS_OK) as sms,
             mock.patch("core.messaging.send_email") as email,
@@ -114,26 +114,26 @@ class SmsInTheLoopTests(TestCase):
         email.assert_not_called()
         to, text = sms.call_args.args
         self.assertEqual(to, "+14165550101")
-        self.assertTrue(text.startswith("A friend of Emma referred you for Emma's request: "))
+        self.assertTrue(text.startswith("A friend of Rayan referred you for Rayan's request: "))
         self.assertIn("$16.00 CAD for you (Stripe test mode).", text)
         self.assertRegex(text, r"Details, accept or opt out: http\S+/h/\S+$")  # the link is last and whole
-        self.assertNotIn("Liam", text)  # mention_allowed is off
+        self.assertNotIn("Rythm", text)  # mention_allowed is off
         self.assertLess(len(text), 320 - len("Sent from your Twilio trial account - "))
         sent = Event.objects.get(type="invite_sent")
         self.assertEqual((sent.data["sent_by"], sent.data["message_id"]), ("SMS", "SM123"))
-        self.assertEqual(Invite.objects.get(role="HELPER", channel="SMS").contact_id, self.sofia.pk)
+        self.assertEqual(Invite.objects.get(role="HELPER", channel="SMS").contact_id, self.runbo.pk)
         self.assertNotIn("+14165550101", str(sent.data) + sent.summary)
 
     def test_stand_in_text_says_so_and_names_the_scout_only_with_consent(self) -> None:
-        Route.objects.filter(pk=self.route.pk).update(helper_contact=self.sofia, vouch="fits")
+        Route.objects.filter(pk=self.route.pk).update(helper_contact=self.runbo, vouch="fits")
         route = Route.objects.select_related("quest__requester", "scout", "helper_contact").get(pk=self.route.pk)
-        self.assertTrue(emails.helper_sms(route, "L", stand_in=True).startswith("AI stand-in for a friend of Emma: "))
-        RoutingConsent.objects.filter(scout=self.liam).update(mention_allowed=True)
+        self.assertTrue(emails.helper_sms(route, "L", stand_in=True).startswith("AI stand-in for a friend of Rayan: "))
+        RoutingConsent.objects.filter(scout=self.rythm).update(mention_allowed=True)
         named = emails.helper_sms(route, "L", stand_in=True)
-        self.assertTrue(named.startswith("AI stand-in for Liam: Liam Patel (a friend of Emma) referred you"))
+        self.assertTrue(named.startswith("AI stand-in for Rythm: Rythm Panchal (a friend of Rayan) referred you"))
 
     def test_the_ask_ends_with_one_stop_whether_or_not_it_had_one(self) -> None:
-        Route.objects.filter(pk=self.route.pk).update(helper_contact=self.sofia, vouch="fits")
+        Route.objects.filter(pk=self.route.pk).update(helper_contact=self.runbo, vouch="fits")
         for ask, shown in [
             ("A 5-minute intro chat, at Stan HQ today.", "at Stan HQ today. "),
             ("A 5-minute intro chat, at Stan HQ today", "at Stan HQ today. "),
@@ -158,12 +158,12 @@ class SmsInTheLoopTests(TestCase):
         with mock.patch("core.messaging.send_sms", return_value=SMS_OK) as sms:
             move_to_next_scout(Quest.objects.get(pk=self.quest.pk), reason="Trying someone else.", declined=True)
         self.assertEqual(sms.call_args.args[0], "+14165550101")
-        self.assertIn("Emma needs a quick favor: ", sms.call_args.args[1])
+        self.assertIn("Rayan needs a quick favor: ", sms.call_args.args[1])
         dispatched = Event.objects.filter(type="dispatched").order_by("-id").first()
         self.assertEqual((dispatched.data["channel"], dispatched.summary), ("SMS", "Sent to Jimmy by text."))
 
     def test_send_for_me_again_after_a_minute_sends_again(self) -> None:
-        scout.vouch(self.route, contact_id=self.sofia.pk, new_person=None, text="Sofia fits")
+        scout.vouch(self.route, contact_id=self.runbo.pk, new_person=None, text="Runbo fits")
         with mock.patch("core.messaging.send_sms", return_value=SMS_OK) as sms:
             scout.forward(self.route, channel="SEND_FOR_ME")
             Invite.objects.filter(role="HELPER").update(created_at=timezone.now() - timedelta(minutes=2))
@@ -173,7 +173,7 @@ class SmsInTheLoopTests(TestCase):
 
 class MyPhoneTests(TestCase):
     def test_phone_is_normalized_validated_and_private(self) -> None:
-        user = User.objects.create(username="liam", display_name="Liam")
+        user = User.objects.create(username="rythm", display_name="Rythm")
         self.client.force_login(user)
         saved = self.client.patch("/api/me", {"phone": "416-555-0101"}, content_type="application/json")
         self.assertEqual(saved.json()["phone"], "+14165550101")

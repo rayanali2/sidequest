@@ -23,7 +23,7 @@ open ios/OneAway.xcodeproj            # run the OneAway scheme on a simulator
 
 `make backend-offline` blanks every outside-service key, so tapping around can't charge the Stripe sandbox or send an email or text. `make backend` uses whatever keys are in `.env`: with a Stripe test key, a cash quest then asks for the card hold before anyone is asked.
 
-With no Supabase project configured, a Debug build offers "Continue as test persona" (`demo_emma`). That only works against a local backend running with `DJANGO_DEBUG` and `DEV_AUTH_ENABLED`, and never exists in a Release build.
+With no Supabase project configured, a Debug build offers "Continue as test persona" (`demo_rayan`). That only works against a local backend running with `DJANGO_DEBUG` and `DEV_AUTH_ENABLED`, and never exists in a Release build.
 
 To use real sign-in or a real phone, copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` (ignored by git) and set:
 

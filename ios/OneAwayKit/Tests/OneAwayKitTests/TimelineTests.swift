@@ -30,7 +30,7 @@ final class StreamParsingTests: XCTestCase {
 
 final class TimelineTests: XCTestCase {
     func event(_ id: Int, _ type: String, standIn: Bool = false) -> QuestEvent {
-        QuestEvent(id: id, type: type, actor: "Liam", actorKind: standIn ? .standIn : .human, summary: "s\(id)")
+        QuestEvent(id: id, type: type, actor: "Rythm", actorKind: standIn ? .standIn : .human, summary: "s\(id)")
     }
 
     func testReconnectsNeverDuplicateOrReorder() {

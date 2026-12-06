@@ -151,10 +151,10 @@ export function openDatabase(filePath: string): DatabaseSync {
 }
 
 function seedDemoGraph(db: DatabaseSync): void {
-  // The preset cast: Emma, her friends Liam Patel and Jimmy Chung (onboarded Scouts), and the people in their address books, with Sofia Reyes, CEO of Northwind Labs, among Liam's.
+  // The preset cast: Rayan, his friends Rythm Panchal and Jimmy Chung (onboarded Scouts), and the people in their address books, with Runbo Li, CEO of Magic Hour, among Rythm's.
   // Older databases carried a different cast. Those seeded rows are replaced; anything else is left alone.
   db.exec(
-    `DELETE FROM contacts WHERE id IN ('c_emma_nitya', 'c_nitya_alicia');
+    `DELETE FROM contacts WHERE id IN ('c_rayan_nitya', 'c_nitya_alicia');
      DELETE FROM users WHERE id = 'user_nitya';`,
   );
   const now = Date.now();
@@ -162,32 +162,32 @@ function seedDemoGraph(db: DatabaseSync): void {
     `INSERT OR REPLACE INTO users (id, name, email, phone, linkedin_url, x_handle, onboarded, created_at)
      VALUES (?, ?, ?, ?, ?, ?, 1, ?)`,
   );
-  insertUser.run("user_emma", "Emma", "emma@example.test", "", "", "", now);
-  insertUser.run("user_liam", "Liam Patel", "liam@example.test", "", "", "liampatel", now);
+  insertUser.run("user_rayan", "Rayan", "rayan@example.test", "", "", "", now);
+  insertUser.run("user_rythm", "Rythm Panchal", "rythm@example.test", "", "", "rythmpanchal", now);
   const insertContact = db.prepare(
     `INSERT OR REPLACE INTO contacts (
       id, owner_id, name, role, company, notes, email, phone, linkedin_url, tags, profile_url, x_handle, linked_user_id, created_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   insertContact.run(
-    "c_emma_liam",
-    "user_emma",
-    "Liam Patel",
+    "c_rayan_rythm",
+    "user_rayan",
+    "Rythm Panchal",
     "",
-    "Northwind Labs",
-    "Emma knows Liam personally. Onboarded. Liam works at Northwind Labs with Sofia Reyes.",
-    "liam@example.test",
+    "Magic Hour",
+    "Rayan knows Rythm personally. Onboarded. Rythm works at Magic Hour with Runbo Li.",
+    "rythm@example.test",
     "",
     "",
     JSON.stringify(["friend", "scout"]),
     "",
-    "liampatel",
-    "user_liam",
+    "rythmpanchal",
+    "user_rythm",
     now,
   );
   insertContact.run(
-    "c_emma_samir",
-    "user_emma",
+    "c_rayan_samir",
+    "user_rayan",
     "Samir Adeyemi",
     "engineer",
     "Campus Robotics",
@@ -202,31 +202,31 @@ function seedDemoGraph(db: DatabaseSync): void {
     now,
   );
   insertContact.run(
-    "c_liam_sofia",
-    "user_liam",
-    "Sofia Reyes",
+    "c_rythm_runbo",
+    "user_rythm",
+    "Runbo Li",
     "CEO",
-    "Northwind Labs",
-    "Emma knows Sofia personally. Sofia Reyes is the CEO of Northwind Labs, where Liam works.",
-    "sofia@example.test",
+    "Magic Hour",
+    "Rayan knows Runbo personally. Runbo Li is the CEO of Magic Hour, where Rythm works.",
+    "runbo@example.test",
     "",
     "",
     JSON.stringify(["ceo"]),
     "",
-    "sofiareyes",
+    "runboli",
     "",
     now,
   );
-  // Jimmy Chung is the second onboarded Scout. His circle is design and engineering, Liam's is the Northwind Labs side: video and money.
+  // Jimmy Chung is the second onboarded Scout. His circle is design and engineering, Rythm's is the Magic Hour side: video and money.
   // Different asks therefore route through different Scouts and Helpers. First names only, nothing else claimed.
   insertUser.run("user_jimmy", "Jimmy Chung", "jimmy@example.test", "", "", "", now);
   insertContact.run(
-    "c_emma_jimmy",
-    "user_emma",
+    "c_rayan_jimmy",
+    "user_rayan",
     "Jimmy Chung",
     "",
     "",
-    "Emma knows Jimmy personally. Onboarded.",
+    "Rayan knows Jimmy personally. Onboarded.",
     "jimmy@example.test",
     "",
     "",
@@ -238,17 +238,17 @@ function seedDemoGraph(db: DatabaseSync): void {
   );
   // id, owner, name, role, note
   const circle: [string, string, string, string, string][] = [
-    ["c_liam_nitya", "user_liam", "Nitya", "videographer", "Shoots and edits short videos as a camera operator."],
-    ["c_liam_jay", "user_liam", "Jay", "angel investor", "Invests early in startups and backs founders."],
+    ["c_rythm_nitya", "user_rythm", "Nitya", "videographer", "Shoots and edits short videos as a camera operator."],
+    ["c_rythm_jay", "user_rythm", "Jay", "angel investor", "Invests early in startups and backs founders."],
     ["c_jimmy_sammy", "user_jimmy", "Sammy", "product designer", "Designs product interfaces, landing pages and brands."],
     ["c_jimmy_jack", "user_jimmy", "Jack", "software engineer", "Builds backends and web apps, reviews code."],
   ];
   for (const [id, owner, name, role, note] of circle) {
-    const knower = owner === "user_jimmy" ? "Jimmy" : "Liam";
-    insertContact.run(id, owner, name, role, "", `Emma knows ${name} personally. ${knower} knows ${name} too. ${note}`, `${name.toLowerCase()}@example.test`, "", "", JSON.stringify(["friend"]), "", "", "", now);
+    const knower = owner === "user_jimmy" ? "Jimmy" : "Rythm";
+    insertContact.run(id, owner, name, role, "", `Rayan knows ${name} personally. ${knower} knows ${name} too. ${note}`, `${name.toLowerCase()}@example.test`, "", "", JSON.stringify(["friend"]), "", "", "", now);
   }
-  db.exec(`DELETE FROM contacts WHERE id IN ('c_liam_jack', 'c_liam_sammy')`);
-  db.exec(`DELETE FROM contacts WHERE id IN ('c_liam_marcus', 'c_liam_priya')`);
+  db.exec(`DELETE FROM contacts WHERE id IN ('c_rythm_jack', 'c_rythm_sammy')`);
+  db.exec(`DELETE FROM contacts WHERE id IN ('c_rythm_marcus', 'c_rythm_priya')`);
 }
 
 export function withTx<T>(db: DatabaseSync, fn: () => T): T {

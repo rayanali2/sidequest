@@ -1,7 +1,7 @@
 import XCTest
 
 /// The stage demo's app (`make ios-ui-stage`): built with TEST_MODE_LABELS=off and pointed at a stage stack, whose
-/// Stripe is the local stand-in. Emma picks the reward, sees the split, holds it with one tap, and the quest is
+/// Stripe is the local stand-in. Rayan picks the reward, sees the split, holds it with one tap, and the quest is
 /// sent to the Scout, with no "test mode" wording anywhere. Skipped unless the runner sets STAGE=1.
 final class StageTests: XCTestCase {
     private var app: XCUIApplication!
@@ -18,7 +18,7 @@ final class StageTests: XCTestCase {
             .waitForExistence(timeout: 15))
     }
 
-    func testEmmaPicksTheRewardAndHoldsItWithNoTestModeWording() throws {
+    func testRayanPicksTheRewardAndHoldsItWithNoTestModeWording() throws {
         app.buttons["New quest"].firstMatch.tap()
         let ask = app.textFields.firstMatch
         XCTAssertTrue(ask.waitForExistence(timeout: 5))

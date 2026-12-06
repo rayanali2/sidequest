@@ -17,10 +17,10 @@ final class ClientTests: XCTestCase {
     func testDevUserHeaderForSeededPersonas() async throws {
         let body = try fixture("me")
         let (session, key) = StubProtocol.session { _ in .init(body: body) }
-        let client = APIClient(baseURL: base, credentials: StaticCredentials(.devUser("demo_emma")), session: session)
+        let client = APIClient(baseURL: base, credentials: StaticCredentials(.devUser("demo_rayan")), session: session)
         _ = try await client.me()
         let sent = try XCTUnwrap(StubProtocol.requests(key).first)
-        XCTAssertEqual(sent.value(forHTTPHeaderField: "X-Dev-User"), "demo_emma")
+        XCTAssertEqual(sent.value(forHTTPHeaderField: "X-Dev-User"), "demo_rayan")
         XCTAssertNil(sent.value(forHTTPHeaderField: "Authorization"))
     }
 
@@ -32,7 +32,7 @@ final class ClientTests: XCTestCase {
         }
         let credentials = RotatingCredentials(stale: .bearer("stale"), fresh: .bearer("fresh"))
         let me = try await APIClient(baseURL: base, credentials: credentials, session: session).me()
-        XCTAssertEqual(me.displayName, "Emma")
+        XCTAssertEqual(me.displayName, "Rayan")
         XCTAssertEqual(credentials.refreshes, 1)
         XCTAssertEqual(StubProtocol.requests(key).count, 2)
     }

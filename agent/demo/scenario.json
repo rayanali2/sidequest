@@ -1,8 +1,8 @@
 {
-  "note": "Edit requester, contacts, scout_x_handle, and helper. Set photo to a path under web/public/people/ (empty draws a monogram). Liam Patel's role is left blank to edit. The Samir Adeyemi and Helen Ward rows are placeholders. The network rows are other people Emma knows (Nitya and Jay through Liam, Jack and Sammy through Jimmy Chung), so the agent ranks the Helper against them. First names and a plausible demo role, nothing else claimed.",
+  "note": "Edit requester, contacts, scout_x_handle, and helper. Set photo to a path under web/public/people/ (empty draws a monogram). Rythm Panchal's role is left blank to edit. The Samir Adeyemi and Helen Ward rows are placeholders. The network rows are other people Rayan knows (Nitya and Jay through Rythm, Jack and Sammy through Jimmy Chung), so the agent ranks the Helper against them. First names and a plausible demo role, nothing else claimed.",
   "requester": {
-    "name": "Emma",
-    "photo": "/people/emma.jpg"
+    "name": "Rayan",
+    "photo": "/people/rayan.jpg"
   },
   "ask": {
     "text": "I want an intro to a CEO",
@@ -11,17 +11,17 @@
     "reward": 20,
     "currency": "CAD"
   },
-  "scout_x_handle": "liampatel",
+  "scout_x_handle": "rythmpanchal",
   "contacts": [
     {
-      "name": "Liam Patel",
+      "name": "Rythm Panchal",
       "role": "",
-      "company": "Northwind Labs",
-      "notes": "Emma knows Liam personally. Liam works at Northwind Labs with Sofia Reyes.",
+      "company": "Magic Hour",
+      "notes": "Rayan knows Rythm personally. Rythm works at Magic Hour with Runbo Li.",
       "profile_url": "",
       "channel": "sms",
-      "x_handle": "liampatel",
-      "photo": "/people/liam.png"
+      "x_handle": "rythmpanchal",
+      "photo": "/people/rythm.png"
     },
     {
       "name": "Samir Adeyemi",
@@ -45,21 +45,21 @@
     }
   ],
   "helper": {
-    "name": "Sofia Reyes",
+    "name": "Runbo Li",
     "role": "CEO",
-    "company": "Northwind Labs",
-    "notes": "Emma knows Sofia personally. Sofia Reyes is the CEO of Northwind Labs, where Liam works.",
+    "company": "Magic Hour",
+    "notes": "Rayan knows Runbo personally. Runbo Li is the CEO of Magic Hour, where Rythm works.",
     "profile_url": "",
     "channel": "email",
-    "x_handle": "sofiareyes",
-    "photo": "/people/sofia.jpg"
+    "x_handle": "runboli",
+    "photo": "/people/runbo.jpg"
   },
   "network": [
     {
       "name": "Nitya",
       "role": "videographer",
       "company": "",
-      "notes": "Emma knows Nitya personally. Shoots and edits short videos as a camera operator.",
+      "notes": "Rayan knows Nitya personally. Shoots and edits short videos as a camera operator.",
       "profile_url": "",
       "channel": "email",
       "x_handle": "",
@@ -69,7 +69,7 @@
       "name": "Jack",
       "role": "software engineer",
       "company": "",
-      "notes": "Emma knows Jack personally. Builds backends and web apps, reviews code.",
+      "notes": "Rayan knows Jack personally. Builds backends and web apps, reviews code.",
       "profile_url": "",
       "channel": "email",
       "x_handle": "",
@@ -79,7 +79,7 @@
       "name": "Jay",
       "role": "angel investor",
       "company": "",
-      "notes": "Emma knows Jay personally. Invests early in startups and backs founders.",
+      "notes": "Rayan knows Jay personally. Invests early in startups and backs founders.",
       "profile_url": "",
       "channel": "email",
       "x_handle": "",
@@ -89,7 +89,7 @@
       "name": "Sammy",
       "role": "product designer",
       "company": "",
-      "notes": "Emma knows Sammy personally. Designs product interfaces, landing pages and brands.",
+      "notes": "Rayan knows Sammy personally. Designs product interfaces, landing pages and brands.",
       "profile_url": "",
       "channel": "email",
       "x_handle": "",
@@ -97,7 +97,7 @@
     }
   ],
   "script": {
-    "vouch": "Liam Patel: I know Sofia Reyes. I can make this intro.",
-    "accept": "Sofia Reyes: I'll take the intro."
+    "vouch": "Rythm Panchal: I know Runbo Li. I can make this intro.",
+    "accept": "Runbo Li: I'll take the intro."
   }
 }

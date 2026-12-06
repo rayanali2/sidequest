@@ -60,7 +60,7 @@ def assert_no_contact_details(test: TestCase, payload, secrets: set[str], where:
 def complete(t, token: str) -> None:
     accept(token)
     checkin.checkin_with_pin(token, checkin.issue_code(Quest.objects.get(pk=t.quest.pk))["pin"])
-    checkin.confirm(t.quest.pk, role="REQUESTER", done=True, actor="Emma")
+    checkin.confirm(t.quest.pk, role="REQUESTER", done=True, actor="Rayan")
     checkin.helper_confirm(token, done=True)
 
 
@@ -71,13 +71,13 @@ class RequesterNeverSeesContactDetailsTests(TestCase):
     def setUp(self) -> None:
         build_world(self)
         self.unrelated = Contact.objects.create(
-            owner=self.liam, source="MANUAL", display_name="Zed Baker", title="Pastry chef", email="zed@bakery.example"
+            owner=self.rythm, source="MANUAL", display_name="Zed Baker", title="Pastry chef", email="zed@bakery.example"
         )
-        self.secrets = contact_strings(self.sofia, self.priya, self.unrelated) | {"+14165550101"}
+        self.secrets = contact_strings(self.runbo, self.priya, self.unrelated) | {"+14165550101"}
 
     def test_quest_detail_and_timeline_after_completion(self) -> None:
-        complete(self, pick(self, self.sofia))
-        self.client.force_login(self.emma)
+        complete(self, pick(self, self.runbo))
+        self.client.force_login(self.rayan)
         detail = self.client.get(f"/api/quests/{self.quest.pk}").json()
         events = self.client.get(f"/api/quests/{self.quest.pk}/events").json()
         self.assertEqual(detail["status"], "COMPLETED")
@@ -85,7 +85,7 @@ class RequesterNeverSeesContactDetailsTests(TestCase):
         assert_no_contact_details(self, events, self.secrets, "timeline")
 
     async def test_live_stream_after_completion(self) -> None:
-        await sync_to_async(lambda: complete(self, pick(self, self.sofia)))()
+        await sync_to_async(lambda: complete(self, pick(self, self.runbo)))()
         token = await sync_to_async(viewer_token)(self.quest)
         response = await self.async_client.get(f"/api/quests/{self.quest.pk}/events/stream?token={token}")
         body = "".join([chunk.decode() if isinstance(chunk, bytes) else chunk async for chunk in response])
@@ -98,7 +98,7 @@ class RequesterNeverSeesContactDetailsTests(TestCase):
         card = self.client.get(f"/api/scout/{raw}").json()
         assert_no_contact_details(self, card, self.secrets, "Scout card")
         self.assertNotIn("Zed", json.dumps(card))  # not a fit: the Scout's other contacts aren't listed
-        token = pick(self, self.sofia)
+        token = pick(self, self.runbo)
         helper_card = self.client.get(f"/api/helper/{token}").json()
         assert_no_contact_details(self, helper_card, self.secrets, "Helper card")
         self.assertNotIn("Priya", json.dumps(helper_card))
@@ -106,15 +106,15 @@ class RequesterNeverSeesContactDetailsTests(TestCase):
     def test_ai_brief_is_cleaned_but_keeps_the_call_link(self) -> None:
         zoom = "https://zoom.us/j/12345678901"
         Quest.objects.filter(pk=self.quest.pk).update(mode="REMOTE", call_link=zoom, location="")
-        token = pick(self, self.sofia)
+        token = pick(self, self.runbo)
         when = helper.time_text(Quest.objects.get(pk=self.quest.pk))
-        text = f"{when}: join {zoom}. Running late? Write sofia@example.com or call +1 416 555 0101."
+        text = f"{when}: join {zoom}. Running late? Write runbo@example.com or call +1 416 555 0101."
         with use_model(TestModel(custom_output_args={"brief": text, "landmark": zoom, "time": when})):
             accept(token)
         stored = self.client.get(f"/api/helper/{token}").json()["brief"]
         self.assertEqual(stored["source"], "ai")  # grounded, so the model's own words were kept...
         self.assertIn(zoom, stored["brief"])  # ...with the call link intact...
-        self.assertNotIn("sofia@example.com", stored["brief"])  # ...and no contact details
+        self.assertNotIn("runbo@example.com", stored["brief"])  # ...and no contact details
         self.assertNotIn("555 0101", stored["brief"])
 
     def test_a_refused_new_person_isnt_echoed_back(self) -> None:
@@ -138,8 +138,8 @@ class ConsentAndSuppressionTests(TestCase):
         build_world(self)
 
     def test_turning_routing_off_mid_quest_stops_the_next_hop(self) -> None:
-        RoutingConsent.objects.filter(scout=self.jimmy, requester=self.emma).update(routing_allowed=False)
-        scout.decline(self.route, reason="no_fit")  # Liam passes; Jimmy was next in the stored ranking
+        RoutingConsent.objects.filter(scout=self.jimmy, requester=self.rayan).update(routing_allowed=False)
+        scout.decline(self.route, reason="no_fit")  # Rythm passes; Jimmy was next in the stored ranking
         self.assertFalse(Route.objects.filter(quest=self.quest, scout=self.jimmy).exists())
         self.assertEqual(Quest.objects.get(pk=self.quest.pk).status, "EXPIRED")
 
@@ -160,8 +160,8 @@ class ConsentAndSuppressionTests(TestCase):
         self.assertFalse(Invite.objects.filter(role="HELPER").exists())
 
     def test_send_for_me_never_emails_someone_who_opted_out_after_the_vouch(self) -> None:
-        scout.vouch(self.route, contact_id=self.sofia.pk, new_person=None, text="Sofia fits")
-        Suppression.suppress(self.sofia.email, None)
+        scout.vouch(self.route, contact_id=self.runbo.pk, new_person=None, text="Runbo fits")
+        Suppression.suppress(self.runbo.email, None)
         with mock.patch("core.messaging.send_email") as email, mock.patch("core.messaging.send_sms") as sms:
             with self.assertRaises(InvalidTransition):
                 scout.forward(self.route, channel="SEND_FOR_ME")
@@ -169,23 +169,23 @@ class ConsentAndSuppressionTests(TestCase):
         sms.assert_not_called()
 
     def test_stand_in_message_names_the_scout_only_with_mention_allowed(self) -> None:
-        scout.vouch(self.route, contact_id=self.sofia.pk, new_person=None, text="Sofia fits")
+        scout.vouch(self.route, contact_id=self.runbo.pk, new_person=None, text="Runbo fits")
         with mock.patch("core.messaging.send_email", return_value=SENT) as email:
             scout.forward(self.route, channel="SEND_FOR_ME", stand_in=True)
-        self.assertIn("Sent by an AI stand-in for a friend of Emma.", email.call_args.args[2])
-        self.assertNotIn("Liam", email.call_args.args[2])
-        RoutingConsent.objects.filter(scout=self.liam, requester=self.emma).update(mention_allowed=True)
+        self.assertIn("Sent by an AI stand-in for a friend of Rayan.", email.call_args.args[2])
+        self.assertNotIn("Rythm", email.call_args.args[2])
+        RoutingConsent.objects.filter(scout=self.rythm, requester=self.rayan).update(mention_allowed=True)
         Invite.objects.filter(role="HELPER").update(created_at=timezone.now() - timedelta(minutes=5))
         with mock.patch("core.messaging.send_email", return_value=SENT) as email:
             scout.forward(self.route, channel="SEND_FOR_ME", stand_in=True)
-        self.assertIn("Sent by an AI stand-in for Liam.", email.call_args.args[2])
+        self.assertIn("Sent by an AI stand-in for Rythm.", email.call_args.args[2])
 
     def test_cancel_doesnt_email_a_helper_who_opted_out(self) -> None:
-        accept(pick(self, self.sofia))
-        Suppression.suppress(self.sofia.email, None)
+        accept(pick(self, self.runbo))
+        Suppression.suppress(self.runbo.email, None)
         with mock.patch("quests.lifecycle.send_email", return_value=SENT) as email:
-            lifecycle.cancel(Quest.objects.get(pk=self.quest.pk), actor="Emma")
-        self.assertEqual([c.args[0] for c in email.call_args_list], [self.liam.email])
+            lifecycle.cancel(Quest.objects.get(pk=self.quest.pk), actor="Rayan")
+        self.assertEqual([c.args[0] for c in email.call_args_list], [self.rythm.email])
 
 
 @override_settings(**QUIET)
@@ -199,15 +199,15 @@ class HelperChoiceTests(TestCase):
         return list(Event.objects.filter(type="route_vouched").order_by("id").values_list("data", flat=True))
 
     def test_suggested_then_scout_chosen_are_labeled(self) -> None:
-        scout.vouch(self.route, contact_id=self.sofia.pk, new_person=None, text="Sofia fits")
+        scout.vouch(self.route, contact_id=self.runbo.pk, new_person=None, text="Runbo fits")
         self.assertEqual(self.vouched()[-1]["helper_choice"], "SUGGESTED")
-        chef = Contact.objects.create(owner=self.liam, source="MANUAL", display_name="Zed Baker", title="Chef")
+        chef = Contact.objects.create(owner=self.rythm, source="MANUAL", display_name="Zed Baker", title="Chef")
         scout.vouch(self.route, contact_id=chef.pk, new_person=None, text="Zed knows everyone")
         self.assertEqual(self.vouched()[-1]["helper_choice"], "SCOUT_CHOSEN")
         self.assertEqual(Route.objects.get(pk=self.route.pk).helper_choice, "SCOUT_CHOSEN")
 
     def test_repick_before_forwarding_updates_the_timeline_once(self) -> None:
-        scout.vouch(self.route, contact_id=self.sofia.pk, new_person=None, text="Sofia fits")
+        scout.vouch(self.route, contact_id=self.runbo.pk, new_person=None, text="Runbo fits")
         scout.vouch(self.route, contact_id=self.priya.pk, new_person=None, text="Priya fits better")
         events = self.vouched()
         self.assertEqual(len(events), 2)
@@ -231,9 +231,11 @@ class HelperChoiceTests(TestCase):
 
     def test_own_contacts_who_are_the_requester_or_scout_are_refused(self) -> None:
         as_requester = Contact.objects.create(
-            owner=self.liam, source="MANUAL", display_name="R", email="EMMA@example.com"
+            owner=self.rythm, source="MANUAL", display_name="R", email="RAYAN@example.com"
         )
-        as_scout = Contact.objects.create(owner=self.liam, source="MANUAL", display_name="Me", email="liam@example.com")
+        as_scout = Contact.objects.create(
+            owner=self.rythm, source="MANUAL", display_name="Me", email="rythm@example.com"
+        )
         for contact in (as_requester, as_scout):
             with self.assertRaises(ValidationError):
                 scout.vouch(self.route, contact_id=contact.pk, new_person=None, text="fits")
@@ -253,7 +255,7 @@ class StandInTimingTests(TestCase):
         self.assertEqual(Route.objects.get(pk=self.route.pk).status, "PENDING")
 
     def test_a_helper_who_answers_first_is_never_stood_in_for(self) -> None:
-        token = pick(self, self.sofia)
+        token = pick(self, self.runbo)
         accept(token)
         StepDeadline.objects.update(due_at=timezone.now() - timedelta(seconds=1))
         run_due()
@@ -269,8 +271,8 @@ class StandInRecordTests(TestCase):
         build_world(self, stand_in_enabled=True)
 
     def test_takeover_writes_no_second_vouch(self) -> None:
-        scout.vouch(self.route, contact_id=self.sofia.pk, new_person=None, text="Sofia fits", actor_kind="STAND_IN")
-        result = scout.vouch(self.route, contact_id=self.sofia.pk, new_person=None, text="Sofia, truly")
+        scout.vouch(self.route, contact_id=self.runbo.pk, new_person=None, text="Runbo fits", actor_kind="STAND_IN")
+        result = scout.vouch(self.route, contact_id=self.runbo.pk, new_person=None, text="Runbo, truly")
         self.assertTrue(result["took_over"])
         self.assertEqual(Event.objects.filter(type="route_vouched").count(), 1)
         self.assertEqual(Event.objects.filter(type="takeover").count(), 1)
@@ -278,7 +280,7 @@ class StandInRecordTests(TestCase):
 
     def test_reward_says_when_a_stand_in_handled_the_scout_step(self) -> None:
         result = scout.vouch(
-            self.route, contact_id=self.sofia.pk, new_person=None, text="Sofia fits", actor_kind="STAND_IN"
+            self.route, contact_id=self.runbo.pk, new_person=None, text="Runbo fits", actor_kind="STAND_IN"
         )
         scout.forward(self.route, channel="COPY", stand_in=True)
         complete(self, result["helper_link"].rsplit("/", 1)[-1])
@@ -295,24 +297,24 @@ class NoSelfRewardTests(TestCase):
         build_world(self)
 
     def test_scout_with_the_requesters_email_gets_nothing(self) -> None:
-        token = pick(self, self.sofia)
+        token = pick(self, self.runbo)
         with mock.patch("rewards.ledger.settle"):
             complete(self, token)
-        User.objects.filter(pk=self.liam.pk).update(email="Emma@Example.com")
+        User.objects.filter(pk=self.rythm.pk).update(email="Rayan@Example.com")
         with self.assertRaises(InvalidTransition):
             ledger.allocate(self.quest.pk)
         self.assertFalse(LedgerEntry.objects.exists())
 
     def test_rows_use_the_quests_currency_and_reconfirming_adds_none(self) -> None:
         Quest.objects.filter(pk=self.quest.pk).update(currency="USD")
-        token = pick(self, self.sofia)
+        token = pick(self, self.runbo)
         complete(self, token)
-        checkin.confirm(self.quest.pk, role="REQUESTER", done=True, actor="Emma")
+        checkin.confirm(self.quest.pk, role="REQUESTER", done=True, actor="Rayan")
         checkin.helper_confirm(token, done=True)
         self.assertEqual(sorted(LedgerEntry.objects.values_list("currency", flat=True)), ["USD", "USD"])
 
     def test_nothing_is_allocated_after_a_cancel(self) -> None:
-        lifecycle.cancel(Quest.objects.get(pk=self.quest.pk), actor="Emma")
+        lifecycle.cancel(Quest.objects.get(pk=self.quest.pk), actor="Rayan")
         with self.assertRaises(InvalidTransition):
             ledger.allocate(self.quest.pk)
         self.assertFalse(LedgerEntry.objects.exists())

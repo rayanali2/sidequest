@@ -87,7 +87,7 @@ try {
   clock.lap("CSV imported");
 
   // Who may ask: off until switched on; then off again.
-  const routing = page.getByRole("checkbox", { name: /Let Emma.s quests come to me/ });
+  const routing = page.getByRole("checkbox", { name: /Let Rayan.s quests come to me/ });
   await routing.waitFor({ timeout: 30000 });
   const before = await routing.isChecked();
   if (before) await routing.uncheck();
@@ -152,7 +152,7 @@ try {
   await page.locator("#my-phone").fill("");
   await page.getByRole("button", { name: /Save number/ }).tap();
   await page.getByText("Removed.").waitFor({ timeout: 30000 });
-  if (before) await page.getByRole("checkbox", { name: /Let Emma.s quests come to me/ }).check();
+  if (before) await page.getByRole("checkbox", { name: /Let Rayan.s quests come to me/ }).check();
 
   console.log("\ntimings:\n" + table(clock.laps));
   console.log(`\nONBOARDING RUN PASS: ${checks.length} checks, ${(clock.total() / 1000).toFixed(1)} s`);

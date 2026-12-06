@@ -5,7 +5,7 @@
 OneAway has one idea: the person you need is one introduction away. The design shows that and little else.
 
 - **The network is faces, not a list.** You type one line and the screen becomes a crowd, out of focus. The agent's choices come into focus: the Scout, then the Helper, with a line drawn between them. People you already know are in that crowd from the start.
-- **One line per moment.** Each screen says one thing in large serif type: a name, "Asking Sofia.", "Sofia said yes." The agent's working is shown as marks and bars, not paragraphs.
+- **One line per moment.** Each screen says one thing in large serif type: a name, "Asking Runbo.", "Runbo said yes." The agent's working is shown as marks and bars, not paragraphs.
 - **One route, everywhere.** The same three faces joined by a line appear on the run, the projector view, the receipt, and the pages the Scout and Helper open on their phones.
 - **One signal colour.** Green means found, yes, paid. Nothing else is green.
 - **Photos that belong.** Every face, photo or monogram, gets one crop, grade and grain, so a night-time phone shot and a studio headshot read as one set.
@@ -42,7 +42,7 @@ Every screen was captured from a live run (the agent with its OpenRouter models,
 
 | Finding | Change |
 |---|---|
-| The line under a name said the name again ("Sofia Reyes is a CEO of Northwind Labs and personally known to Emma.") and carried the model's "so ..." afterthought. | `tidyReason` (`web/lib/agent-stream.ts`) drops the repeated subject, the leading article and the afterthought: "CEO of Northwind Labs and personally known to Emma." The words are still the agent's. |
+| The line under a name said the name again ("Runbo Li is a CEO of Magic Hour and personally known to Rayan.") and carried the model's "so ..." afterthought. | `tidyReason` (`web/lib/agent-stream.ts`) drops the repeated subject, the leading article and the afterthought: "CEO of Magic Hour and personally known to Rayan." The words are still the agent's. |
 | A row of 11px timings and tool names ("1.7s", "email", "rec") under the tool marks, and a 14px closing sentence under the split, repeated what the faces and the loop view already show. | The marks are icons only (the time and tool are in each mark's title and on the loop view). The closing sentence is spoken and read by screen readers, not printed. |
 | The crowd was thin and every stranger wore the same silhouette, so it read as a template. | 150 people on a laptop (64 on a phone) instead of 96 (46), and seven hair shapes in 30 variants (long, bun, cap, curls, hood, short, bald). Photographed people still sit in it, out of focus. |
 | `/loop` at 1920x1080 was 13px type in six columns with the bottom third empty. | Four columns that fill the screen; type scales with width and height (the smallest word is about 17px at 1080p, labels 36px); the title and totals are larger. |
@@ -67,7 +67,7 @@ The agent demo screens now carry no AI mark, no "simulated" label and no test-mo
 
 - **A yes you can see.** On the Helper's phone, a yes floods the screen in the one signal green and buzzes where the phone allows; with reduced motion it is a still colour. ([`helper-yes-390`](../web/screenshots/helper-yes-390.png))
 - **Sound, quiet.** Five tones (tick while it searches, lock, resolve, yes, split), made in the browser with no files. They are on by default, the agent's voice is off by default, and one icon cycles tones, voice and off.
-- **The found fact.** When a live lookup finds something about the Helper, one line of at most 90 characters and the host it came from sit under "Asking Sofia." Nothing shows for a recorded answer, or when there is no real source. ([`found-1280`](../web/screenshots/found-1280.png))
+- **The found fact.** When a live lookup finds something about the Helper, one line of at most 90 characters and the host it came from sit under "Asking Runbo." Nothing shows for a recorded answer, or when there is no real source. ([`found-1280`](../web/screenshots/found-1280.png))
 - **The stage QR.** The room-sized view shows the Helper QR while the Helper has not answered, so the room can scan from the projector. ([`stage-qr-1920`](../web/screenshots/stage-qr-1920.png))
 - **Any ask.** Four preset chips under the input; each route is its own set of faces ([Designer](../web/screenshots/reveal-helper-designer-1280.png), [Video](../web/screenshots/reveal-helper-video-1280.png)). An ask nobody fits ends on one line and no invite ([`no-match-1280`](../web/screenshots/no-match-1280.png)).
 

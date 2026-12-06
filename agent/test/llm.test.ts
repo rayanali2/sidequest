@@ -64,7 +64,7 @@ test("an empty reply names the model and finish reason", async () => {
 });
 
 test("a reply cut off by the token limit fails even when some text came back", async () => {
-  const { fetchImpl } = reply(200, { choices: [{ finish_reason: "length", message: { content: "{\"summary\":\"Emma got" } }] });
+  const { fetchImpl } = reply(200, { choices: [{ finish_reason: "length", message: { content: "{\"summary\":\"Rayan got" } }] });
   await assert.rejects(openRouterLlm(env, fetchImpl).complete({ purpose: "summary", prompt: "p", timeoutMs: 1000 }), /finish_reason=length/);
 });
 

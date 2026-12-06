@@ -23,7 +23,7 @@ npm run demo
 ```
 
 `npm run demo` checks `demo/scenario.json`, listens on `0.0.0.0`, runs that scenario, and prints the LAN URL plus a terminal QR code for the helper invite.
-The preset cast is Emma asking for an intro to a CEO, friend Liam Patel as the Scout, and Sofia Reyes (CEO, Northwind Labs) as the Helper. Liam works at Northwind Labs too.
+The preset cast is Rayan asking for an intro to a CEO, friend Rythm Panchal as the Scout, and Runbo Li (CEO, Magic Hour) as the Helper. Rythm works at Magic Hour too.
 Edit those names in the scenario before you show it.
 After the invite is up, the models wait `SIM_DELAY_MS` (default 3 seconds), then accept, wait `SIM_CHECKIN_MS` (default 4 seconds) and check in. A phone that accepts ends the wait at once and becomes the Helper: the model does not check in for it, and the run waits for the phone's PIN (a quest whose phone never checks in expires after `HUMAN_TIMEOUT_MS`). A phone that has only opened the link (`POST /invite/:token/open`) gets `SIM_OPEN_GRACE_MS` (default 20000) more before the model answers.
 `npm start` serves the same API and does not auto-run the scenario.
@@ -53,7 +53,7 @@ Octoparse stays in the repo and stays off unless `OCTOPARSE_ENABLED=1`.
 That fixture is recorded rehearsal data.
 Every event from a dry run has `"replay": true` and a summary that starts with `Replay.`
 A model score for a name outside the contact list or the provider payload is ignored.
-The demo Helper is Sofia Reyes from `demo/scenario.json`, which you can edit.
+The demo Helper is Runbo Li from `demo/scenario.json`, which you can edit.
 
 ```bash
 npm run dry-run
@@ -191,14 +191,14 @@ There is no approval call between stages.
 CSV columns are `name, role, company, notes, email, phone, linkedin_url, tags, profile_url, x_handle`.
 Tags in a CSV cell are separated with `|`.
 
-The demo seeds Emma and Liam Patel as onboarded users.
-Emma's contacts include Liam.
-Liam's contacts include Sofia Reyes, the CEO of Northwind Labs, with a placeholder email.
+The demo seeds Rayan and Rythm Panchal as onboarded users.
+Rayan's contacts include Rythm.
+Rythm's contacts include Runbo Li, the CEO of Magic Hour, with a placeholder email.
 An older database with the previous cast is migrated on boot: the seeded rows are replaced and quests are kept.
-Hop one ranks Emma's onboarded contacts and picks the Scout.
+Hop one ranks Rayan's onboarded contacts and picks the Scout.
 Hop two ranks that Scout's own contacts and picks the Helper.
 Grok only adds a public profile for the Helper.
-The email, SMS, or LinkedIn message introduces Emma through the Scout and includes the accept link.
+The email, SMS, or LinkedIn message introduces Rayan through the Scout and includes the accept link.
 With no Resend, SMTP, or Twilio key, the composed email is logged on the delivery event and the Scout is notified on a `notify` event.
 `GET /invite/:token` is the zero-install helper page.
 `POST /invite/:token/accept` locks the quest.

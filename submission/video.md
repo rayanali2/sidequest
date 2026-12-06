@@ -2,24 +2,24 @@
 
 Target: **120 seconds max, 16:9 horizontal**. Show the product working, not just people talking. Use real names only with consent. Blur or crop private phone numbers, contact lists, tokens, messages, and faces without permission. The product frames carry no AI, simulated or test-money labels, so do not add overlays on them: say that the reward is Stripe test mode (test card, no real money) in the voiceover where the amount appears, and the Devpost text says it too. Do not call a ledger split a Transfer unless the receipt shows real test-mode `tr_...` Transfer ids.
 
-Demo cast: Emma is the requester, Liam Patel of Northwind Labs is the Scout, and Sofia Reyes, CEO of Northwind Labs, is the Helper. Emma knows both personally. Both are pre-arranged, consenting participants. If Liam's vouch or Sofia's acceptance is answered by AI, narrate **AI stand-in** at that step; never make an AI-written answer sound human.
+Demo cast: Rayan is the requester, Rythm Panchal of Magic Hour is the Scout, and Runbo Li, CEO of Magic Hour, is the Helper. Rayan knows both personally. Both are pre-arranged, consenting participants. If Rythm's vouch or Runbo's acceptance is answered by AI, narrate **AI stand-in** at that step; never make an AI-written answer sound human.
 
 ## Mode truth before filming
 
 Choose the mode before the take and label the edit accordingly:
 
 - **Stable simulated rehearsal (`agent/` default):** AI stand-ins answer responsive steps and the run reaches the receipt. Useful as backup footage, never represented as a fully human run.
-- **Stage default (`agent/` simulated, phone takeover):** a person scans the QR on `/stage/<questId>`, taps yes (the phone floods green) and checks in with the PIN; no stand-in answers for them. The agent stack has no Scout page, so Liam's vouch is an AI stand-in. With nobody scanning, Sofia's yes is a stand-in too.
-- **Agent human mode:** Sofia's phone accept and PIN check-in are real; no stand-in accepts or checks in. Liam's vouch is still an AI stand-in.
+- **Stage default (`agent/` simulated, phone takeover):** a person scans the QR on `/stage/<questId>`, taps yes (the phone floods green) and checks in with the PIN; no stand-in answers for them. The agent stack has no Scout page, so Rythm's vouch is an AI stand-in. With nobody scanning, Runbo's yes is a stand-in too.
+- **Agent human mode:** Runbo's phone accept and PIN check-in are real; no stand-in accepts or checks in. Rythm's vouch is still an AI stand-in.
 - **Django mode:** Scout (`/s/<token>`), Helper (`/h/<token>`), and QR (`/c/<code>`) pages can all be driven by people when the backend is rehearsed. Tests used fixtures/dev auth; say so if that matters in the evidence caption.
 
 ## Devices and capture plan
 
-- **Camera A — main phone, horizontal:** wide/medium shots of Emma, Jimmy, Liam Patel, Sofia Reyes or the phones representing them, the meetup/introduction moment, and closing team shot.
+- **Camera A — main phone, horizontal:** wide/medium shots of Rayan, Jimmy, Rythm Panchal, Runbo Li or the phones representing them, the meetup/introduction moment, and closing team shot.
 - **Requester device — laptop or phone:** screen recording of type-or-voice ask entry, one-action dispatch, the field-of-faces route, invite/QR or PIN, and receipt. Use the largest text/browser zoom that remains realistic.
 - **Second screen:** screen recording or over-the-shoulder shot of `/loop/<questId>` while the run is live. If the second screen is not available in the final take, record a clean insert of the loop view afterwards from the same quest. `/stage/<questId>` is the alternative room view.
-- **Scout device — Liam Patel's phone when they vouch live on Django:** screen recording if easy; otherwise Camera A over-the-shoulder horizontal shot with private data hidden. If the vouch is an AI stand-in, capture the invite card with the vouch and narrate that it is a stand-in.
-- **Helper device — Sofia Reyes's phone when they accept live:** screen recording or over-the-shoulder shot of the zero-install accept screen and PIN entry. If the acceptance is an AI stand-in in simulated mode, capture the "Sofia said yes." screen and narrate that it is a stand-in. On a phone takeover, film the phone's green flood on yes.
+- **Scout device — Rythm Panchal's phone when they vouch live on Django:** screen recording if easy; otherwise Camera A over-the-shoulder horizontal shot with private data hidden. If the vouch is an AI stand-in, capture the invite card with the vouch and narrate that it is a stand-in.
+- **Helper device — Runbo Li's phone when they accept live:** screen recording or over-the-shoulder shot of the zero-install accept screen and PIN entry. If the acceptance is an AI stand-in in simulated mode, capture the "Runbo said yes." screen and narrate that it is a stand-in. On a phone takeover, film the phone's green flood on yes.
 - **Backup camera/laptop:** record the full rehearsal as a safety take before filming individual inserts.
 - **Audio:** record voiceover after the run in a quiet corner; use live room audio only where it is intelligible.
 
@@ -45,12 +45,12 @@ Before filming, create one clean real run. Do not use fictional sample data in t
 | **0:30–0:38** | **Requester screen:** reward, duration, location, one primary action. Press it in one continuous take. Tap the **CEO** chip, or type the ask. | “I press one action. OneAway structures the quest, sets the terms, and starts looking for the trusted path.” |
 | **0:38–0:47** | **Requester screen:** the field of faces scans, candidates light up and fall away, the Scout locks in. Cut any private details. | “It does not scrape strangers or invent connections. Scouts onboard once and connect contacts with consent. Their contacts stay private to them and are never shown to me.” |
 | **0:47–0:55** | **Second screen or insert:** `/loop/<questId>` with plan → act → observe cells and real timings. | “If you want the wiring, the loop view shows every model and tool call as it lands — live or recorded.” |
-| **0:55–1:03** | **Scout step:** Liam Patel's phone if they vouch live on Django, or the invite card with the vouch (an AI stand-in) on the agent stack. Show the zero-install link/vouch interaction without exposing contacts. Add a small caption: `Pre-arranged consenting participants`. | Human version: “Liam Patel is my Scout. They vouch for the request and personally forward it to someone they know.” Agent version: “Liam's vouch is an AI stand-in in this agent stack; the Helper phone step is the human part.” |
-| **1:03–1:10** | **Split screen or quick cuts:** Helper candidate evidence on requester screen + forwarded link arriving on Sofia Reyes's phone or the stand-in timer. | “Claude through OpenRouter ranks Helper candidates from Liam's own contacts. Grok can add public context. The human relationship is still the route.” |
-| **1:10–1:20** | **Helper step:** Sofia Reyes's zero-install page, referral source, terms, accept button, and actual tap if human (the phone floods green on yes; the stage screen and the PIN follow); otherwise the "Sofia said yes." screen. | Human version: “Sofia Reyes, CEO of Northwind Labs, opens the link on their phone — no install — sees who sent it, what is needed, and accepts.” Stand-in version: “Sofia Reyes did not answer inside the simulated demo window, so this acceptance is an AI stand-in for Sofia.” |
+| **0:55–1:03** | **Scout step:** Rythm Panchal's phone if they vouch live on Django, or the invite card with the vouch (an AI stand-in) on the agent stack. Show the zero-install link/vouch interaction without exposing contacts. Add a small caption: `Pre-arranged consenting participants`. | Human version: “Rythm Panchal is my Scout. They vouch for the request and personally forward it to someone they know.” Agent version: “Rythm's vouch is an AI stand-in in this agent stack; the Helper phone step is the human part.” |
+| **1:03–1:10** | **Split screen or quick cuts:** Helper candidate evidence on requester screen + forwarded link arriving on Runbo Li's phone or the stand-in timer. | “Claude through OpenRouter ranks Helper candidates from Rythm's own contacts. Grok can add public context. The human relationship is still the route.” |
+| **1:10–1:20** | **Helper step:** Runbo Li's zero-install page, referral source, terms, accept button, and actual tap if human (the phone floods green on yes; the stage screen and the PIN follow); otherwise the "Runbo said yes." screen. | Human version: “Runbo Li, CEO of Magic Hour, opens the link on their phone — no install — sees who sent it, what is needed, and accepts.” Stand-in version: “Runbo Li did not answer inside the simulated demo window, so this acceptance is an AI stand-in for Runbo.” |
 | **1:20–1:30** | **Camera A horizontal:** real interaction or compressed CEO-introduction favor. Capture the reply, advice, next step, hands/screen/faces with consent. | “Then the important part happens: a real route produces help. In this run, `[[FILL: exact introduction, reply, advice, or next step]]`.” |
 | **1:30–1:37** | **Requester + Helper devices:** PIN entered on agent human mode, or QR/PIN on Django; the mode's confirmations complete. On-screen state strip: created → scouting → vouched → accepted → checked in → completed. | “When the favor is done, the active route is checked in and the intended confirmations close the loop.” |
-| **1:37–1:46** | **Requester screen:** completion timeline and receipt. Zoom into route and split. | “OneAway closes the loop. The receipt shows the path: me, Liam Patel, Sofia Reyes, the completed outcome, and the reward split.” |
+| **1:37–1:46** | **Requester screen:** completion timeline and receipt. Zoom into route and split. | “OneAway closes the loop. The receipt shows the path: me, Rythm Panchal, Runbo Li, the completed outcome, and the reward split.” |
 | **1:46–1:52** | **Receipt close-up:** Helper 80%, Scout 20%. If the receipt shows `tr_...` ids, say the Transfers are test mode. If Stripe errored, say: PaymentIntent confirmed, split recorded, no Transfers this run. | “In this demo the reward is Stripe in test mode: `$20 CAD` total, split `$16` to the Helper and `$4` to the Scout. The PaymentIntent and the two Transfers are test mode. No real money moves.” |
 | **1:52–2:00** | **Camera A:** Rayan and Jimmy together at Stan HQ, preferably with the product visible on a screen. End on title card. | “We came looking for teammates. We built a way to reach the right person through someone you already know. OneAway — you're closer than you think.” |
 
@@ -58,11 +58,11 @@ Before filming, create one clean real run. Do not use fictional sample data in t
 
 Record or capture these after the run, using the version that matches the actual events:
 
-1. Human/human on Django: “Both Liam Patel's vouch and Sofia Reyes's acceptance came from the real participants.”
-2. Agent human mode: “Sofia Reyes's acceptance and PIN check-in were human. Liam Patel's vouch was an AI stand-in because this agent stack has no Scout page.”
-3. Scout stand-in only on Django: “Liam Patel's vouch was an AI stand-in; Sofia Reyes's acceptance was human.”
-4. Helper stand-in only on Django: “Liam Patel's vouch was human; Sofia Reyes's acceptance was an AI stand-in.”
-5. Both stand-ins / simulated mode: “Both Liam Patel's vouch and Sofia Reyes's acceptance were AI stand-ins. We are telling you instead of hiding it.”
+1. Human/human on Django: “Both Rythm Panchal's vouch and Runbo Li's acceptance came from the real participants.”
+2. Agent human mode: “Runbo Li's acceptance and PIN check-in were human. Rythm Panchal's vouch was an AI stand-in because this agent stack has no Scout page.”
+3. Scout stand-in only on Django: “Rythm Panchal's vouch was an AI stand-in; Runbo Li's acceptance was human.”
+4. Helper stand-in only on Django: “Rythm Panchal's vouch was human; Runbo Li's acceptance was an AI stand-in.”
+5. Both stand-ins / simulated mode: “Both Rythm Panchal's vouch and Runbo Li's acceptance were AI stand-ins. We are telling you instead of hiding it.”
 
 If either stand-in was used, include the matching sentence in the final video either as voiceover or as a readable caption at the relevant step. If both were used, name both in the same sentence at least once.
 
@@ -89,10 +89,10 @@ Record these even if they do not all make the final cut:
 - Do not claim the product caused the team to form.
 - Do not make market-novelty claims.
 - Do not imply a founder, organizer, CEO, or public figure endorsed OneAway unless they explicitly did and approved the usage.
-- Disclose that Liam Patel and Sofia Reyes are pre-arranged, consenting participants if the final cut does not make that obvious.
+- Disclose that Rythm Panchal and Runbo Li are pre-arranged, consenting participants if the final cut does not make that obvious.
 - Say in the voiceover that the reward is Stripe test mode with a test payment method and no real money; add no label on the product frames.
 - Do not say a Transfer happened unless the receipt shows real test-mode `tr_...` ids. Otherwise say PaymentIntent confirmed and split recorded.
-- Never make an AI stand-in vouch or acceptance sound like it came directly from Liam Patel or Sofia Reyes.
+- Never make an AI stand-in vouch or acceptance sound like it came directly from Rythm Panchal or Runbo Li.
 
 ## Post-production checklist
 
@@ -101,11 +101,11 @@ Record these even if they do not all make the final cut:
 - [ ] Type-or-voice entry and the one-action dispatch are visible.
 - [ ] Field-of-faces routing is visible.
 - [ ] `/loop/<questId>` or `/stage/<questId>` is visible as the second-screen evidence view.
-- [ ] Liam Patel and Sofia Reyes are correctly named and consented to the usage.
+- [ ] Rythm Panchal and Runbo Li are correctly named and consented to the usage.
 - [ ] Pre-arranged participant disclosure is present or obviously implied by the live-demo context.
 - [ ] Scout vouch is described as human or AI stand-in accurately.
 - [ ] Helper acceptance is described as human or AI stand-in accurately.
-- [ ] If both responsive steps used stand-ins, both Liam Patel and Sofia Reyes are named in the disclosure.
+- [ ] If both responsive steps used stand-ins, both Rythm Panchal and Runbo Li are named in the disclosure.
 - [ ] Zero-install Helper acceptance is visible when a human accept happened.
 - [ ] PIN/QR and the mode's confirmations are visible.
 - [ ] v5 state strip or narration uses created, scouting, vouched, accepted, checked in, completed.
