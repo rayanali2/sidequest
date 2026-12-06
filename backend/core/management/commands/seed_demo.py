@@ -83,9 +83,15 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--reset", action="store_true", help="Delete all is_test users (and their data) first.")
+        parser.add_argument(
+            "--scout-email", default="", help="A real inbox for Adarsh, the Scout (his invites go there)."
+        )
+        parser.add_argument(
+            "--helper-email", default="", help="A real inbox for Runbo, the Helper (his invite goes there)."
+        )
 
     @transaction.atomic
-    def handle(self, *args, reset: bool = False, **options):
+    def handle(self, *args, reset: bool = False, scout_email: str = "", helper_email: str = "", **options):
         if reset:
             deleted, _ = User.objects.filter(is_test=True).delete()
             self.stdout.write(f"Reset: deleted {deleted} test rows.")
@@ -125,6 +131,15 @@ class Command(BaseCommand):
                 Contact.objects.update_or_create(
                     owner=owner, display_name=row["display_name"], defaults={"source": Contact.Source.MANUAL, **fields}
                 )
+
+        # A deployed demo sends real email: point the Scout and the Helper at inboxes someone reads.
+        if scout_email.strip():
+            adarsh.email = scout_email.strip()
+            adarsh.save(update_fields=["email"])
+        if helper_email.strip():
+            runbo = Contact.objects.get(owner=adarsh, display_name="Runbo Li")
+            runbo.email = helper_email.strip()
+            runbo.save()
 
         self.stdout.write(
             self.style.SUCCESS(

@@ -7,8 +7,8 @@ Verification uses SUPABASE_JWT_SECRET (HS256 projects) or the project's JWKS (as
 SUPABASE_JWKS_URL or derived from SUPABASE_URL). With neither configured, Bearer tokens are
 rejected and the API still works for public endpoints.
 
-DEV ONLY: with DEBUG and DEV_AUTH_ENABLED, an `X-Dev-User: <username>` header signs in as a seeded
-test persona (is_test=True). Never works for real users or when DEBUG is off.
+DEV ONLY: with DEBUG and DEV_AUTH_ENABLED (or PERSONA_SIGNIN on a demo server), an `X-Dev-User: <username>` header
+signs in as a seeded test persona (is_test=True). Never works for real users.
 """
 
 from __future__ import annotations
@@ -121,11 +121,11 @@ class SupabaseJWTAuthentication(authentication.BaseAuthentication):
 
 
 class DevUserAuthentication(authentication.BaseAuthentication):
-    """`X-Dev-User: demo_rayan` → that seeded test user. DEBUG + DEV_AUTH_ENABLED only."""
+    """`X-Dev-User: demo_rayan` → that seeded test user. DEBUG + DEV_AUTH_ENABLED, or PERSONA_SIGNIN (a demo server)."""
 
     def authenticate(self, request):
         username = request.headers.get("X-Dev-User")
-        if not username or not (settings.DEBUG and settings.DEV_AUTH_ENABLED):
+        if not username or not ((settings.DEBUG and settings.DEV_AUTH_ENABLED) or settings.PERSONA_SIGNIN):
             return None
         user = User.objects.filter(username=username, is_test=True, is_active=True).first()
         if user is None:

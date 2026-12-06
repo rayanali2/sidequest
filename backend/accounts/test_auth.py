@@ -81,6 +81,14 @@ class DevUserAuthTests(TestCase):
     def test_dev_header_ignored_when_debug_off(self) -> None:
         self.assertEqual(self.client.get("/api/me", headers={"X-Dev-User": "demo_rayan"}).status_code, 401)
 
+    @override_settings(DEBUG=False, DEV_AUTH_ENABLED=False, PERSONA_SIGNIN=True)
+    def test_a_demo_server_lets_test_personas_sign_in_without_debug(self) -> None:
+        """The deployed hackathon server (PERSONA_SIGNIN): the stage app signs in as demo_rayan; a real account can't."""
+        self.assertEqual(
+            self.client.get("/api/me", headers={"X-Dev-User": "demo_rayan"}).json()["display_name"], "Rayan"
+        )
+        self.assertEqual(self.client.get("/api/me", headers={"X-Dev-User": "real"}).status_code, 401)
+
 
 @override_settings(SUPABASE_JWT_SECRET=SECRET, SUPABASE_URL="", SUPABASE_JWKS_URL="")
 class TokenRefreshTests(TestCase):

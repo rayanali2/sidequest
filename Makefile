@@ -1,6 +1,6 @@
 # Same commands for everyone. Run `make help` for the list.
 .DEFAULT_GOAL := help
-.PHONY: help install backend backend-offline timeouts enrich eval web migrate test ios ios-test ios-ui ios-ui-card ios-ui-signin ios-ui-stage ios-run contract up down reset logs compose-smoke fake-stripe fake-delivery real-stack real-rehearsal stage-demo stage-demo-ios fake-supabase check-secrets lint fmt seed reseed smoke deploy-create deploy deploy-webhook deploy-labels judge-demo judge-demo-deployed judge-demo-reset
+.PHONY: help install backend backend-offline timeouts enrich eval web migrate test ios ios-test ios-ui ios-ui-card ios-ui-signin ios-ui-stage ios-run contract up down reset logs compose-smoke fake-stripe fake-delivery real-stack real-rehearsal stage-demo stage-demo-ios fake-supabase check-secrets lint fmt seed reseed smoke deploy-create deploy deploy-webhook deploy-labels judge-demo judge-demo-deployed judge-demo-reset demo-deployed deploy-personas
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -50,6 +50,12 @@ timeouts: ## Fire Scout/Helper/check-in timeouts every second (run next to `make
 
 stripe-check: ## One cash quest against the Stripe sandbox: one charge, two Transfers that add up (WEBHOOKS=30 also checks webhooks)
 	cd backend && uv run python manage.py stripe_check --webhooks $(or $(WEBHOOKS),0)
+
+demo-deployed: ## One command: the deployed server with demo_rayan in the app (simulator) and real email to STAGE_*_EMAIL; rerun between runs (SIM="iPhone 17e")
+	scripts/demo-deployed.sh
+
+deploy-personas: ## PERSONAS=on lets the seeded test personas sign in on the server and seeds them fresh; PERSONAS=off switches it off
+	deploy/gcp/personas.sh $(PERSONAS)
 
 deploy-create: ## Make the GCP VM (e2-micro, static IP, HTTPS firewall) in PROJECT (default stan-516601)
 	deploy/gcp/create.sh

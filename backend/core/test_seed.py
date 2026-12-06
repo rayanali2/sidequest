@@ -36,3 +36,20 @@ class SeedDemoTests(TestCase):
         self.seed("--reset")
         self.assertTrue(User.objects.filter(pk=real.pk).exists())
         self.assertEqual(User.objects.filter(is_test=True).count(), 3)
+
+
+class SeedRealInboxTests(TestCase):
+    def test_a_deployed_demo_points_the_scout_and_helper_at_real_inboxes(self) -> None:
+        """The deployed demo sends real email: Adarsh's invites and Runbo's go to inboxes someone reads."""
+        call_command(
+            "seed_demo",
+            "--scout-email",
+            "me+scout@gmail.com",
+            "--helper-email",
+            "me+helper@gmail.com",
+            stdout=open("/dev/null", "w"),
+        )
+        adarsh = User.objects.get(username="demo_adarsh")
+        self.assertEqual(adarsh.email, "me+scout@gmail.com")
+        self.assertEqual(Contact.objects.get(owner=adarsh, display_name="Runbo Li").email, "me+helper@gmail.com")
+        self.assertEqual(User.objects.get(username="demo_rayan").email, "rayan.demo@example.com")
