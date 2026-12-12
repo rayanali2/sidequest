@@ -56,6 +56,11 @@ targets:
         # A laptop on the same Wi-Fi serves the API over http during development and on stage.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+        # Stripe's card form can scan a card with the camera. Without this string App Store Connect rejects the
+        # upload in processing (ITMS-90683), because the binary links AVCaptureDevice.
+        NSCameraUsageDescription: OneAway uses the camera only to scan a card when you add one to pay.
+        # Only HTTPS and hashing (exempt), so TestFlight doesn't hold each build for the export compliance question.
+        ITSAppUsesNonExemptEncryption: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.oneaway.requester

@@ -31,11 +31,15 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>OneAway uses the camera only to scan a card when you add one to pay.</string>
 	<key>OneAwayAPIBaseURL</key>
 	<string>$(API_BASE_URL)</string>
 	<key>OneAwayDevUser</key>
